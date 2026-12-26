@@ -1,3 +1,6 @@
+import { normalizeDepth, depthBonuses, ADVANCED_RECIPES, useDepthItem } from './cultivationDepth.js';
+import { createChronicleState, normalizeChronicle } from './chronicle.js';
+import { normalizeForge, normalizeTribulation, runeBonus } from './forgeTribulation.js';
 import { computeGearSetBonuses, playEnhanceMilestoneFx } from './gameplayDepth.js';
 import {
   WEAPONS,
@@ -138,6 +141,9 @@ export function createDefaultProfile(custom = {}) {
     jade: 45,
     kills: 0,
     beastKills: {},
+    chronicle: createChronicleState(),
+    forge: {dust:0,runes:{}},
+    tribulationHistory: {records:{},active:null},
     autoPotion: true,
     mastery,
     weaponEvolution: {},
@@ -197,7 +203,11 @@ export function createDefaultProfile(custom = {}) {
     towerFloor: 1,
     unlockedMaps: ['village', 'pine'],
     dailies: { dayKey: new Date().toISOString().slice(0, 10), progress: { kills: 0, skills: 0, dashes: 0, herbs: 0, tower: 0 }, claimed: [] },
-    checkin: { count: 0, lastDay: '' },
+    checkin: { count: 0, streak: 0, lastDay: '', claimedDays: [] },
+    onlineGift: { day: new Date().toISOString().slice(0, 10), seconds: 0, claimed: [] },
+    redeemedCodes: [],
+    claimedMails: [],
+    muted: false,
     lastSeenAt: Date.now()
   };
 }
@@ -206,13 +216,36 @@ export function loadProfile() {
   try {
     const raw = isAdminTestMode() ? (localStorage.getItem(TEST_KEY)||localStorage.getItem(SAVE_KEY)) : localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const p = JSON.parse(raw);
+    return normalizeLoadedProfile(JSON.parse(raw));
+  } catch { return null; }
+}
+
+export function normalizeLoadedProfile(p) {
+  try {
+    if (!p || typeof p !== "object") return null;
+    p.items ??= {};
     if (!p.mounts) p.mounts = { unlocked: [], equipped: null, mounted: true, levels: {} };
     if (!p.wings) p.wings = { unlocked: [], equipped: null, levels: {} };
     if (!p.congPhap) p.congPhap = { main: 'kiem_y', sub1: 'loi_tam', sub2: null };
     p.sect = normalizeSect(p.sect);
+    normalizeDepth(p);
     normalizeDualWeapons(p);
     normalizeSlotEnhance(p);
+    if (!p.checkin || typeof p.checkin !== 'object') {
+      p.checkin = { count: 0, streak: 0, lastDay: '', claimedDays: [] };
+    } else {
+      p.checkin.streak ??= p.checkin.count || 0;
+      if (!Array.isArray(p.checkin.claimedDays)) p.checkin.claimedDays = [];
+    }
+    const onlineDay = new Date().toISOString().slice(0, 10);
+    if (!p.onlineGift || typeof p.onlineGift !== 'object' || p.onlineGift.day !== onlineDay) {
+      p.onlineGift = { day: onlineDay, seconds: 0, claimed: [] };
+    } else if (!Array.isArray(p.onlineGift.claimed)) {
+      p.onlineGift.claimed = [];
+    }
+    if (!Array.isArray(p.redeemedCodes)) p.redeemedCodes = [];
+    if (!Array.isArray(p.claimedMails)) p.claimedMails = [];
+    if (typeof p.muted !== 'boolean') p.muted = false;
     if (!p.arena || typeof p.arena !== 'object') {
       p.arena = {
         arenaRank: 100,
@@ -257,22 +290,35 @@ export function loadProfile() {
     if (p.items.chest === undefined) p.items.chest = 1;
     if (!p.bagCapacity) p.bagCapacity = 60;
     if (!p.pickupFilter) p.pickupFilter = 'all';
-    if (!p.lastSeenAt) p.lastSeenAt = Date.now();
+    captureOfflineCultivation(p);
     normalizeSkillLoadouts(p);
     normalizeWeaponEvolution(p);
     p.questIdx=Math.max(0,Math.min(QUEST_CHAIN.length,Math.floor(Number(p.questIdx)||0)));
     p.questProgress=Math.max(0,Math.min((QUEST_CHAIN[p.questIdx]?.goal||1)-1,Math.floor(Number(p.questProgress)||0)));
     if(p.equipPromptAutoDismiss===undefined)p.equipPromptAutoDismiss=true;
+    normalizeChronicle(p);
+    normalizeForge(p);
+    normalizeTribulation(p,true);
     return p;
   } catch {
     return null;
   }
 }
 
+export function loadAccountLocalProfile(uid) {
+  try {
+    const raw=localStorage.getItem(SAVE_KEY+"/account/"+uid);
+    if(raw){const p=JSON.parse(raw);if(p.cloudOwnerUid===uid)return p;}
+    const p=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");return p?.cloudOwnerUid===uid?p:null;
+  }catch{return null;}
+}
+
 export function saveProfile(profile) {
   try {
     profile.lastSeenAt = Date.now();
-    localStorage.setItem(isAdminTestMode()?TEST_KEY:SAVE_KEY, JSON.stringify(profile));
+    const serialized=JSON.stringify(profile);
+    if(!isAdminTestMode()&&profile.cloudOwnerUid)localStorage.setItem(SAVE_KEY+"/account/"+profile.cloudOwnerUid,serialized);
+    localStorage.setItem(isAdminTestMode()?TEST_KEY:SAVE_KEY, serialized);
   } catch {
     // Ignore storage quota errors
   }
@@ -444,6 +490,8 @@ export function computeStats(profile) {
   }
 
   // Apply unified STAT_SCALE (10x) to flat combat stats so existing saves stay 100% compatible without double-scaling.
+  const depth = depthBonuses(profile);
+  atk=Math.round(atk*(1+depth.atk));maxHp=Math.round(maxHp*(1+depth.hp));def=Math.round(def*(1+depth.def));crit+=depth.crit;skillDmgMult+=depth.skill;moveSpd+=depth.spd;
   maxHp = Math.round(maxHp * STAT_SCALE);
   maxMp = Math.round(maxMp * STAT_SCALE);
   atk = Math.round(atk * STAT_SCALE);
@@ -463,13 +511,24 @@ export function computeStats(profile) {
   // Smooth non-stacked realm multiplier: R1=1.0x, R5~1.72x, R10~3.3x, R15~5.8x (hits exact CP targets across all 15 realms)
   const realmMult = Number((1 + realmIdx * 0.12 + Math.pow(realmIdx / 14, 2) * 3.1).toFixed(2));
 
+  const setBonus = computeGearSetBonuses(profile);
+  if (setBonus.atkPct > 0) atk = Math.round(atk * (1 + setBonus.atkPct));
+  if (setBonus.hpPct > 0) maxHp = Math.round(maxHp * (1 + setBonus.hpPct));
+  if (setBonus.defPct > 0) def = Math.round(def * (1 + setBonus.defPct));
+  const rune=runeBonus(profile);
+  if(rune.atk)atk=Math.round(atk*(1+rune.atk));
+  if(rune.hp)maxHp=Math.round(maxHp*(1+rune.hp));
+  if(rune.def)def=Math.round(def*(1+rune.def));
+  const finalCrit = Math.min(isAdminTestMode() ? 100 : 80, cappedCrit + (setBonus.critAdd || 0));
+  const finalSkillDmgMult = skillDmgMult + (setBonus.skillDmgAdd || 0);
+
   const baseCP = (atk * 8) + (maxHp * 0.9) + (def * 6) + (maxMp * 1.2);
   const pctCP =
     atk * (
-      cappedCrit * 0.03
+      finalCrit * 0.03
       + cappedCritDmg * 0.015
       + cappedArmorPen * 0.025
-      + Math.max(0, skillDmgMult - 1) * 0.5
+      + Math.max(0, finalSkillDmgMult - 1) * 0.5
       + cdrPct * 0.02
     )
     + maxHp * (
@@ -479,13 +538,6 @@ export function computeStats(profile) {
     )
     + hpRegen * 3
     + moveSpd * 1.5;
-
-  const setBonus = computeGearSetBonuses(profile);
-  if (setBonus.atkPct > 0) atk = Math.round(atk * (1 + setBonus.atkPct));
-  if (setBonus.hpPct > 0) maxHp = Math.round(maxHp * (1 + setBonus.hpPct));
-  if (setBonus.defPct > 0) def = Math.round(def * (1 + setBonus.defPct));
-  const finalCrit = Math.min(80, cappedCrit + (setBonus.critAdd || 0));
-  const finalSkillDmgMult = skillDmgMult + (setBonus.skillDmgAdd || 0);
 
   const cp = Math.round((baseCP + pctCP) * realmMult);
 
@@ -705,8 +757,9 @@ export function calcGearCompare(profile, candidate) {
 }
 
 export function brewAlchemy(profile, recipeId) {
-  const rec = ALCHEMY_RECIPES.find((r) => r.id === recipeId);
+  const rec = [...ALCHEMY_RECIPES,...ADVANCED_RECIPES].find((r) => r.id === recipeId);
   if (!rec) return { ok: false, msg: 'Không thấy đan phương' };
+  if((profile.realmIdx||0)<(rec.realm||0))return {ok:false,msg:'Chưa đủ cảnh giới để luyện chế.'};
   if (profile.jade < rec.costJade) return { ok: false, msg: `Cần ${rec.costJade} Linh Ngọc` };
   for (const [hKey, amt] of Object.entries(rec.costHerb)) {
     if ((profile.items[hKey] || 0) < amt) return { ok: false, msg: 'Không đủ Linh Thảo' };
@@ -826,9 +879,17 @@ export function claimCheckin(profile) {
   return { ok: true, msg: `Điểm danh Ngày ${idx + 1}: ${rew.label}` };
 }
 
+// Capture elapsed time only on entering a session, never during autosave.
+export function captureOfflineCultivation(profile, now = Date.now()) {
+  const previous = Number(profile.lastSeenAt) || now;
+  const elapsed = Math.max(0, Math.floor((now - previous) / 1000));
+  profile.offlinePendingSec = Math.min(8 * 3600, Math.max(0, Number(profile.offlinePendingSec) || 0) + elapsed);
+  profile.lastSeenAt = now;
+  return profile;
+}
+
 export function getOfflineCultivationGain(profile) {
-  const elapsedSec = Math.max(0, Math.floor((Date.now() - (profile.lastSeenAt || Date.now())) / 1000));
-  const cappedSec = Math.min(elapsedSec, 8 * 3600);
+  const cappedSec = Math.min(8 * 3600, Math.max(0, Number(profile.offlinePendingSec) || 0));
   const xp = Math.floor((cappedSec / 3600) * 1440);
   return { minutes: Math.floor(cappedSec / 60), xp };
 }
@@ -837,7 +898,9 @@ export function claimOfflineCultivation(profile) {
   const { xp } = getOfflineCultivationGain(profile);
   if (xp < 10) return { ok: false, msg: 'Thời gian bế quan chưa đủ (tối thiểu 1 phút)' };
   profile.xp += xp;
+  profile.offlinePendingSec = 0;
   profile.lastSeenAt = Date.now();
+  saveProfile(profile);
   return { ok: true, msg: `Thu hoạch Bế Quan: +${xp} Tu Vi!` };
 }
 
@@ -895,6 +958,7 @@ export function useBagConsumable(profile, itemId, world) {
   if (count <= 0) return { ok: false, msg: 'Đã hết vật phẩm này!' };
   const st = computeStats(profile);
 
+  const depthResult=useDepthItem(profile,itemId,world,st);if(depthResult)return depthResult;
   if (itemId === 'hpPot') {
     if (world && world.player) {
       const heal = Math.round(st.maxHp * 0.35);

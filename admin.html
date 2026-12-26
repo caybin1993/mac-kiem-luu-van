@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Quản trị Vận Hành · Mặc Kiếm Lưu Vân</title>
+  <link rel="stylesheet" href="styles/admin.css">
+</head>
+<body>
+  <div class="adm-shell">
+    <aside class="adm-sidebar">
+      <div class="adm-brand">
+        <span class="adm-emblem">墨</span>
+        <div>
+          <b>Mặc Kiếm Lưu Vân</b>
+          <small>Trang Quản Trị 2.0</small>
+        </div>
+      </div>
+      <nav class="adm-nav" aria-label="Chức năng quản trị">
+        <button data-tab="anticheat" class="active">⚠ Cảnh báo Anti-Cheat</button>
+        <button data-tab="backup">💾 Người chơi & Backup</button>
+        <button data-tab="tickets">📩 Báo lỗi & Góp ý</button>
+        <button data-tab="chat">💬 World Chat & GM</button>
+        <button data-tab="ops">🐉 Boss TG & Giftcode</button>
+      </nav>
+      <div class="adm-side-foot">
+        <a href="./index.html" target="_blank" rel="noopener">Mở Game Chính ↗</a>
+        <a href="./index.html?admin=1" target="_blank" rel="noopener">Mở Admin Test ↗</a>
+      </div>
+    </aside>
+
+    <main class="adm-main">
+      <header class="adm-top">
+        <div>
+          <h1 id="adm-title">Cảnh báo Anti-Cheat</h1>
+          <p id="adm-subtitle">Quét bất thường Linh Ngọc / Tu Vi / Lực Chiến trong ngày</p>
+        </div>
+        <span id="adm-mode-badge" class="adm-badge">Mock Mode (Local)</span>
+      </header>
+      <div id="adm-toast" class="adm-toast hidden" role="status"></div>
+      <section id="adm-view"></section>
+    </main>
+  </div>
+  <script type="module" src="src/admin.js"></script>
+</body>
+</html>

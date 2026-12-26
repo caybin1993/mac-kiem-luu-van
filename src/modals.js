@@ -1,3 +1,10 @@
+import { renderOnlineHub } from './onlineHub.js';
+import { renderChronicleModal } from './chronicleUI.js';
+import { getChronicleTitle } from './chronicle.js';
+import { renderForgeModal, tribulationMarkup } from './forgeTribulationUI.js';
+import { OPS_DEFAULT, activeEvents, eventRates, EVENT_TYPES, formatVnDate } from './gameOps.js';
+import { ADVANCED_RECIPES, ADVANCED_ITEM_NAMES, DUNGEON_MODES } from './cultivationDepth.js';
+import { renderDepthPanel } from './cultivationDepthUI.js';
 import { spiritAtlasMarkup } from './spiritAtlas.js';
 import { sectMarkup, joinSect, donateSect, equipFormation } from './sect.js';
 import { wardrobeMarkup, drawWardrobeAvatar } from './wardrobe.js';
@@ -13,6 +20,13 @@ import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal } from 
 import { renderSetBonusMarkup } from './gameplayDepth.js';
 import { renderFriendsModal } from './firebaseService.js';
 import { renderWorldChatModal, renderPlayerInspectModal } from './social.js';
+import {
+  fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
+  fetchLeaderboard, fetchPinnedChat, fetchWorldChatV2, sendWorldChatV2,
+  CHECKIN_REWARDS, ONLINE_GIFT_TIERS, canClaimCheckin, claimCheckin,
+  claimOnlineGift, ensureOnlineState
+} from './onlineFeatures.js';
+import { getWorldBossState, getSortedDamageBoard, attackWorldBoss } from './worldBoss.js';
 import { GEAR_STAT_DEFS, STAT_SCALE, isScaledFlatStat, formatGearStats, calcGearItemScore } from './gearStats.js';
 import { formatNumber } from './progressionFeedback.js';
 import { mortalAtlasMarkup, atlasDetail, atlasNeighbors } from './atlas.js';
@@ -115,7 +129,22 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   if(type==='garden'){renderGardenModal({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
   if(type==='arena'){renderArenaModal({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
   if(type==='friends'){renderFriendsModal({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
-  if(type==='chat'){renderWorldChatModal({world,bodyEl,titleEl});return;}
+  if(type==='chat'){renderWorldChatV2Modal({world,bodyEl,titleEl});return;}
+  if(type==='mail'){renderMailModal({world,bodyEl,titleEl,onRefreshHud});return;}
+  if(type==='welfare'){renderWelfareModal({world,bodyEl,titleEl,onRefreshHud});return;}
+  if(type==='rank'){renderRankModal({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
+  if(type==='worldBoss'){renderWorldBossModal({world,bodyEl,titleEl,onRefreshHud});return;}
+  if(type==='giftcode'){renderGiftcodeModal({world,bodyEl,titleEl,onRefreshHud});return;}
+  if(type==='feedback'){renderFeedbackModal({world,bodyEl,titleEl});return;}
+  if(type==='online'){renderOnlineHub({world,bodyEl,titleEl});return;}
+  if(type==='chronicle'){renderChronicleModal({world,bodyEl,titleEl,onRefreshHud});return;}
+  if(type==='forge'){renderForgeModal({world,bodyEl,titleEl,onRefreshHud});return;}
+  if(type==='serverEvents'){
+    titleEl.textContent='Sự kiện máy chủ';
+    const d=world.gameOps,s=d?.settings||OPS_DEFAULT,r=eventRates(d),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    bodyEl.innerHTML=`<div class="chronicle-panel"><div class="ui-card"><b style="color:#f4d382">${esc(s.name)}</b><p>${s.status==='maintenance'?'Thông báo bảo trì':'Máy chủ hoạt động'}</p><p>${esc(s.notice||'Không có thông báo mới.')}</p><div class="chronicle-count">Tu Vi ${Math.round(r.xp*100)}% · Linh Ngọc ${Math.round(r.jade*100)}%</div></div>${activeEvents(d).map(e=>`<div class="chronicle-entry"><strong style="color:#f4d382">${esc(e.title)}</strong><div class="chronicle-detail">${EVENT_TYPES[e.type]} · Kết thúc ${formatVnDate(e.end)}</div><div>${esc(e.description)}</div></div>`).join('')||'<div class="ui-card">Chưa có sự kiện đang diễn ra.</div>'}<button class="ui-btn-sm" id="server-events-back">Quay lại cài đặt</button></div>`;
+    bodyEl.querySelector('#server-events-back').onclick=()=>world.onOpenModal('settings');return;
+  }
   if(type==='inspectPlayer'){renderPlayerInspectModal({world,target:world._inspectPlayer,bodyEl,titleEl,closeModal,onRefreshHud});return;}
   if(type==='npc'){
     renderNpcDialogModal({
@@ -195,7 +224,12 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
           </label>
           <div class="settings-sys-actions">
             <button type="button" class="settings-action-btn" id="settings-open-autoheal">💊 Cài đặt Tự Hồi</button>
+            <button type="button" class="settings-action-btn is-gold" id="settings-open-giftcode">🎟 Nhập Giftcode</button>
+            <button type="button" class="settings-action-btn" id="settings-open-feedback">🐞 Báo lỗi / Góp ý</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-open-friends">👥 Tài Khoản &amp; Bạn Bè</button>
+            <button type="button" class="settings-action-btn is-gold" id="settings-open-online">Tiên Hội · Trực tuyến</button>
+            <button type="button" class="settings-action-btn is-gold" id="settings-server-events">Sự kiện máy chủ</button>
+            ${canUseAdminTest()?'<a class="settings-action-btn is-gold" href="admin.html" target="_blank" rel="noopener">Trang quản trị game ↗</a>':''}
             ${(()=>{try{return sessionStorage.getItem('mklv_is_admin')==='1'||isAdminTestMode();}catch{return isAdminTestMode();}})()?`<button type="button" class="settings-action-btn is-gold" id="settings-open-admin">🛠 Bảng Admin</button>`:''}
           </div>
         </section>
@@ -225,6 +259,10 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     bodyEl.querySelector('#settings-open-autoheal')?.addEventListener('click',()=>{
       renderModalContent({type:'character',world,bodyEl,titleEl,closeModal,onRefreshHud});
     });
+    bodyEl.querySelector('#settings-open-giftcode')?.addEventListener('click',()=>world.onOpenModal('giftcode'));
+    bodyEl.querySelector('#settings-open-feedback')?.addEventListener('click',()=>world.onOpenModal('feedback'));
+    bodyEl.querySelector('#settings-open-online')?.addEventListener('click',()=>world.onOpenModal('online'));
+    bodyEl.querySelector('#settings-server-events')?.addEventListener('click',()=>world.onOpenModal('serverEvents'));
     bodyEl.querySelector('#settings-open-friends')?.addEventListener('click',()=>{
       renderModalContent({type:'friends',world,bodyEl,titleEl,closeModal,onRefreshHud});
     });
@@ -245,6 +283,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             <canvas id="char-modal-avatar" width="56" height="56" aria-hidden="true"></canvas>
             <div class="char-info-meta">
               <h3>${p.name}</h3>
+              ${getChronicleTitle(p)?`<div class="chronicle-character-title">${getChronicleTitle(p)}</div>`:''}
               <div class="char-info-realm">${st.realm.name} · Lực Chiến <b>${formatNumber(st.cp)}</b></div>
               <div class="char-info-tags">
                 <span>💎 ${formatNumber(p.jade)} Ngọc</span>
@@ -420,7 +459,15 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     const tabBar = `<div class="ui-row" style="gap:6px;margin-bottom:8px">
       <button class="ui-btn-sm ${cultTab === 'realm' ? 'red' : ''}" data-ctab="realm" style="flex:1">Tu Luyện & Ngũ Hành</button>
       <button class="ui-btn-sm ${cultTab === 'sect' ? 'red' : ''}" data-ctab="sect" style="flex:1">Tông Môn & Pháp Trận</button>
-    </div>`;
+    </div><div class="ui-row" style="gap:5px;margin-bottom:8px">
+      ${[['pets','Linh Sủng'],['blood','Huyết Mạch'],['talents','Thiên Phú']].map(([id,label])=>`<button class="ui-btn-sm ${cultTab===id?'red':''}" style="flex:1" data-ctab="${id}">${label}</button>`).join('')}
+      </div>`;
+    if (['pets','blood','talents'].includes(cultTab)) {
+      bodyEl.innerHTML=tabBar;
+      renderDepthPanel(bodyEl,p,cultTab,world,rerender,onRefreshHud);
+      bodyEl.querySelectorAll('[data-ctab]').forEach(b=>b.addEventListener('click',()=>{world._cultSubTab=b.dataset.ctab;rerender();}));
+      return;
+    }
     if (cultTab === 'sect') {
       bodyEl.innerHTML = `${tabBar}${sectMarkup(p)}`;
       bodyEl.querySelectorAll('[data-ctab]').forEach((b) => b.addEventListener('click', () => {
@@ -472,6 +519,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         </div>
       </div>
 
+      ${tribulationMarkup(p)}
       <div class="ui-card">
         <div class="ui-row">
           <div>
@@ -633,6 +681,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       sand: { cat: 'mat', name: 'Minh Văn Sa', sub: 'Vật Liệu · Khắc Phong Ấn', rar: 3, cls: 'rarity-mystic', desc: 'Bụi sao khắc Phong Ấn (+8 Công, +60 Máu mỗi ấn).', usable: false },
       feather: { cat: 'mat', name: 'Vũ Linh', sub: 'Tiên Vũ · Nâng Cánh', rar: 4, cls: 'rarity-earth', desc: 'Lông vũ thần điểu dùng thăng cấp Vũ Dực.', usable: false, jump: 'mounts', jumpLbl: 'Mở Vũ Dực' },
       chest: { cat: 'misc', name: 'Bảo Rương Tiên Phủ', sub: 'Rương Báu · Khai Mở', rar: 4, cls: 'rarity-earth', desc: 'Mở nhận Linh Ngọc, Huyền Thiết, Minh Văn Sa và Trang Bị Hiếm+.', usable: true, useLbl: 'Mở Rương' },
+      ...Object.fromEntries(['herb4','herb5','herb6'].map(id=>[id,{cat:'mat',name:ADVANCED_ITEM_NAMES[id],sub:'Linh thảo cao cấp',rar:3,cls:'rarity-mystic',desc:'Dùng luyện luyện đan cao cấp và linh phù.',usable:false,jump:'workshop',jumpLbl:'Luyện chế'}])),
+      ...Object.fromEntries(ADVANCED_RECIPES.map(r=>[r.id,{cat:'pill',name:r.name,sub:'Đan dược · Linh Phù',rar:3,cls:'rarity-mystic',desc:r.desc,usable:true,useLbl:'Sử dụng'}])),
       ...Object.fromEntries(Object.entries(FORGE_MATERIALS).map(([id,m])=>[id,{cat:'mat',name:m.name,sub:'Nguyên liệu · Rèn Binh Khí',rar:m.rar,cls:m.rar===4?'rarity-earth':m.rar===3?'rarity-mystic':'rarity-rare',desc:`Dùng để mở hình thái binh khí Lv.6–10. Nguồn: ${m.source}.`,usable:false,jump:'weapons',jumpLbl:'Vạn Binh Các'}]))
     };
 
@@ -1319,6 +1369,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
 
   if (type === 'workshop') {
     bodyEl.innerHTML = `
+      <div class="ui-card chronicle-quest-entry"><div><b>Luyện Khí Các</b><small>Tinh luyện đồ thừa · Khảm linh văn</small></div><button class="ui-btn-sm red" id="m-forge-open">Mở lò</button></div>
       <div class="ui-card">
         <div style="font-weight:700;color:#f4d382;margin-bottom:5px">Nguyên Liệu & Đan Dược Hiện Có</div>
         <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;color:#d0ecf0">
@@ -1335,9 +1386,9 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
 
       <div class="ui-card">
         <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Đan Phòng Luyện Chế</div>
-        ${ALCHEMY_RECIPES.map((r) => {
+        ${[...ALCHEMY_RECIPES,...ADVANCED_RECIPES].map((r) => {
           const herbStr = Object.entries(r.costHerb)
-            .map(([k, v]) => `${k === 'herb1' ? 'Thanh Lộ Thảo' : k === 'herb2' ? 'Bách Niên Thảo' : 'Tử Vân Chi'} x${v}`)
+            .map(([k,v])=>`${ADVANCED_ITEM_NAMES[k]||k} x${v}`)
             .join(', ');
           return `
             <div class="ui-card" style="margin-bottom:6px">
@@ -1350,7 +1401,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                     <div style="font-size:10px;color:#e8cb84">Cần: ${herbStr} + ${pxImg(getUiIconUrl('jade'), 'xs')} ${r.costJade} (${Math.round(r.successRate * 100)}%)</div>
                   </div>
                 </div>
-                <button class="ui-btn-sm red" data-brew="${r.id}">Luyện</button>
+                <button class="ui-btn-sm red" data-brew="${r.id}" ${(p.realmIdx||0)<(r.realm||0)?'disabled':''}>Luyện</button>
               </div>
             </div>
           `;
@@ -1376,6 +1427,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       });
     });
 
+    bodyEl.querySelector('#m-forge-open')?.addEventListener('click',()=>world.onOpenModal('forge'));
     bodyEl.querySelector('#m-code-btn')?.addEventListener('click', () => {
       const code = bodyEl.querySelector('#m-code-input').value;
       const res = redeemGiftCode(p, code);
@@ -1410,6 +1462,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         }
       </div>
 
+      <div class="ui-card chronicle-quest-entry"><div><b>Sổ Thiên Đạo</b><small>Yêu phổ · Truy nã · Tuần lịch · Danh hiệu</small></div><button type="button" class="ui-btn-sm red" id="m-chronicle">Mở sổ</button></div>
       ${renderNpcSideQuestList(p)}
 
       <div class="ui-card">
@@ -1467,6 +1520,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       </div>
     `;
 
+    bodyEl.querySelector('#m-chronicle')?.addEventListener('click',()=>world.onOpenModal('chronicle'));
     bodyEl.querySelector('#m-auto-quest')?.addEventListener('click', () => {
       if(world.startAutoQuest())closeModal();
       else world.onAlert('Hãy hoàn thành thí luyện hoặc hồi phục trước khi làm chính tuyến.');
@@ -1565,7 +1619,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
            <div class="dungeon-body"><span class="dungeon-kicker">PHỤ BẢN 3 ĐỢT</span><h3>Cổ Mộ Tàng Kiếm</h3>
            <p>Vượt hai đợt hộ vệ và hạ Huyền Giáp Kiếm Chủ trong 150 giây.</p>
            <p class="dungeon-reward">160 Ngọc · 3 Huyền Thiết · 2 Minh Vân Sa</p>
-           <button id="m-start-dungeon" class="ui-btn-sm red">Tiến vào phụ bản</button></div>
+           <button id="m-start-dungeon" class="ui-btn-sm red">Tiến vào phụ bản</button> <button class="ui-btn-sm" data-dungeon-mode="elite" ${p.realmIdx<5?'disabled':''}>Tinh Anh</button> <button class="ui-btn-sm" data-dungeon-mode="nightmare" ${p.realmIdx<10?'disabled':''}>Huyền Cảnh</button></div>
         </div>
       `
           : mapTab === 'local'
@@ -1671,6 +1725,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rerender();
       });
     });
+    bodyEl.querySelectorAll('[data-dungeon-mode]').forEach(b=>b.onclick=()=>{world.startDungeon(b.dataset.dungeonMode);closeModal();});
     bodyEl.querySelector('#m-start-dungeon')?.addEventListener('click', () => { closeModal(); world.startDungeon(); });
     bodyEl.querySelector('#m-start-tower')?.addEventListener('click', () => {
       closeModal();
@@ -1844,4 +1899,254 @@ function frontierMapMarkup(zones,p,world){
       </article>
     `).join('')}
   </div>`;
+}
+
+
+// ===== ONLINE & VẬN HÀNH MODALS =====
+function escHtml(v) {
+  return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderMailModal({ world, bodyEl, titleEl, onRefreshHud }) {
+  titleEl.textContent = '✉ Hòm Thư';
+  const draw = async (note = '') => {
+    const { mails, mode } = await fetchMails(world.profile);
+    const claimed = new Set(world.profile.claimedMails || []);
+    bodyEl.innerHTML = `
+      <div class="ol-wrap">
+        <div class="ol-bar">
+          <small>${mode === 'cloud' ? '🟢 Firestore Cloud' : '🟡 Mock Mode Local'} · ${mails.length} thư</small>
+          <button class="ui-btn-sm gold" id="mail-claim-all">Nhận tất cả</button>
+        </div>
+        ${note ? `<div class="ol-note">${escHtml(note)}</div>` : ''}
+        <div class="ol-list">
+          ${mails.map((m) => {
+            const isGot = claimed.has(m.id);
+            const r = m.rewards || {};
+            return `
+              <div class="ol-card ${isGot ? 'is-dim' : ''}">
+                <div class="ol-bar"><b>${escHtml(m.title)}</b><small>${escHtml(m.sender || 'Hệ thống')}</small></div>
+                <p class="ol-desc">${escHtml(m.body)}</p>
+                <div class="ol-bar">
+                  <small style="color:#f4d382">Quà: ${r.jade || 0} Ngọc · ${r.enhStone || 0} Đá · ${r.pills || 0} Đan</small>
+                  ${isGot ? '<small style="color:#5be09d">Đã nhận</small>' : `<button class="ui-btn-sm gold" data-mail-claim="${escHtml(m.id)}">Nhận quà</button>`}
+                </div>
+              </div>
+            `;
+          }).join('') || '<p class="ol-desc">Chưa có thư nào.</p>'}
+        </div>
+      </div>`;
+    bodyEl.querySelector('#mail-claim-all')?.addEventListener('click', async () => {
+      const res = await claimAllMails(world.profile, mails);
+      onRefreshHud?.();
+      draw(res.msg);
+    });
+    bodyEl.querySelectorAll('[data-mail-claim]').forEach((b) => b.addEventListener('click', async () => {
+      const m = mails.find((x) => x.id === b.dataset.mailClaim);
+      const res = await claimMail(world.profile, m);
+      onRefreshHud?.();
+      draw(res.msg);
+    }));
+  };
+  draw();
+}
+
+function renderGiftcodeModal({ world, bodyEl, titleEl, onRefreshHud }) {
+  titleEl.textContent = '🎟 Nhập Giftcode';
+  const draw = (msg = '') => {
+    bodyEl.innerHTML = `
+      <div class="ol-wrap">
+        <div class="ol-card">
+          <p class="ol-desc">Nhập mã quà tặng (thử local: <b>MACKIEM2026</b>, <b>TANTHU888</b>).</p>
+          <div class="ol-bar" style="gap:8px">
+            <input id="gc-input" class="ol-input" placeholder="Nhập mã Giftcode..." maxlength="24">
+            <button id="gc-submit" class="ui-btn-sm gold">Đổi quà</button>
+          </div>
+          ${msg ? `<div class="ol-note" style="margin-top:8px">${escHtml(msg)}</div>` : ''}
+        </div>
+      </div>`;
+    bodyEl.querySelector('#gc-submit')?.addEventListener('click', async () => {
+      const res = await redeemGiftcode(world.profile, bodyEl.querySelector('#gc-input').value);
+      onRefreshHud?.();
+      draw(res.msg);
+    });
+  };
+  draw();
+}
+
+function renderFeedbackModal({ world, bodyEl, titleEl }) {
+  titleEl.textContent = '🐞 Báo Lỗi / Góp Ý';
+  const draw = (msg = '') => {
+    bodyEl.innerHTML = `
+      <div class="ol-wrap">
+        <div class="ol-card">
+          <p class="ol-desc">Phiếu gửi kèm tự động UID, tên nhân vật, cảnh giới và thiết bị tới GM.</p>
+          <textarea id="fb-text" class="ol-input" rows="4" maxlength="500" placeholder="Mô tả lỗi hoặc góp ý của đạo hữu..."></textarea>
+          <div class="ol-bar" style="margin-top:8px">
+            <small></small>
+            <button id="fb-send" class="ui-btn-sm gold">Gửi tới GM</button>
+          </div>
+          ${msg ? `<div class="ol-note" style="margin-top:8px">${escHtml(msg)}</div>` : ''}
+        </div>
+      </div>`;
+    bodyEl.querySelector('#fb-send')?.addEventListener('click', async () => {
+      const res = await submitTicket(world.profile, bodyEl.querySelector('#fb-text').value);
+      draw(res.msg);
+    });
+  };
+  draw();
+}
+
+function renderRankModal({ world, bodyEl, titleEl, closeModal, onRefreshHud }) {
+  titleEl.textContent = '🏆 Bảng Xếp Hạng Top 50';
+  let tab = 'cp';
+  const draw = async () => {
+    const { rows, myRank } = await fetchLeaderboard(world.profile, tab);
+    bodyEl.innerHTML = `
+      <div class="ol-wrap">
+        <div class="ol-tabs">
+          <button class="ui-btn-sm ${tab === 'cp' ? 'gold' : ''}" data-rk="cp">Lực Chiến</button>
+          <button class="ui-btn-sm ${tab === 'realm' ? 'gold' : ''}" data-rk="realm">Cảnh Giới</button>
+          <button class="ui-btn-sm ${tab === 'arena' ? 'gold' : ''}" data-rk="arena">Lôi Đài</button>
+        </div>
+        <div class="ol-list">
+          ${rows.map((r, i) => `
+            <div class="ol-row-btn" data-inspect-idx="${i}">
+              <b>#${i + 1} ${escHtml(r.name)}</b>
+              <small>${tab === 'realm' ? escHtml(r.realmName) : tab === 'arena' ? `Hạng #${r.arenaRank || 100}` : `LC ${formatNumber(r.cp || 0)}`}</small>
+            </div>
+          `).join('')}
+        </div>
+        <div class="ol-note">Hạng hiện tại của bạn: <b>#${myRank}</b></div>
+      </div>`;
+    bodyEl.querySelectorAll('[data-rk]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.rk; draw(); }));
+    bodyEl.querySelectorAll('[data-inspect-idx]').forEach((el) => el.addEventListener('click', () => {
+      const target = rows[Number(el.dataset.inspectIdx)];
+      if (!target) return;
+      world._inspectPlayer = target;
+      renderModalContent({ type: 'inspectPlayer', world, bodyEl, titleEl, closeModal, onRefreshHud });
+    }));
+  };
+  draw();
+}
+
+function renderWorldChatV2Modal({ world, bodyEl, titleEl }) {
+  titleEl.textContent = '💬 Kênh Chat Thế Giới';
+  const draw = async (note = '') => {
+    const [pinned, msgs] = await Promise.all([fetchPinnedChat(), fetchWorldChatV2(50)]);
+    bodyEl.innerHTML = `
+      <div class="ol-wrap">
+        ${pinned ? `<div class="ol-pin">📌 <b>GHIM:</b> ${escHtml(pinned)}</div>` : ''}
+        <div class="ol-chat-list">
+          ${msgs.map((m) => `
+            <div class="ol-chat-msg ${m.kind === 'gm' ? 'is-gm' : m.kind === 'system' ? 'is-sys' : ''}">
+              <b>[${escHtml(m.kind === 'gm' ? 'GM' : m.kind === 'system' ? 'Thiên Đạo' : (m.realmName || 'Tu Sĩ'))}] ${escHtml(m.name)}:</b>
+              <span>${escHtml(m.text)}</span>
+            </div>
+          `).join('')}
+        </div>
+        ${note ? `<div class="ol-note">${escHtml(note)}</div>` : ''}
+        <div class="ol-bar" style="gap:6px;margin-top:6px">
+          <input id="wc2-input" class="ol-input" maxlength="120" placeholder="Nhắn thế giới (tối đa 120 ký tự)...">
+          <button id="wc2-send" class="ui-btn-sm gold">Gửi</button>
+        </div>
+      </div>`;
+    const list = bodyEl.querySelector('.ol-chat-list');
+    if (list) list.scrollTop = list.scrollHeight;
+    const send = async () => {
+      const val = bodyEl.querySelector('#wc2-input').value;
+      const res = await sendWorldChatV2(world.profile, val, 'player');
+      draw(res.ok ? '' : res.msg);
+    };
+    bodyEl.querySelector('#wc2-send')?.addEventListener('click', send);
+    bodyEl.querySelector('#wc2-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  };
+  draw();
+}
+
+function renderWelfareModal({ world, bodyEl, titleEl, onRefreshHud }) {
+  titleEl.textContent = '🎁 Phúc Lợi';
+  ensureOnlineState(world.profile);
+  let tab = 'checkin';
+  const draw = (note = '') => {
+    const p = world.profile;
+    const mins = Math.floor((p.onlineGift?.seconds || 0) / 60);
+    bodyEl.innerHTML = `
+      <div class="ol-wrap">
+        <div class="ol-tabs">
+          <button class="ui-btn-sm ${tab === 'checkin' ? 'gold' : ''}" data-wf="checkin">Điểm danh 7 ngày</button>
+          <button class="ui-btn-sm ${tab === 'online' ? 'gold' : ''}" data-wf="online">Quà Online (${mins}p)</button>
+        </div>
+        ${note ? `<div class="ol-note">${escHtml(note)}</div>` : ''}
+        ${tab === 'checkin' ? `
+          <div class="ol-list">
+            ${CHECKIN_REWARDS.map((r) => {
+              const done = (p.checkin.streak || 0) >= r.day;
+              return `<div class="ol-card ${done ? 'is-dim' : ''}"><div class="ol-bar"><b>${r.label}</b><small>${r.jade} Ngọc · ${r.enhStone} Đá · ${r.pills} Đan${r.gearBox ? ' · 1 Hộp TB' : ''}</small></div></div>`;
+            }).join('')}
+          </div>
+          <button id="wf-checkin-btn" class="ui-btn-sm gold" style="width:100%" ${canClaimCheckin(p) ? '' : 'disabled'}>${canClaimCheckin(p) ? 'Điểm danh nhận quà hôm nay' : 'Hôm nay đã điểm danh'}</button>
+        ` : `
+          <div class="ol-list">
+            ${ONLINE_GIFT_TIERS.map((t) => {
+              const got = p.onlineGift.claimed.includes(t.mins);
+              const ready = mins >= t.mins && !got;
+              return `
+                <div class="ol-card ${got ? 'is-dim' : ''}">
+                  <div class="ol-bar">
+                    <b>Online ${t.label}</b>
+                    <small>${t.jade} Ngọc · ${t.enhStone} Đá · ${t.pills} Đan</small>
+                    ${got ? '<small style="color:#5be09d">Đã nhận</small>' : `<button class="ui-btn-sm ${ready ? 'gold' : ''}" data-og="${t.mins}" ${ready ? '' : 'disabled'}>${ready ? 'Nhận' : `Còn ${t.mins - mins}p`}</button>`}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        `}
+      </div>`;
+    bodyEl.querySelectorAll('[data-wf]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.wf; draw(); }));
+    bodyEl.querySelector('#wf-checkin-btn')?.addEventListener('click', () => {
+      const res = claimCheckin(p);
+      onRefreshHud?.();
+      draw(res.msg);
+    });
+    bodyEl.querySelectorAll('[data-og]').forEach((b) => b.addEventListener('click', () => {
+      const res = claimOnlineGift(p, Number(b.dataset.og));
+      onRefreshHud?.();
+      draw(res.msg);
+    }));
+  };
+  draw();
+}
+
+function renderWorldBossModal({ world, bodyEl, titleEl, onRefreshHud }) {
+  titleEl.textContent = '🐉 Boss Thế Giới';
+  const draw = async (note = '') => {
+    const boss = await getWorldBossState();
+    const pct = Math.max(0, Math.min(100, ((boss.hp || 0) / Math.max(1, boss.maxHp || 1)) * 100));
+    const board = getSortedDamageBoard(boss);
+    bodyEl.innerHTML = `
+      <div class="ol-wrap">
+        <div class="ol-card">
+          <div class="ol-bar"><b>${escHtml(boss.name)}</b><small>${boss.open ? '🟢 ĐANG MỞ' : '⏳ Mở 12:00 & 20:00'}</small></div>
+          <div class="ol-hp-track"><i style="width:${pct}%"></i></div>
+          <small>${formatNumber(boss.hp || 0)} / ${formatNumber(boss.maxHp || 0)} HP (${pct.toFixed(1)}%)</small>
+          <div style="margin-top:8px">
+            <button id="wb-atk" class="ui-btn-sm gold" style="width:100%" ${boss.open && boss.hp > 0 ? '' : 'disabled'}>⚔ Khiêu chiến / Tung đòn</button>
+          </div>
+          ${note ? `<div class="ol-note" style="margin-top:8px">${escHtml(note)}</div>` : ''}
+        </div>
+        <div class="ol-card">
+          <b>Bảng Sát Thương Top 10</b>
+          <div class="ol-list" style="margin-top:6px">
+            ${board.map((e, i) => `<div class="ol-bar"><small>#${i + 1} ${escHtml(e.name)}</small><small style="color:#f4d382">${formatNumber(e.dmg)}</small></div>`).join('') || '<small>Chưa có ai gây sát thương.</small>'}
+          </div>
+        </div>
+      </div>`;
+    bodyEl.querySelector('#wb-atk')?.addEventListener('click', async () => {
+      const res = await attackWorldBoss(world.profile);
+      onRefreshHud?.();
+      draw(res.msg);
+    });
+  };
+  draw();
 }

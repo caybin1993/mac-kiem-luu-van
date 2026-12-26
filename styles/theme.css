@@ -1781,20 +1781,20 @@ html, body {
 .profile-mini{display:flex;align-items:center;gap:6px;margin-bottom:4px;min-width:0}
 #hud-avatar-canvas{width:29px;height:29px;border:1px solid #96835c;background:radial-gradient(circle,#315854,#10202c);border-radius:6px;image-rendering:pixelated;flex-shrink:0}
 #hud-player-name{color:#e5f3de;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#phone-shell[data-display="wide"] #hud-top,#phone-shell[data-display="landscape"] #hud-top{background:linear-gradient(180deg,#06101ca6,transparent)}
-#phone-shell[data-display="wide"] #hud-bottom,#phone-shell[data-display="landscape"] #hud-bottom{background:linear-gradient(0deg,#06101ca8,transparent)}
+#phone-shell[data-display="landscape"] #hud-top{background:linear-gradient(180deg,#06101ca6,transparent)}
+#phone-shell[data-display="landscape"] #hud-bottom{background:linear-gradient(0deg,#06101ca8,transparent)}
 #phone-shell[data-display="near"] .profile-mini{display:none}
 @media(min-width:720px){
-  #phone-shell[data-display="wide"],#phone-shell[data-display="landscape"]{width:min(98vw,1280px,170dvh);max-width:none;height:auto;aspect-ratio:16/9;max-height:96dvh;border-radius:14px}
-  #phone-shell[data-display="wide"] #game-screen,#phone-shell[data-display="landscape"] #game-screen{height:100%;position:absolute;inset:0}
-  #phone-shell[data-display="wide"] .char-hud-card,#phone-shell[data-display="landscape"] .char-hud-card{width:205px}
-  #phone-shell[data-display="wide"] .quest-banner-row,#phone-shell[data-display="landscape"] .quest-banner-row{max-width:520px}
-  #phone-shell[data-display="wide"] .boss-status,#phone-shell[data-display="landscape"] .boss-status,
-  #phone-shell[data-display="wide"] .dungeon-status,#phone-shell[data-display="landscape"] .dungeon-status{max-width:370px;margin-inline:auto}
-  #phone-shell[data-display="wide"] .bottom-nav-dock,#phone-shell[data-display="landscape"] .bottom-nav-dock{width:min(500px,60%);align-self:center}
-  #phone-shell[data-display="wide"] .nav-tab-btn,#phone-shell[data-display="landscape"] .nav-tab-btn{padding:6px 5px}
-  #phone-shell[data-display="wide"] .modal-sheet,#phone-shell[data-display="landscape"] .modal-sheet{max-width:650px;max-height:89%;border-radius:12px}
-  #phone-shell[data-display="wide"] .combat-cluster,#phone-shell[data-display="landscape"] .combat-cluster{padding:8px;background:#06152064;border-radius:12px}
+  #phone-shell[data-display="landscape"]{width:min(98vw,1280px,170dvh);max-width:none;height:auto;aspect-ratio:16/9;max-height:96dvh;border-radius:14px}
+  #phone-shell[data-display="landscape"] #game-screen{height:100%;position:absolute;inset:0}
+  #phone-shell[data-display="landscape"] .char-hud-card{width:205px}
+  #phone-shell[data-display="landscape"] .quest-banner-row{max-width:520px}
+  #phone-shell[data-display="landscape"] .boss-status,
+  #phone-shell[data-display="landscape"] .dungeon-status{max-width:370px;margin-inline:auto}
+  #phone-shell[data-display="landscape"] .bottom-nav-dock{width:min(500px,60%);align-self:center}
+  #phone-shell[data-display="landscape"] .nav-tab-btn{padding:6px 5px}
+  #phone-shell[data-display="landscape"] .modal-sheet{max-width:650px;max-height:89%;border-radius:12px}
+  #phone-shell[data-display="landscape"] .combat-cluster{padding:8px;background:#06152064;border-radius:12px}
 }
 @media(max-width:719px){
   #phone-shell[data-display="landscape"]{width:100%;max-width:none;height:auto;aspect-ratio:16/9;max-height:100dvh;position:relative;top:50%;transform:translateY(-50%);border-radius:0}
@@ -1934,7 +1934,7 @@ html, body {
 .atlas-list-chevron{color:#c6d3bc;font-size:17px;line-height:1}
 .atlas-body .weather-status-strip{border-color:#34535b;background:#112a33;padding:9px;border-radius:7px;color:#b4c9ca}
 .atlas-body .ui-card.equipped{background:#142d37;border-color:#4c6a66;box-shadow:none}
-@media(min-width:720px){#phone-shell[data-display="wide"] .modal-sheet.atlas-sheet,#phone-shell[data-display="landscape"] .modal-sheet.atlas-sheet{max-width:740px;max-height:94%}.atlas-canvas{height:440px}.atlas-node{width:27%;min-height:49px}.atlas-node-name{font-size:13px}.atlas-heading h3{font-size:21px}.atlas-progress{width:80px}}
+@media(min-width:720px){#phone-shell[data-display="landscape"] .modal-sheet.atlas-sheet{max-width:740px;max-height:94%}.atlas-canvas{height:440px}.atlas-node{width:27%;min-height:49px}.atlas-node-name{font-size:13px}.atlas-heading h3{font-size:21px}.atlas-progress{width:80px}}
 @media(max-width:385px){.atlas-body{padding:9px;gap:9px}.atlas-body .dudo-tabs button{font-size:10px;padding:8px 1px}.atlas-heading p{font-size:10px}.atlas-progress{display:none}.atlas-switch button{padding:6px}.atlas-detail{grid-template-columns:46px minmax(0,1fr) auto;gap:6px;padding:6px}.atlas-detail-copy strong{font-size:12.5px}.atlas-travel{font-size:10px;padding:9px 6px}.atlas-node-name{font-size:10.8px}.atlas-node{min-height:52px}}
 
 .atlas-route{fill:none;stroke-linejoin:round}
@@ -2142,7 +2142,7 @@ html, body {
 
 /* Equipment atelier: paper-doll silhouette, separate inventory and real character stats. */
 .modal-sheet.wardrobe-sheet{max-height:94%;border-radius:12px;border:1px solid #a18759;background:#0b1c25;box-shadow:0 12px 40px #0008}
-#phone-shell[data-display="wide"] .modal-sheet.wardrobe-sheet,#phone-shell[data-display="landscape"] .modal-sheet.wardrobe-sheet{max-width:850px;max-height:94%}
+#phone-shell[data-display="landscape"] .modal-sheet.wardrobe-sheet{max-width:850px;max-height:94%}
 .wardrobe-sheet .modal-header{background:linear-gradient(100deg,#1d3e3c,#162e33 55%,#0e232d);border-bottom:1px solid #a18759}
 .wardrobe-body{padding:10px;gap:9px;container:wardrobe / inline-size;background:radial-gradient(ellipse at 20% 13%,#1a3d374a,transparent 50%)}
 .wardrobe-status{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:3px 6px;color:#9ebcb9;font-size:11px}
@@ -4746,4 +4746,121 @@ html, body {
   letter-spacing: 0.4px;
   color: #fff8e4 !important;
   text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.95) !important;
+}
+
+
+/* ===== ONLINE FEATURES HUD & MODALS ===== */
+.online-quick-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.oq-btn {
+  position: relative;
+  min-width: 32px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(218, 178, 92, 0.45);
+  background: rgba(9, 20, 28, 0.86);
+  color: #f4d98a;
+  font-size: 13px;
+  cursor: pointer;
+}
+.oq-btn.is-boss {
+  border-color: #ff6b6b;
+  background: rgba(90, 20, 20, 0.9);
+  animation: bossPulse 1.4s infinite alternate;
+}
+@keyframes bossPulse { from { box-shadow: 0 0 4px #ff555555; } to { box-shadow: 0 0 12px #ff5555cc; } }
+.oq-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  border: 1px solid #fff;
+}
+.mini-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-bottom: 4px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(218, 178, 92, 0.3);
+  background: rgba(7, 16, 23, 0.72);
+}
+.mini-chat-text {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #d9ecf5;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  padding: 0;
+}
+.mini-chat-bar.is-collapsed .mini-chat-text { display: none; }
+.mini-chat-toggle {
+  border: 0;
+  background: transparent;
+  color: #e8c772;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 3px;
+}
+.ol-wrap { display: grid; gap: 10px; }
+.ol-card {
+  background: rgba(12, 26, 36, 0.9);
+  border: 1px solid rgba(218, 178, 92, 0.28);
+  border-radius: 8px;
+  padding: 10px;
+}
+.ol-card.is-dim { opacity: 0.65; }
+.ol-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ol-desc { margin: 4px 0; font-size: 12.5px; color: #b9cdd9; }
+.ol-note { padding: 7px 10px; border-radius: 8px; background: rgba(232, 199, 114, 0.14); border: 1px solid rgba(232, 199, 114, 0.45); font-size: 12px; color: #ffe7a8; }
+.ol-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ol-list { display: grid; gap: 6px; max-height: 290px; overflow-y: auto; }
+.ol-input {
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(142, 165, 182, 0.4);
+  background: #08131a;
+  color: #f0f6fa;
+  font-size: 13px;
+}
+.ol-row-btn {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(218, 178, 92, 0.2);
+  background: rgba(15, 31, 42, 0.85);
+  cursor: pointer;
+  font-size: 13px;
+}
+.ol-row-btn:hover { border-color: #e8c772; }
+.ol-pin { padding: 6px 10px; border-radius: 8px; background: rgba(232, 199, 114, 0.18); border: 1px solid #e8c772; color: #ffe8a3; font-size: 12px; }
+.ol-chat-list { max-height: 260px; overflow-y: auto; display: grid; gap: 5px; padding: 6px; border-radius: 8px; background: #071219; border: 1px solid rgba(255,255,255,0.08); }
+.ol-chat-msg { font-size: 12.5px; line-height: 1.4; padding: 4px 6px; border-radius: 6px; }
+.ol-chat-msg.is-gm { border-left: 3px solid #ff6b6b; background: rgba(255, 107, 107, 0.12); color: #ffe3b3; }
+.ol-chat-msg.is-sys { color: #7ef0ff; background: rgba(126, 240, 255, 0.08); }
+.ol-hp-track { height: 12px; border-radius: 999px; background: #1d1012; border: 1px solid rgba(255, 107, 107, 0.45); overflow: hidden; margin: 6px 0; }
+.ol-hp-track i { display: block; height: 100%; background: linear-gradient(90deg, #a82020, #ff6b4a); }
+@media (max-width: 440px) {
+  .oq-btn { min-width: 28px; height: 26px; font-size: 12px; padding: 0 5px; }
+  .mini-chat-text { font-size: 10.5px; }
 }

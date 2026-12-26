@@ -19,7 +19,7 @@
       <div class="title-vignette"></div>
 
       <div class="title-top-bar">
-    <span class="version-pill">Mặc Kiếm Lưu Vân · 4.0</span>
+        <span class="version-pill">Mặc Kiếm Lưu Vân · 4.2 thử nghiệm</span>
         <button id="btn-title-audio" class="icon-pill" title="Âm thanh"><img class="px-icon xs" data-ui-icon="audioOn" alt="" /> Nhạc Nền</button>
       </div>
 
@@ -219,6 +219,16 @@
         <!-- Quick Action & Weapon Strip -->
         <div class="bottom-action-strip">
           <div class="left-thumb-utils">
+            <div class="online-quick-row" aria-label="Tính năng Online">
+              <button id="btn-hud-mail" class="oq-btn" title="Hòm Thư">✉<i id="hud-mail-dot" class="oq-dot hidden"></i></button>
+              <button id="btn-hud-welfare" class="oq-btn" title="Phúc Lợi">🎁<i id="hud-welfare-dot" class="oq-dot hidden"></i></button>
+              <button id="btn-hud-rank" class="oq-btn" title="Bảng Xếp Hạng">🏆</button>
+              <button id="btn-hud-boss" class="oq-btn is-boss hidden" title="Boss Thế Giới">🐉</button>
+            </div>
+            <div id="mini-world-chat" class="mini-chat-bar">
+              <button id="mini-chat-open" class="mini-chat-text" title="Mở World Chat">💬 [Thiên Đạo] Chào mừng đạo hữu!</button>
+              <button id="mini-chat-toggle" class="mini-chat-toggle" title="Thu gọn / Mở rộng">▾</button>
+            </div>
             <div class="dual-hud-tray" aria-label="Đổi nhanh Song Binh (Q / Tab)">
               <button id="hud-dual-btn-0" class="dual-hud-btn active" title="Vũ Khí 1 (Phím Q/Tab)">
                 <img id="hud-dual-img-0" alt="" />
@@ -268,6 +278,11 @@
                 <span class="sk-key">4</span>
                 <div class="sk-cd-mask" id="sk-cd-3"></div>
               </button>
+            </div>
+            <div class="extra-combat-row" aria-label="Kỹ năng bổ trợ">
+              <button type="button" class="extra-combat-btn" id="btn-dual-synergy">Hợp kích <small></small></button>
+              <button type="button" class="extra-combat-btn" id="btn-mount-skill">Kiếm khí <small></small></button>
+              <button type="button" class="extra-combat-btn" id="btn-wing-skill">Vũ dực <small></small></button>
             </div>
             <div class="combat-sub-row">
               <button id="btn-dash" class="dash-btn" title="Đạp Vân né đòn (Shift / Space)">
