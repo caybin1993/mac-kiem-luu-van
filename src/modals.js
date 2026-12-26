@@ -23,7 +23,7 @@ import { renderWorldChatModal, renderPlayerInspectModal } from './social.js';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
   fetchLeaderboard, fetchPinnedChat, fetchWorldChatV2, sendWorldChatV2,
-  CHECKIN_REWARDS, ONLINE_GIFT_TIERS, canClaimCheckin, claimCheckin,
+  CHECKIN_REWARDS as ONLINE_CHECKIN_REWARDS, ONLINE_GIFT_TIERS, canClaimCheckin, claimCheckin,
   claimOnlineGift, ensureOnlineState
 } from './onlineFeatures.js';
 import { getWorldBossState, getSortedDamageBoard, attackWorldBoss } from './worldBoss.js';
@@ -2080,7 +2080,7 @@ function renderWelfareModal({ world, bodyEl, titleEl, onRefreshHud }) {
         ${note ? `<div class="ol-note">${escHtml(note)}</div>` : ''}
         ${tab === 'checkin' ? `
           <div class="ol-list">
-            ${CHECKIN_REWARDS.map((r) => {
+            ${ONLINE_CHECKIN_REWARDS.map((r) => {
               const done = (p.checkin.streak || 0) >= r.day;
               return `<div class="ol-card ${done ? 'is-dim' : ''}"><div class="ol-bar"><b>${r.label}</b><small>${r.jade} Ngọc · ${r.enhStone} Đá · ${r.pills} Đan${r.gearBox ? ' · 1 Hộp TB' : ''}</small></div></div>`;
             }).join('')}
