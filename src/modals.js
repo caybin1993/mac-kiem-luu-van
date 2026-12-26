@@ -53,6 +53,7 @@ import {
   computeStats,
   canUseAdminTest,
   isAdminTestMode,
+  isAdminPanelAllowed,
   temperStat,
   upgradeOrb,
   equipFromBag,
@@ -231,8 +232,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             <button type="button" class="settings-action-btn is-gold" id="settings-open-friends">👥 Tài Khoản &amp; Bạn Bè</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-open-online">Tiên Hội · Trực tuyến</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-server-events">Sự kiện máy chủ</button>
-            ${canUseAdminTest()?'<a class="settings-action-btn is-gold" href="admin.html" target="_blank" rel="noopener">Trang quản trị game ↗</a>':''}
-            ${(()=>{try{return sessionStorage.getItem('mklv_is_admin')==='1'||isAdminTestMode();}catch{return isAdminTestMode();}})()?`<button type="button" class="settings-action-btn is-gold" id="settings-open-admin">🛠 Bảng Admin</button>`:''}
+            ${(canUseAdminTest() || isAdminPanelAllowed())?'<a class="settings-action-btn is-gold" href="admin.html" target="_blank" rel="noopener">Trang quản trị game ↗</a>':''}
+            ${isAdminPanelAllowed()?`<button type="button" class="settings-action-btn is-gold" id="settings-open-admin">🛠 Bảng Test Admin</button>`:''}
           </div>
         </section>
       </div>

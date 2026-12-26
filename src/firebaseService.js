@@ -2,7 +2,7 @@
 // Uses dynamic CDN ES module imports so local/offline play & Node smoke tests stay zero-dependency.
 import { sparkOnlineGame } from './sparkOnline.js';
 import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js';
-import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, isAdminTestMode } from './state.js';
+import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, isAdminTestMode, isAdminPanelAllowed } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { WEAPONS, REALMS } from './data.js';
 import { normalizeOps } from './gameOps.js';
@@ -212,7 +212,7 @@ export async function logoutAccount() {
 // Revision-checked saves prevent stale devices from overwriting newer progress.
 let cloudBusy = false;
 export async function saveCloudProfile(profile, { auto = false } = {}) {
-  if (!profile || isAdminTestMode()) return { ok: false, msg: 'Bản thử nghiệm Admin không được ghi Cloud.' };
+  if (!profile || isAdminPanelAllowed()) return { ok: false, msg: 'Bản thử nghiệm Admin không được ghi Cloud.' };
   if (cloudBusy) return { ok: false, msg: 'Đang đồng bộ, vui lòng chờ.' };
   cloudBusy = true;
   try {
@@ -245,7 +245,7 @@ export async function saveCloudProfile(profile, { auto = false } = {}) {
   finally{cloudBusy=false;}
 }
 export async function loadCloudProfile() {
-  if (isAdminTestMode()) return {ok:false,msg:'Chế độ Admin cục bộ không tải Cloud.'};
+  if (isAdminPanelAllowed()) return {ok:false,msg:'Chế độ Admin cục bộ không tải Cloud.'};
   try {
     const sdk=await initFirebase(),uid=sdk?.auth?.currentUser?.uid;
     if(!uid)return {ok:false,msg:'Chưa đăng nhập Firebase.'};
@@ -354,7 +354,7 @@ export async function removeFriendByUid(friendUid) {
 
 // ===== Live Online Presence (see other players in the same map!) =====
 export async function syncOnlinePresence(world) {
-  if (isAdminTestMode() || !isFirebaseConfigured() || !world?.profile || !world?.zone || world.zone.instance) return false;
+  if (isAdminPanelAllowed() || !isFirebaseConfigured() || !world?.profile || !world?.zone || world.zone.instance) return false;
   const sdk = await initFirebase();
   const u = sdk?.auth?.currentUser;
   if (!sdk || !u) return false;

@@ -1,5 +1,5 @@
 import { DAO_NAME_POOL, REALMS, WEAPONS, skillUnlocked, skillRequirement } from './data.js';
-import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, applyLoadoutPreset, canUseAdminTest, isAdminTestMode } from './state.js';
+import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed } from './state.js';
 import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
@@ -14,7 +14,7 @@ import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226k';
+import { renderModalContent } from './modals.js?v=20261226l';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
 import { fetchPublishedGameOps } from './firebaseService.js';
@@ -141,7 +141,7 @@ function renderTitleAnim(ts) {
 }
 
 const isAdminUnlocked = () => {
-  return isAdminTestMode();
+  return isAdminPanelAllowed();
 };
 
 function initOnboarding() {
@@ -279,6 +279,20 @@ function initOnboarding() {
           createCard.scrollTop = 0;
         }, 550);
       } else {
+        // Tài khoản Admin Test riêng (hoạt động cả trên GitHub Pages, tách biệt hoàn toàn dữ liệu người chơi)
+        if (email.trim().toLowerCase() === 'admin' && pass === '0963379550') {
+          try { sessionStorage.setItem('mklv_is_admin', '1'); } catch {}
+          persistRememberedAccount('admin');
+          const testProfile = loadProfile() || createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });
+          saveProfile(testProfile);
+          showAuthMsg('Đã đăng nhập Tài khoản Admin Test! Đang mở bảng kiểm thử...');
+          setTimeout(() => {
+            authCard?.classList.add('hidden');
+            titleScreen.classList.remove('creating-mode');
+            startGame(testProfile);
+          }, 350);
+          return;
+        }
         const res = await loginAccount(email, pass);
         if (!res.ok) return showAuthMsg(res.msg, true);
         persistRememberedAccount(email);
@@ -410,7 +424,7 @@ function initOnboarding() {
       saveProfile(p);
       await claimActiveSession();
       const firstSave = await saveCloudProfile(p);
-      if(!firstSave.ok && !isAdminTestMode()) console.warn(firstSave.msg);
+      if(!firstSave.ok && !isAdminPanelAllowed()) console.warn(firstSave.msg);
       titleScreen.classList.remove('creating-mode');
       startGame(p);
     } finally {
@@ -689,14 +703,14 @@ function startGame(profile) {
       location.reload();
     });
   }).catch(() => {});
-  if(isAdminTestMode())openModal('admin');
+  if(isAdminPanelAllowed())openModal('admin');
 
   let last = performance.now();
   let nextPresenceAt = 0;
   let nextCloudAt = performance.now() + 90000;
   let cloudPending = false;
   const flushCloud = async () => {
-    if (cloudPending || isAdminTestMode() || !world?.profile?.cloudOwnerUid) return;
+    if (cloudPending || isAdminPanelAllowed() || !world?.profile?.cloudOwnerUid) return;
     cloudPending=true;
     try { const result=await saveCloudProfile(world.profile,{auto:true}); if(!result.ok) console.warn(result.msg); } finally { cloudPending=false; }
   };
@@ -728,10 +742,10 @@ function startGame(profile) {
         $('#btn-hud-boss')?.classList.toggle('hidden', !(isScheduledBossTime() || testOn));
       }).catch(() => {});
     }
-    if(now>=nextOps){nextOps=now+(isAdminTestMode()?2000:120000);refreshOps();}
+    if(now>=nextOps){nextOps=now+(isAdminPanelAllowed()?2000:120000);refreshOps();}
     if(now>=nextCloudAt){nextCloudAt=now+90000;flushCloud();}
     // 1. Khi đã bật RTDB (asia-southeast1): tách riêng đồng bộ vị trí sang Realtime Database
-    if (isAdminTestMode()) {world.otherPlayers=[];world.rtdbPositions=[];} else if (useRtdb) {
+    if (isAdminPanelAllowed()) {world.otherPlayers=[];world.rtdbPositions=[];} else if (useRtdb) {
       if (world.zone && !world.zone.instance) {
         if (subscribedZoneId !== world.zone.id) {
           subscribedZoneId = world.zone.id;

@@ -30,11 +30,17 @@ const TEST_KEY = 'vbvd_portrait_admin_test_v1';
 export function canUseAdminTest(loc=globalThis.location){
   return !!loc&&['127.0.0.1','localhost','[::1]','::1'].includes(loc.hostname);
 }
+export function isAdminAccountActive(){
+  try{return globalThis.sessionStorage?.getItem('mklv_is_admin')==='1';}catch{return false;}
+}
 export function isAdminTestMode(loc=globalThis.location){
   return canUseAdminTest(loc)&&/(?:^|[?&])admin=1(?:&|$)/.test(loc.search||'');
 }
+export function isAdminPanelAllowed(loc=globalThis.location){
+  return isAdminTestMode(loc)||isAdminAccountActive();
+}
 export function resetAdminTestSave(){
-  if(!isAdminTestMode())return false;
+  if(!isAdminPanelAllowed())return false;
   try{localStorage.removeItem(TEST_KEY);return true;}catch{return false;}
 }
 
@@ -215,7 +221,7 @@ export function createDefaultProfile(custom = {}) {
 
 export function loadProfile() {
   try {
-    const raw = isAdminTestMode() ? (localStorage.getItem(TEST_KEY)||localStorage.getItem(SAVE_KEY)) : localStorage.getItem(SAVE_KEY);
+    const raw = isAdminPanelAllowed() ? (localStorage.getItem(TEST_KEY)||localStorage.getItem(SAVE_KEY)) : localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     return normalizeLoadedProfile(JSON.parse(raw));
   } catch { return null; }
@@ -324,8 +330,8 @@ export function saveProfile(profile) {
   try {
     profile.lastSeenAt = Date.now();
     const serialized=JSON.stringify(profile);
-    if(!isAdminTestMode()&&profile.cloudOwnerUid)localStorage.setItem(SAVE_KEY+"/account/"+profile.cloudOwnerUid,serialized);
-    localStorage.setItem(isAdminTestMode()?TEST_KEY:SAVE_KEY, serialized);
+    if(!isAdminPanelAllowed()&&profile.cloudOwnerUid)localStorage.setItem(SAVE_KEY+"/account/"+profile.cloudOwnerUid,serialized);
+    localStorage.setItem(isAdminPanelAllowed()?TEST_KEY:SAVE_KEY, serialized);
   } catch {
     // Ignore storage quota errors
   }
@@ -485,7 +491,7 @@ export function computeStats(profile) {
   if (sectBonus.hpRegen) hpRegen += Math.round(sectBonus.hpRegen);
 
   atk = Math.round(atk * weapon.mult);
-  if (isAdminTestMode() && profile.adminBonus) {
+  if (isAdminPanelAllowed() && profile.adminBonus) {
     const ab = profile.adminBonus;
     maxHp += Math.max(0, Number(ab.hp) || 0);
     maxMp += Math.max(0, Number(ab.mp) || 0);
@@ -505,7 +511,7 @@ export function computeStats(profile) {
   def = Math.round(def * STAT_SCALE);
   hpRegen = Math.round(hpRegen * STAT_SCALE);
 
-  const cappedCrit = Math.min(isAdminTestMode() ? 100 : 75, Number(crit.toFixed(1)));
+  const cappedCrit = Math.min(isAdminPanelAllowed() ? 100 : 75, Number(crit.toFixed(1)));
   const cappedCritDmg = Math.min(155, Number(critDmg.toFixed(1)));
   const cappedArmorPen = Math.min(50, Number(armorPen.toFixed(1)));
   const cappedDodge = Math.min(45, Number(dodge.toFixed(1)));
@@ -526,7 +532,7 @@ export function computeStats(profile) {
   if(rune.atk)atk=Math.round(atk*(1+rune.atk));
   if(rune.hp)maxHp=Math.round(maxHp*(1+rune.hp));
   if(rune.def)def=Math.round(def*(1+rune.def));
-  const finalCrit = Math.min(isAdminTestMode() ? 100 : 80, cappedCrit + (setBonus.critAdd || 0));
+  const finalCrit = Math.min(isAdminPanelAllowed() ? 100 : 80, cappedCrit + (setBonus.critAdd || 0));
   const finalSkillDmgMult = skillDmgMult + (setBonus.skillDmgAdd || 0);
 
   const baseCP = (atk * 8) + (maxHp * 0.9) + (def * 6) + (maxMp * 1.2);
