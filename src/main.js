@@ -4,7 +4,7 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, fetchOnlinePlayersInZone, isCharacterNameTaken } from './firebaseService.js';
+import { registerAccount, loginAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken } from './firebaseService.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { signed, formatNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
@@ -636,18 +636,30 @@ function startGame(profile) {
 
   let last = performance.now();
   let nextPresenceAt = 0;
+  let subscribedZoneId = null;
+  let lastSentPos = '';
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     world.update(dt);
     world.render();
-    // Lightweight Firebase live presence sync (every 1.8s when signed in)
-    if (now >= nextPresenceAt && world.zone && !world.zone.instance) {
-      nextPresenceAt = now + 1800;
-      syncOnlinePresence(world).catch(() => {});
-      fetchOnlinePlayersInZone(world.zone.id).then((list) => {
+    // Real-time Firestore listener (subscribes once per zone change)
+    if (world.zone && !world.zone.instance && subscribedZoneId !== world.zone.id) {
+      subscribedZoneId = world.zone.id;
+      subscribeOnlinePlayersInZone(subscribedZoneId, (list) => {
         if (world) world.otherPlayers = list;
       }).catch(() => {});
+    }
+    // Smart adaptive presence push: ~450ms while moving/attacking, ~2500ms while idle
+    if (world.zone && !world.zone.instance && now >= nextPresenceAt) {
+      const moving = Math.hypot(world.player.vx || 0, world.player.vy || 0) > 8;
+      const curKey = `${world.zone.id}:${Math.round(world.player.x)}:${Math.round(world.player.y)}:${world.player._lastAtkAt || 0}`;
+      const changed = curKey !== lastSentPos;
+      if (changed || moving || now >= nextPresenceAt) {
+        lastSentPos = curKey;
+        syncOnlinePresence(world).catch(() => {});
+      }
+      nextPresenceAt = now + (moving || changed ? 420 : 2400);
     }
     // Smooth cooldown text update
     stSyncCooldowns();

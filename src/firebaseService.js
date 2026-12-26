@@ -307,6 +307,8 @@ export async function syncOnlinePresence(world) {
       zoneId: world.zone.id,
       x: Math.round(world.player.x),
       y: Math.round(world.player.y),
+      vx: Math.round(world.player.vx || 0),
+      vy: Math.round(world.player.vy || 0),
       facing: world.player.facing || 1,
       dirMode: world.player.dirMode || 'down',
       gender: p.gender || 'female',
@@ -464,6 +466,29 @@ export async function fetchOnlinePlayersInZone(zoneId) {
   } catch {
     return [];
   }
+}
+
+let _unsubPresence = null;
+export async function subscribeOnlinePlayersInZone(zoneId, onUpdate) {
+  if (typeof _unsubPresence === 'function') {
+    try { _unsubPresence(); } catch {}
+    _unsubPresence = null;
+  }
+  if (!isFirebaseConfigured() || !zoneId || typeof onUpdate !== 'function') return;
+  const sdk = await initFirebase();
+  const u = sdk?.auth?.currentUser;
+  if (!sdk || !u || typeof sdk.dbMod.onSnapshot !== 'function') return;
+  const q = sdk.dbMod.query(
+    sdk.dbMod.collection(sdk.db, 'onlinePlayers'),
+    sdk.dbMod.where('zoneId', '==', zoneId)
+  );
+  _unsubPresence = sdk.dbMod.onSnapshot(q, (snap) => {
+    const cutoff = Date.now() - 35000;
+    const list = snap.docs
+      .map((d) => d.data())
+      .filter((row) => row && row.uid !== u.uid && (row.updatedAt || 0) >= cutoff);
+    onUpdate(list);
+  }, () => {});
 }
 
 export function renderFriendsModal({ world, bodyEl, titleEl, closeModal, onRefreshHud }) {

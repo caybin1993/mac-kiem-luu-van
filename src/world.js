@@ -2530,13 +2530,39 @@ export class GameWorld {
 
     // Draw other online Firebase players standing in the same map
     if (Array.isArray(this.otherPlayers) && this.otherPlayers.length) {
+      this._otherRender ??= new Map();
+      const seenUids = new Set();
+      const nowMs = Date.now();
+      const frameDt = 1 / 60;
+      const lerpK = 1 - Math.exp(-frameDt * 11);
       this.otherPlayers.forEach((op) => {
-        // Smooth position glide between Firestore presence updates
-        op._rx = typeof op._rx === 'number' ? op._rx + (op.x - op._rx) * 0.16 : op.x;
-        op._ry = typeof op._ry === 'number' ? op._ry + (op.y - op._ry) * 0.16 : op.y;
-        const attacking = (op.lastAttackAt || 0) > Date.now() - 2800;
+        seenUids.add(op.uid);
+        let stR = this._otherRender.get(op.uid);
+        if (!stR) {
+          stR = { x: op.x, y: op.y, walkPhase: 0 };
+          this._otherRender.set(op.uid, stR);
+        }
+        // Dead-reckoning prediction (clamped to <=0.45s so never overshoots)
+        const ageSec = Math.max(0, Math.min(0.45, (nowMs - (op.updatedAt || nowMs)) / 1000));
+        const predX = op.x + (op.vx || 0) * ageSec;
+        const predY = op.y + (op.vy || 0) * ageSec;
+        const distJump = Math.hypot(predX - stR.x, predY - stR.y);
+        if (distJump > 260) {
+          stR.x = predX;
+          stR.y = predY;
+        } else {
+          stR.x += (predX - stR.x) * lerpK;
+          stR.y += (predY - stR.y) * lerpK;
+        }
+        const movingVis = Math.hypot(op.vx || 0, op.vy || 0) > 6 || distJump > 3.5;
+        if (movingVis) stR.walkPhase += frameDt * 8.5;
+        else stR.walkPhase += frameDt * 1.4;
+        // Keep latest coords on op so clicking the moving sprite hits accurately
+        op._rx = stR.x;
+        op._ry = stR.y;
+        const attacking = (op.lastAttackAt || 0) > nowMs - 2600;
         drawList.push({
-          y: op._ry,
+          y: stR.y,
           fn: () => {
             if (attacking) {
               const pulse = (Math.sin(this.time * 14) + 1) * 0.5;
@@ -2545,11 +2571,11 @@ export class GameWorld {
               ctx.lineWidth = 2.2;
               ctx.globalAlpha = 0.45 + pulse * 0.45;
               ctx.beginPath();
-              ctx.arc(op._rx, op._ry - 4, 24 + pulse * 18, 0, Math.PI * 2);
+              ctx.arc(stR.x, stR.y - 4, 24 + pulse * 18, 0, Math.PI * 2);
               ctx.stroke();
               ctx.restore();
             }
-            drawCharacterSprite(ctx, op._rx, op._ry, {
+            drawCharacterSprite(ctx, stR.x, stR.y, {
               gender: op.gender || 'female',
               hat: op.hat || 'bamboo',
               robe: op.robe || 'jade',
@@ -2557,15 +2583,18 @@ export class GameWorld {
               showWeapon: true,
               dirMode: op.dirMode || 'down',
               aimAngle: (op.facing || 1) >= 0 ? 0 : Math.PI,
-              walkPhase: this.time * (attacking ? 7.5 : 1.6),
+              walkPhase: stR.walkPhase,
               atkAnim: attacking ? Math.abs(Math.sin(this.time * 10)) : 0,
               facing: op.facing || 1,
               scale: 1.95
             });
-            fieldLabels.push({ kind: 'npc', text: attacking ? `⚔ ${op.name}` : `👤 ${op.name}`, x: op._rx, y: op._ry - 40, color: attacking ? '#ffd466' : '#7ef0ff', priority: 60 });
+            fieldLabels.push({ kind: 'npc', text: attacking ? `⚔ ${op.name}` : `👤 ${op.name}`, x: stR.x, y: stR.y - 40, color: attacking ? '#ffd466' : '#7ef0ff', priority: 60 });
           }
         });
       });
+      for (const uid of this._otherRender.keys()) {
+        if (!seenUids.has(uid)) this._otherRender.delete(uid);
+      }
     }
 
     if (this.zone.id === 'village') {
