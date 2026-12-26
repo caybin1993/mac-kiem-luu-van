@@ -11,6 +11,61 @@ const LOCAL_ACC_KEY = 'mklv_local_account_v1';
 
 let _sdk = null;
 let _currentUser = null;
+let _sessionId = null;
+let _unsubSession = null;
+
+function getOrCreateSessionId() {
+  if (!_sessionId) {
+    _sessionId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+  return _sessionId;
+}
+
+export async function claimActiveSession() {
+  if (!isFirebaseConfigured()) return null;
+  const sdk = await initFirebase();
+  const u = sdk?.auth?.currentUser;
+  if (!sdk || !u) return null;
+  const sid = getOrCreateSessionId();
+  try {
+    await sdk.dbMod.setDoc(sdk.dbMod.doc(sdk.db, 'players', u.uid), {
+      activeSessionId: sid,
+      activeSessionAt: Date.now()
+    }, { merge: true });
+    return sid;
+  } catch {
+    return null;
+  }
+}
+
+export async function watchActiveSession(onKicked) {
+  if (typeof _unsubSession === 'function') {
+    try { _unsubSession(); } catch {}
+    _unsubSession = null;
+  }
+  if (!isFirebaseConfigured() || typeof onKicked !== 'function') return;
+  const sdk = await initFirebase();
+  const u = sdk?.auth?.currentUser;
+  if (!sdk || !u || typeof sdk.dbMod.onSnapshot !== 'function') return;
+  const mySid = getOrCreateSessionId();
+  _unsubSession = sdk.dbMod.onSnapshot(sdk.dbMod.doc(sdk.db, 'players', u.uid), (snap) => {
+    if (!snap.exists()) return;
+    const remoteSid = snap.data()?.activeSessionId;
+    if (remoteSid && remoteSid !== mySid) {
+      if (typeof _unsubSession === 'function') {
+        try { _unsubSession(); } catch {}
+        _unsubSession = null;
+      }
+      if (typeof _unsubPresence === 'function') {
+        try { _unsubPresence(); } catch {}
+        _unsubPresence = null;
+      }
+      onKicked();
+    }
+  }, () => {});
+}
 
 function makeFriendCode(seed = '') {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -130,6 +185,14 @@ export async function logoutAccount() {
   const sdk = await initFirebase();
   if (sdk) {
     try { await sdk.authMod.signOut(sdk.auth); } catch {}
+  }
+  if (typeof _unsubSession === 'function') {
+    try { _unsubSession(); } catch {}
+    _unsubSession = null;
+  }
+  if (typeof _unsubPresence === 'function') {
+    try { _unsubPresence(); } catch {}
+    _unsubPresence = null;
   }
   _currentUser = null;
   try { localStorage.removeItem(LOCAL_ACC_KEY); sessionStorage.removeItem('mklv_is_admin'); } catch {}

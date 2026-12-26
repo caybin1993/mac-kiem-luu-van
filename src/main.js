@@ -4,7 +4,7 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken } from './firebaseService.js';
+import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession } from './firebaseService.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { signed, formatNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
@@ -632,6 +632,15 @@ function startGame(profile) {
   measureFieldInsets();
   bindGameplayControls();
   syncHud();
+  // Single-device login protection: kick older device if another device signs in
+  claimActiveSession().then((sid) => {
+    if (!sid) return;
+    watchActiveSession(async () => {
+      try { await logoutAccount(); } catch {}
+      alert('Tài khoản của bạn đã có người đăng nhập ở thiết bị khác!');
+      location.reload();
+    });
+  }).catch(() => {});
   if(isAdminTestMode())openModal('admin');
 
   let last = performance.now();
