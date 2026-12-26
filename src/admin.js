@@ -697,14 +697,34 @@ function normalizeEmail(raw) {
 
 // Xác minh quyền Admin trực tiếp từ Firestore (admins/{uid} hoặc gameAdmins/{uid} có enabled: true)
 async function checkIsAdminDoc(sdk, uid) {
-  if (!sdk || !uid) return false;
+  if (!sdk || !uid) return { ok: false, reason: 'no-session' };
+  let sawPermDenied = false;
   for (const col of ['admins', 'gameAdmins']) {
     try {
       const snap = await sdk.dbMod.getDoc(sdk.dbMod.doc(sdk.db, col, uid));
-      if (snap.exists() && snap.data()?.enabled === true) return true;
-    } catch {}
+      if (snap.exists() && snap.data()?.enabled === true) return { ok: true, col };
+    } catch (err) {
+      if (String(err?.code || '').includes('permission-denied')) sawPermDenied = true;
+    }
   }
-  return false;
+  return { ok: false, reason: sawPermDenied ? 'permission-denied' : 'missing-admin-doc' };
+}
+
+function friendlyAdminLoginErr(err, email) {
+  const code = String(err?.code || err?.message || '');
+  if (code.includes('invalid-credential') || code.includes('user-not-found') || code.includes('wrong-password')) {
+    return `Sai mật khẩu hoặc chưa tạo tài khoản "${email}" trong Firebase Authentication → Users.`;
+  }
+  if (code.includes('too-many-requests')) {
+    return 'Thử sai quá nhiều lần, vui lòng đợi vài phút rồi thử lại.';
+  }
+  if (code.includes('network-request-failed')) {
+    return 'Lỗi mạng, không kết nối được Firebase.';
+  }
+  if (code.includes('unauthorized-domain')) {
+    return 'Domain hiện tại chưa có trong Firebase Authentication → Settings → Authorized domains.';
+  }
+  return `Lỗi đăng nhập Firebase: ${code || 'không rõ'}`;
 }
 
 $('#adm-login-form')?.addEventListener('submit', async (e) => {
@@ -729,19 +749,21 @@ $('#adm-login-form')?.addEventListener('submit', async (e) => {
 
   try {
     const cred = await sdk.authMod.signInWithEmailAndPassword(sdk.auth, email, pass);
-    const allowed = await checkIsAdminDoc(sdk, cred.user.uid);
-    if (!allowed) {
+    const check = await checkIsAdminDoc(sdk, cred.user.uid);
+    if (!check.ok) {
       try { await sdk.authMod.signOut(sdk.auth); } catch {}
       try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
-      errEl.textContent = `Tài khoản chưa được cấp quyền Admin (cần tạo admins/${cred.user.uid} với enabled: true trong Firestore).`;
+      errEl.textContent = check.reason === 'permission-denied'
+        ? `Firestore Rules đang chặn đọc admins/${cred.user.uid}. Hãy cập nhật & Publish tab Rules theo file firestore.rules.`
+        : `Tài khoản chưa được cấp quyền Admin (cần tạo admins/${cred.user.uid} với enabled: true trong Firestore).`;
       errEl.classList.remove('hidden');
       return;
     }
     try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch {}
     showAdminShell(true);
-  } catch {
+  } catch (err) {
     try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
-    errEl.textContent = 'Sai tài khoản hoặc mật khẩu Firebase!';
+    errEl.textContent = friendlyAdminLoginErr(err, email);
     errEl.classList.remove('hidden');
   }
 });
@@ -772,8 +794,8 @@ $('#adm-logout-btn')?.addEventListener('click', async () => {
     setTimeout(() => { try { unsub(); } catch {} resolve(sdk.auth.currentUser || null); }, 2500);
   });
   const user = await waitUser();
-  const allowed = user ? await checkIsAdminDoc(sdk, user.uid) : false;
-  if (!allowed) {
+  const check = user ? await checkIsAdminDoc(sdk, user.uid) : { ok: false };
+  if (!check.ok) {
     try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
     showAdminShell(false);
     return;

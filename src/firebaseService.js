@@ -176,17 +176,27 @@ export async function registerAccount(email, password, profile) {
 }
 
 // Xác thực quyền Admin trực tiếp từ Firestore (admins/{uid} hoặc gameAdmins/{uid} có enabled: true)
-export async function verifyFirebaseAdmin(uid) {
-  if (!isFirebaseConfigured() || !uid) return false;
+export async function checkFirebaseAdminStatus(uid) {
+  if (!isFirebaseConfigured() || !uid) return { ok: false, reason: 'not-configured' };
   const sdk = await initFirebase();
-  if (!sdk || !sdk.auth?.currentUser || sdk.auth.currentUser.uid !== uid) return false;
+  if (!sdk || !sdk.auth?.currentUser || sdk.auth.currentUser.uid !== uid) {
+    return { ok: false, reason: 'no-session' };
+  }
+  let sawPermDenied = false;
   for (const col of ['admins', 'gameAdmins']) {
     try {
       const snap = await sdk.dbMod.getDoc(sdk.dbMod.doc(sdk.db, col, uid));
-      if (snap.exists() && snap.data()?.enabled === true) return true;
-    } catch {}
+      if (snap.exists() && snap.data()?.enabled === true) return { ok: true, col };
+    } catch (err) {
+      if (String(err?.code || '').includes('permission-denied')) sawPermDenied = true;
+    }
   }
-  return false;
+  return { ok: false, reason: sawPermDenied ? 'permission-denied' : 'missing-admin-doc' };
+}
+
+export async function verifyFirebaseAdmin(uid) {
+  const res = await checkFirebaseAdminStatus(uid);
+  return res.ok;
 }
 
 export async function loginAccount(email, password) {

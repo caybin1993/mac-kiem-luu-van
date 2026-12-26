@@ -4,7 +4,7 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, verifyFirebaseAdmin } from './firebaseService.js';
+import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, checkFirebaseAdminStatus } from './firebaseService.js';
 import { isRtdbConfigured } from './firebaseConfig.js';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
@@ -283,8 +283,8 @@ function initOnboarding() {
         const res = await loginAccount(email, pass);
         if (!res.ok) return showAuthMsg(res.msg, true);
         persistRememberedAccount(email);
-        const isAdm = await verifyFirebaseAdmin(res.user?.uid);
-        if (isAdm) {
+        const admStatus = await checkFirebaseAdminStatus(res.user?.uid);
+        if (admStatus.ok) {
           try { sessionStorage.setItem('mklv_is_admin', '1'); } catch {}
           const testProfile = loadProfile() || createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });
           saveProfile(testProfile);
@@ -295,6 +295,12 @@ function initOnboarding() {
             startGame(testProfile);
           }, 350);
           return;
+        }
+        if (email.trim().toLowerCase() === 'admin' || email.trim().toLowerCase() === 'admin@mklv.game') {
+          const hint = admStatus.reason === 'permission-denied'
+            ? `Firestore Rules đang chặn đọc admins/${res.user?.uid}. Hãy Publish tab Rules theo firestore.rules!`
+            : `Tài khoản admin đã đăng nhập nhưng chưa có document admins/${res.user?.uid} (enabled: true) trong Firestore.`;
+          return showAuthMsg(hint, true);
         }
         try { sessionStorage.removeItem('mklv_is_admin'); } catch {}
         await claimActiveSession();
