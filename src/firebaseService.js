@@ -26,7 +26,7 @@ function getOrCreateSessionId() {
 }
 
 export async function claimActiveSession() {
-  if (!isFirebaseConfigured() || isAdminTestMode()) return null;
+  if (!isFirebaseConfigured() || isAdminPanelAllowed()) return null;
   const sdk = await initFirebase();
   const u = sdk?.auth?.currentUser;
   if (!sdk || !u) return null;
@@ -173,6 +173,20 @@ export async function registerAccount(email, password, profile) {
   ensureLocalFriendCode(profile);
   saveProfile(profile);
   return { ok: true, msg: 'Đã tạo tài khoản cục bộ (dán config Firebase để đồng bộ Cloud thật).', user: acc };
+}
+
+// Xác thực quyền Admin trực tiếp từ Firestore (admins/{uid} hoặc gameAdmins/{uid} có enabled: true)
+export async function verifyFirebaseAdmin(uid) {
+  if (!isFirebaseConfigured() || !uid) return false;
+  const sdk = await initFirebase();
+  if (!sdk || !sdk.auth?.currentUser || sdk.auth.currentUser.uid !== uid) return false;
+  for (const col of ['admins', 'gameAdmins']) {
+    try {
+      const snap = await sdk.dbMod.getDoc(sdk.dbMod.doc(sdk.db, col, uid));
+      if (snap.exists() && snap.data()?.enabled === true) return true;
+    } catch {}
+  }
+  return false;
 }
 
 export async function loginAccount(email, password) {

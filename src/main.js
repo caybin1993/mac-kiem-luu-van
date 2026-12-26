@@ -4,7 +4,7 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession } from './firebaseService.js';
+import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, verifyFirebaseAdmin } from './firebaseService.js';
 import { isRtdbConfigured } from './firebaseConfig.js';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
@@ -14,7 +14,7 @@ import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226l';
+import { renderModalContent } from './modals.js?v=20261226n';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
 import { fetchPublishedGameOps } from './firebaseService.js';
@@ -279,13 +279,16 @@ function initOnboarding() {
           createCard.scrollTop = 0;
         }, 550);
       } else {
-        // Tài khoản Admin Test riêng (hoạt động cả trên GitHub Pages, tách biệt hoàn toàn dữ liệu người chơi)
-        if (email.trim().toLowerCase() === 'admin' && pass === 'lìnhday12@') {
+        // Chỉ xác thực qua Firebase Auth — không lưu mật khẩu Admin trong mã nguồn
+        const res = await loginAccount(email, pass);
+        if (!res.ok) return showAuthMsg(res.msg, true);
+        persistRememberedAccount(email);
+        const isAdm = await verifyFirebaseAdmin(res.user?.uid);
+        if (isAdm) {
           try { sessionStorage.setItem('mklv_is_admin', '1'); } catch {}
-          persistRememberedAccount('admin');
           const testProfile = loadProfile() || createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });
           saveProfile(testProfile);
-          showAuthMsg('Đã đăng nhập Tài khoản Admin Test! Đang mở bảng kiểm thử...');
+          showAuthMsg('Xác thực Admin Firebase thành công! Đang mở bảng kiểm thử...');
           setTimeout(() => {
             authCard?.classList.add('hidden');
             titleScreen.classList.remove('creating-mode');
@@ -293,9 +296,6 @@ function initOnboarding() {
           }, 350);
           return;
         }
-        const res = await loginAccount(email, pass);
-        if (!res.ok) return showAuthMsg(res.msg, true);
-        persistRememberedAccount(email);
         try { sessionStorage.removeItem('mklv_is_admin'); } catch {}
         await claimActiveSession();
         const cloud = await loadCloudProfile();

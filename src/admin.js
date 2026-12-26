@@ -695,6 +695,18 @@ function normalizeEmail(raw) {
   return safe.length >= 3 ? `${safe}@mklv.game` : '';
 }
 
+// Xác minh quyền Admin trực tiếp từ Firestore (admins/{uid} hoặc gameAdmins/{uid} có enabled: true)
+async function checkIsAdminDoc(sdk, uid) {
+  if (!sdk || !uid) return false;
+  for (const col of ['admins', 'gameAdmins']) {
+    try {
+      const snap = await sdk.dbMod.getDoc(sdk.dbMod.doc(sdk.db, col, uid));
+      if (snap.exists() && snap.data()?.enabled === true) return true;
+    } catch {}
+  }
+  return false;
+}
+
 $('#adm-login-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const userRaw = $('#adm-login-user').value.trim();
@@ -702,29 +714,36 @@ $('#adm-login-form')?.addEventListener('submit', async (e) => {
   const errEl = $('#adm-login-err');
   errEl.classList.add('hidden');
 
-  // 1. Thử đăng nhập Firebase Auth (nếu đã tạo tài khoản admin trên Firebase)
   const sdk = await getFs();
   const email = normalizeEmail(userRaw);
-  if (sdk && email && pass) {
-    try {
-      await sdk.authMod.signInWithEmailAndPassword(sdk.auth, email, pass);
-      try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch {}
-      showAdminShell(true);
-      return;
-    } catch {
-      // Nếu không phải tài khoản local admin mặc định thì báo lỗi
-    }
+  if (!sdk) {
+    errEl.textContent = 'Chưa kết nối được Firebase Auth.';
+    errEl.classList.remove('hidden');
+    return;
   }
-
-  // 2. Tài khoản Admin local mặc định (Mock Mode / test cục bộ)
-  if (userRaw.toLowerCase() === 'admin' && pass === 'lìnhday12@') {
-    try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch {}
-    showAdminShell(true);
+  if (!email || !pass) {
+    errEl.textContent = 'Vui lòng nhập tài khoản và mật khẩu Firebase!';
+    errEl.classList.remove('hidden');
     return;
   }
 
-  errEl.textContent = 'Sai tài khoản hoặc mật khẩu quản trị!';
-  errEl.classList.remove('hidden');
+  try {
+    const cred = await sdk.authMod.signInWithEmailAndPassword(sdk.auth, email, pass);
+    const allowed = await checkIsAdminDoc(sdk, cred.user.uid);
+    if (!allowed) {
+      try { await sdk.authMod.signOut(sdk.auth); } catch {}
+      try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
+      errEl.textContent = `Tài khoản chưa được cấp quyền Admin (cần tạo admins/${cred.user.uid} với enabled: true trong Firestore).`;
+      errEl.classList.remove('hidden');
+      return;
+    }
+    try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch {}
+    showAdminShell(true);
+  } catch {
+    try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
+    errEl.textContent = 'Sai tài khoản hoặc mật khẩu Firebase!';
+    errEl.classList.remove('hidden');
+  }
 });
 
 $('#adm-logout-btn')?.addEventListener('click', async () => {
@@ -736,13 +755,29 @@ $('#adm-logout-btn')?.addEventListener('click', async () => {
   showAdminShell(false);
 });
 
-// Kiểm tra phiên đã đăng nhập khi mở trang
+// Luôn xác thực lại phiên Firebase & quyền admins/{uid} khi mở trang (không tin sessionStorage một mình)
 (async () => {
-  let authed = false;
-  try { authed = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1'; } catch {}
-  if (!authed) {
-    const sdk = await getFs();
-    if (sdk?.auth?.currentUser) authed = true;
+  const sdk = await getFs();
+  if (!sdk) {
+    try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
+    showAdminShell(false);
+    return;
   }
-  showAdminShell(authed);
+  const waitUser = () => new Promise((resolve) => {
+    if (sdk.auth.currentUser) return resolve(sdk.auth.currentUser);
+    const unsub = sdk.auth.onAuthStateChanged((u) => {
+      unsub();
+      resolve(u || null);
+    });
+    setTimeout(() => { try { unsub(); } catch {} resolve(sdk.auth.currentUser || null); }, 2500);
+  });
+  const user = await waitUser();
+  const allowed = user ? await checkIsAdminDoc(sdk, user.uid) : false;
+  if (!allowed) {
+    try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
+    showAdminShell(false);
+    return;
+  }
+  try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch {}
+  showAdminShell(true);
 })();
