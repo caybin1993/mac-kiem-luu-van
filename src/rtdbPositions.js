@@ -6,9 +6,10 @@
 import { FIREBASE_CONFIG, isRtdbConfigured } from './firebaseConfig.js';
 
 const FB_VER = '10.12.5';
-const SEND_INTERVAL_MS = 80; // Throttle 80ms (~12.5 lần/giây, nằm trong ngưỡng 66–100ms)
-const SMOOTH_SPEED = 13;     // Hệ số mượt cho hàm mũ 1 - Math.exp(-SMOOTH_SPEED * dt)
+const SEND_INTERVAL_MS = 66; // Throttle 66ms (~15 lần/giây, đầu dải 66–100ms cho chuyển động mượt nhất)
+const SMOOTH_SPEED = 11;     // Hệ số mượt cho hàm mũ 1 - Math.exp(-SMOOTH_SPEED * dt)
 const SNAP_DISTANCE = 150;   // Nếu lệch > 150px (dịch chuyển/mới vào map) thì gán thẳng, không kéo trượt
+const MAX_EXTRAP_SEC = 0.11; // Bù trễ nhẹ tối đa 110ms theo vận tốc thực để không bị khựng giữa 2 gói tin
 const MAX_DT = 0.05;         // Chặn dt tối đa 0.05s để tránh nhân vật nhảy vọt khi đổi tab
 const TAB_PID_KEY = 'mklv_tab_pid';
 
@@ -18,15 +19,18 @@ let _currentRoomId = null;
 let _currentPlayerId = null;
 let _myPosRef = null;
 let _roomPosRef = null;
+let _myFxRef = null;
+let _roomFxRef = null;
 let _unsubs = [];
 
 // Bảng trạng thái người chơi khác trong phòng hiện tại:
-// playerId -> { id, x, y, targetX, targetY, dir, anim, walkPhase, updatedAt }
+// playerId -> { id, x, y, targetX, targetY, vx, vy, dir, anim, walkPhase, updatedAt, fx }
 const _remotes = new Map();
 
 // Bộ nhớ đệm lần gửi cuối cùng để tránh gửi lại dữ liệu trùng lặp
 let _lastSendAt = 0;
 let _lastSentKey = '';
+let _lastSentFxAt = 0;
 
 // Tạo hoặc lấy playerId: ưu tiên authUser.uid, nếu chưa đăng nhập (hoặc test 2 tab) thì dùng ID riêng theo tab
 export function getPlayerId(authUser = null) {
@@ -80,6 +84,7 @@ async function initRtdb() {
 // Hàm nội bộ: cập nhật hoặc thêm một người chơi khác từ gói tin RTDB
 function upsertRemote(playerId, data) {
   if (!playerId || playerId === _currentPlayerId || !data) return;
+  const now = Date.now();
   const tx = Number.isFinite(data.x) ? Math.round(data.x) : 0;
   const ty = Number.isFinite(data.y) ? Math.round(data.y) : 0;
   const dir = typeof data.dir === 'string' ? data.dir : 'down';
@@ -94,19 +99,56 @@ function upsertRemote(playerId, data) {
       y: ty,
       targetX: tx,
       targetY: ty,
+      vx: 0,
+      vy: 0,
       dir,
       anim,
       walkPhase: 0,
-      updatedAt: Date.now()
+      updatedAt: now,
+      fx: null
     });
     return;
+  }
+
+  // Ước lượng vận tốc thực tế giữa 2 gói tin RTDB để nội suy đều (không bị nhanh-chậm-dừng giữa mỗi 66ms)
+  const packetDt = Math.max(0.03, Math.min(0.4, (now - existing.updatedAt) / 1000));
+  const rawDx = tx - existing.targetX;
+  const rawDy = ty - existing.targetY;
+  const rawDist = Math.hypot(rawDx, rawDy);
+  if (rawDist > SNAP_DISTANCE || anim === 'idle' && rawDist < 1) {
+    existing.vx = 0;
+    existing.vy = 0;
+  } else {
+    const newVx = rawDx / packetDt;
+    const newVy = rawDy / packetDt;
+    const spd = Math.hypot(newVx, newVy);
+    const maxSpd = 520;
+    const clampScale = spd > maxSpd ? maxSpd / spd : 1;
+    // Làm mượt vận tốc (low-pass filter) để loại bỏ rung nhỏ do jitter mạng
+    existing.vx = existing.vx * 0.35 + (newVx * clampScale) * 0.65;
+    existing.vy = existing.vy * 0.35 + (newVy * clampScale) * 0.65;
   }
 
   existing.targetX = tx;
   existing.targetY = ty;
   existing.dir = dir;
   existing.anim = anim;
-  existing.updatedAt = Date.now();
+  existing.updatedAt = now;
+}
+
+// Hàm nội bộ: nhận sự kiện tung chiêu tức thời qua WebSocket RTDB
+function upsertRemoteFx(playerId, data) {
+  if (!playerId || playerId === _currentPlayerId || !data) return;
+  const r = _remotes.get(playerId);
+  if (!r) return;
+  r.fx = {
+    at: Number(data.at) || Date.now(),
+    color: typeof data.c === 'string' ? data.c : '#79e8ff',
+    angle: Number.isFinite(data.a) ? data.a : 0,
+    kind: data.k === 's' ? 'skill' : 'basic',
+    name: typeof data.n === 'string' ? data.n : '',
+    radius: Number.isFinite(data.r) ? data.r : 72
+  };
 }
 
 // Dọn dẹp toàn bộ listener và xóa vị trí của bản thân khi rời phòng / đổi map / đăng xuất
@@ -117,15 +159,20 @@ export async function leaveRoom() {
   _unsubs = [];
 
   const oldMyRef = _myPosRef;
+  const oldFxRef = _myFxRef;
   _myPosRef = null;
   _roomPosRef = null;
+  _myFxRef = null;
+  _roomFxRef = null;
   _currentRoomId = null;
   _lastSentKey = '';
   _lastSendAt = 0;
+  _lastSentFxAt = 0;
   _remotes.clear();
 
-  if (oldMyRef && _rtdbSdk) {
-    try { await _rtdbSdk.rtdbMod.remove(oldMyRef); } catch {}
+  if (_rtdbSdk) {
+    if (oldMyRef) try { await _rtdbSdk.rtdbMod.remove(oldMyRef); } catch {}
+    if (oldFxRef) try { await _rtdbSdk.rtdbMod.remove(oldFxRef); } catch {}
   }
 }
 
@@ -147,10 +194,13 @@ export async function joinRoom(roomId, initialPos = null) {
   _currentPlayerId = getPlayerId(auth.currentUser);
   _roomPosRef = ref(db, `rooms/${_currentRoomId}/positions`);
   _myPosRef = ref(db, `rooms/${_currentRoomId}/positions/${_currentPlayerId}`);
+  _roomFxRef = ref(db, `rooms/${_currentRoomId}/fx`);
+  _myFxRef = ref(db, `rooms/${_currentRoomId}/fx/${_currentPlayerId}`);
 
   // Đăng ký tự xóa vị trí khi đóng tab hoặc rớt mạng đột ngột
   try {
     await onDisconnect(_myPosRef).remove();
+    await onDisconnect(_myFxRef).remove();
   } catch {}
 
   // Chỉ lắng nghe đúng nhánh positions của phòng hiện tại (onChildAdded / Changed / Removed)
@@ -163,7 +213,14 @@ export async function joinRoom(roomId, initialPos = null) {
   const unsubRem = onChildRemoved(_roomPosRef, (snap) => {
     if (snap.key) _remotes.delete(snap.key);
   });
-  _unsubs.push(unsubAdd, unsubChg, unsubRem);
+  // Lắng nghe sự kiện tung chiêu tức thời (tách khỏi gói vị trí để positions luôn gọn nhẹ)
+  const unsubFxAdd = onChildAdded(_roomFxRef, (snap) => {
+    upsertRemoteFx(snap.key, snap.val());
+  });
+  const unsubFxChg = onChildChanged(_roomFxRef, (snap) => {
+    upsertRemoteFx(snap.key, snap.val());
+  });
+  _unsubs.push(unsubAdd, unsubChg, unsubRem, unsubFxAdd, unsubFxChg);
 
   // Gửi vị trí khởi tạo ngay nếu có
   if (initialPos && Number.isFinite(initialPos.x) && Number.isFinite(initialPos.y)) {
@@ -204,30 +261,55 @@ export function sendPosition(x, y, dir = 'down', anim = 'idle', force = false) {
   return true;
 }
 
-// Nội suy mượt (Lerp) vị trí tất cả người chơi khác theo delta time dt (giây)
+// Gửi hiệu ứng tung chiêu tức thời qua nhánh riêng rooms/{roomId}/fx/{playerId} (không làm nặng gói vị trí)
+export function sendSkillFx(fx) {
+  if (!_myFxRef || !_rtdbSdk || !fx) return false;
+  const at = Number(fx.at) || 0;
+  if (!at || at <= _lastSentFxAt) return false;
+  _lastSentFxAt = at;
+  _rtdbSdk.rtdbMod.set(_myFxRef, {
+    at,
+    c: String(fx.color || '#79e8ff'),
+    a: Number.isFinite(fx.angle) ? Number(fx.angle.toFixed(2)) : 0,
+    k: fx.kind === 'skill' ? 's' : 'b',
+    n: String(fx.name || '').slice(0, 32),
+    r: Math.round(fx.radius || 72)
+  }).catch(() => {});
+  return true;
+}
+
+// Nội suy mượt (Velocity-predicted Lerp) vị trí tất cả người chơi khác theo delta time dt (giây)
 export function updateRemotePositions(dt) {
   if (_remotes.size === 0) return;
   const safeDt = Math.min(MAX_DT, Math.max(0, Number(dt) || 0));
+  const now = Date.now();
   const factor = 1 - Math.exp(-SMOOTH_SPEED * safeDt);
 
   for (const r of _remotes.values()) {
-    const dx = r.targetX - r.x;
-    const dy = r.targetY - r.y;
+    // Bù trễ nhẹ tối đa 110ms theo vận tốc thực khi đang di chuyển để chuyển động đều như lụa
+    const ageSec = r.anim === 'idle' ? 0 : Math.min(MAX_EXTRAP_SEC, Math.max(0, (now - r.updatedAt) / 1000));
+    const goalX = r.targetX + r.vx * ageSec;
+    const goalY = r.targetY + r.vy * ageSec;
+
+    const dx = goalX - r.x;
+    const dy = goalY - r.y;
     const dist = Math.hypot(dx, dy);
 
     if (dist > SNAP_DISTANCE) {
       // Dịch chuyển tức thời hoặc khoảng cách quá xa -> gán thẳng
       r.x = r.targetX;
       r.y = r.targetY;
-    } else if (dist > 0.01) {
+      r.vx = 0;
+      r.vy = 0;
+    } else if (dist > 0.05) {
       r.x += dx * factor;
       r.y += dy * factor;
     } else {
-      r.x = r.targetX;
-      r.y = r.targetY;
+      r.x = goalX;
+      r.y = goalY;
     }
 
-    const moving = r.anim === 'walk' || dist > 2.5;
+    const moving = r.anim === 'walk' || Math.hypot(r.vx, r.vy) > 12 || dist > 2.5;
     r.walkPhase += safeDt * (moving ? 8.5 : 1.4);
   }
 }
@@ -247,7 +329,13 @@ export function getRemotePlayers() {
       anim: r.anim,
       walkPhase: r.walkPhase,
       facing: r.dir === 'left' ? -1 : 1,
-      updatedAt: r.updatedAt
+      updatedAt: r.updatedAt,
+      _fxAt: r.fx?.at || 0,
+      _fxColor: r.fx?.color || '',
+      _fxAngle: r.fx?.angle,
+      _fxKind: r.fx?.kind || '',
+      _fxName: r.fx?.name || '',
+      _fxRadius: r.fx?.radius || 0
     });
   }
   return out;

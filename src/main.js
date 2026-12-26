@@ -6,7 +6,7 @@ import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from '
 import { getSkillIconUrl } from './skillIcons.js';
 import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession } from './firebaseService.js';
 import { isRtdbConfigured } from './firebaseConfig.js';
-import { joinRoom, leaveRoom, sendPosition, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
+import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { signed, formatNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
@@ -680,6 +680,18 @@ function startGame(profile) {
         const attacking = (world.player._lastAtkAt || 0) > Date.now() - 350;
         const anim = attacking ? 'attack' : (speed > 8 ? 'walk' : 'idle');
         sendPosition(world.player.x, world.player.y, world.player.dirMode || 'down', anim);
+        // Gửi hiệu ứng tung chiêu tức thời qua nhánh riêng rooms/{roomId}/fx/{playerId}
+        if (world.player._lastAtkAt > (loop._lastRtdbFxAt || 0)) {
+          loop._lastRtdbFxAt = world.player._lastAtkAt;
+          sendSkillFx({
+            at: world.player._lastAtkAt,
+            color: world.player._lastAtkColor,
+            angle: world.player._lastAtkAngle,
+            kind: world.player._lastAtkKind,
+            name: world.player._lastSkillName,
+            radius: world.player._lastSkillRadius
+          });
+        }
         // Nội suy mượt (Lerp) vị trí bạn bè theo dt thật
         updateRemotePositions(dt);
         world.rtdbPositions = getRemotePlayers();
