@@ -208,6 +208,7 @@ async function renderDailyStats(view) {
     rows = getMockPlayers().map((p) => ({
       uid: p.uid,
       name: p.name,
+      accountName: p.accountName || p.email || p.uid,
       realmName: p.realmName,
       cp: p.cp,
       createdAt: p.createdAt || today0 + 3600000,
@@ -219,13 +220,20 @@ async function renderDailyStats(view) {
   const createdToday = rows.filter((r) => (r.createdAt || 0) >= today0).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const activeToday = rows.filter((r) => (r.lastActiveAt || r.updatedAt || 0) >= today0).sort((a, b) => (b.lastActiveAt || b.updatedAt || 0) - (a.lastActiveAt || a.updatedAt || 0));
 
+  const fmtAcc = (r) => {
+    if (r.accountName) return r.accountName;
+    if (r.email) return r.email.endsWith('@mklv.game') ? r.email.slice(0, -'@mklv.game'.length) : r.email;
+    return '—';
+  };
+
   const renderRows = (list, timeField) => list.length ? `
     <table class="adm-table">
-      <thead><tr><th>Nhân vật</th><th>Cảnh giới / LC</th><th>Thời gian</th><th>Trạng thái</th></tr></thead>
+      <thead><tr><th>Tên tài khoản</th><th>Nhân vật</th><th>Cảnh giới / LC</th><th>Thời gian</th><th>Trạng thái</th></tr></thead>
       <tbody>
         ${list.map((r) => `
           <tr>
-            <td><b>${esc(r.name || 'Đạo Hữu')}</b><br><small style="color:var(--muted)">${esc(r.uid)}</small></td>
+            <td><b style="color:var(--gold)">${esc(fmtAcc(r))}</b><br><small style="color:var(--muted)">${esc(r.uid)}</small></td>
+            <td><b>${esc(r.name || 'Đạo Hữu')}</b></td>
             <td>${esc(r.realmName || '—')} · LC ${(Number(r.cp) || 0).toLocaleString('vi-VN')}</td>
             <td>${fmtTime(timeField === 'created' ? r.createdAt : (r.lastActiveAt || r.updatedAt))}</td>
             <td>${onlineSet.has(r.uid) ? '<span class="ok-pill">Đang online</span>' : '<small style="color:var(--muted)">Offline</small>'}</td>

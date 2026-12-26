@@ -233,7 +233,9 @@ export async function saveCloudProfile(profile, { auto = false } = {}) {
       const next = rev + 1, now = Date.now();
       const data = JSON.parse(JSON.stringify({...profile, cloudOwnerUid: uid, cloudRevision:next, lastSeenAt:now}));
       tx.set(ref,{profile:data,revision:next,updatedAt:sdk.dbMod.serverTimestamp(),activeSessionId:getOrCreateSessionId()},{merge:true});
-      tx.set(card,{uid,friendCode:code,name:profile.name,realmIdx:profile.realmIdx||0,realmName:st.realm?.name||REALMS[0]?.name,cp:st.cp||0,weaponId:profile.weaponId||'sword',weapon2:profile.dualWeapons?.[1]||'blade',arenaRank:profile.arena?.arenaRank||100,towerFloor:profile.towerFloor||1,maxHp:st.maxHp||1000,atk:st.atk||50,def:st.def||20,createdAt:profile.createdAt||now,lastActiveAt:now,updatedAt:now},{merge:true});
+      const rawEmail = sdk?.auth?.currentUser?.email || '';
+      const accountName = rawEmail.endsWith('@mklv.game') ? rawEmail.slice(0, -'@mklv.game'.length) : rawEmail;
+      tx.set(card,{uid,friendCode:code,name:profile.name,email:rawEmail,accountName,realmIdx:profile.realmIdx||0,realmName:st.realm?.name||REALMS[0]?.name,cp:st.cp||0,weaponId:profile.weaponId||'sword',weapon2:profile.dualWeapons?.[1]||'blade',arenaRank:profile.arena?.arenaRank||100,towerFloor:profile.towerFloor||1,maxHp:st.maxHp||1000,atk:st.atk||50,def:st.def||20,createdAt:profile.createdAt||now,lastActiveAt:now,updatedAt:now},{merge:true});
       return next;
     });
     profile.cloudOwnerUid=uid; profile.cloudRevision=next; saveProfile(profile);
