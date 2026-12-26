@@ -1,0 +1,114 @@
+{
+  "columns": 5,
+  "rows": 2,
+  "tileWidth": 48,
+  "tileHeight": 48,
+  "orientation": "SW handle / NE tip",
+  "filterMode": "Point",
+  "spriteMode": "Multiple",
+  "mipMaps": false,
+  "compression": "None",
+  "alphaIsTransparency": true,
+  "rects": [
+    {
+      "id": "fox",
+      "row": 0,
+      "column": 0,
+      "x": 0,
+      "y": 0,
+      "unityY": 48,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "wolf",
+      "row": 0,
+      "column": 1,
+      "x": 48,
+      "y": 0,
+      "unityY": 48,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "qilin",
+      "row": 0,
+      "column": 2,
+      "x": 96,
+      "y": 0,
+      "unityY": 48,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "dragon",
+      "row": 0,
+      "column": 3,
+      "x": 144,
+      "y": 0,
+      "unityY": 48,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "solar",
+      "row": 0,
+      "column": 4,
+      "x": 192,
+      "y": 0,
+      "unityY": 48,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "void",
+      "row": 1,
+      "column": 0,
+      "x": 0,
+      "y": 48,
+      "unityY": 0,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "taiat",
+      "row": 1,
+      "column": 1,
+      "x": 48,
+      "y": 48,
+      "unityY": 0,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "huyetsat",
+      "row": 1,
+      "column": 2,
+      "x": 96,
+      "y": 48,
+      "unityY": 0,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "langvan",
+      "row": 1,
+      "column": 3,
+      "x": 144,
+      "y": 48,
+      "unityY": 0,
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "quynguyen",
+      "row": 1,
+      "column": 4,
+      "x": 192,
+      "y": 48,
+      "unityY": 0,
+      "width": 48,
+      "height": 48
+    }
+  ]
+}

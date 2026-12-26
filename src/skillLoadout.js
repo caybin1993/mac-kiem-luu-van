@@ -1,0 +1,359 @@
+import { WEAPONS, skillUnlocked, skillRequirement } from './data.js';
+export const SLOT_COUNT=10;
+export const slotKey=i=>i===9?'0':String(i+1);
+export const isActiveSkill=s=>!!s&&s.type!=='passive'&&!s.passive&&s.active!==false;
+const byWeapon=id=>WEAPONS[id]||WEAPONS.sword;
+export function defaultSlots(weaponId){const sk=byWeapon(weaponId).skills.filter(isActiveSkill);return Array.from({length:SLOT_COUNT},(_,i)=>sk[i]?.id||null);}
+export function normalizeSkillLoadouts(p){
+ const old=p.skillLoadouts&&typeof p.skillLoadouts==='object'?p.skillLoadouts:{};const out={};
+ for(const w of Object.values(WEAPONS)){
+  if(!Array.isArray(old[w.id])){out[w.id]=defaultSlots(w.id);continue;}
+  const ids=new Set(w.skills.filter(isActiveSkill).map(s=>s.id)),seen=new Set();
+  out[w.id]=Array.from({length:SLOT_COUNT},(_,i)=>{const id=old[w.id][i];if(!ids.has(id)||seen.has(id))return null;seen.add(id);return id;});
+ }p.skillLoadouts=out;return out;
+}
+export function skillSlots(p,wid=p.weaponId){if(!p.skillLoadouts||!Array.isArray(p.skillLoadouts[wid]))normalizeSkillLoadouts(p);return p.skillLoadouts[wid]||p.skillLoadouts.sword;}
+export function skillAtSlot(p,i,wid=p.weaponId){if(!Number.isInteger(i)||i<0||i>=SLOT_COUNT)return null;const id=skillSlots(p,wid)[i];return byWeapon(wid).skills.find(s=>s.id===id&&isActiveSkill(s))||null;}
+export function assignSkill(p,wid,skillId,slot){
+ if(!WEAPONS[wid]||!Number.isInteger(slot)||slot<0||slot>=SLOT_COUNT)return false;
+ const sk=WEAPONS[wid].skills.find(s=>s.id===skillId);
+ if(!isActiveSkill(sk)||!skillUnlocked(p,sk,wid))return false;
+ const slots=skillSlots(p,wid),old=slots.indexOf(skillId),displaced=slots[slot];
+ if(old===slot)return true;if(old>=0)slots[old]=displaced||null;slots[slot]=skillId;return true;
+}
+export function removeSkill(p,wid,slot){if(!WEAPONS[wid]||!Number.isInteger(slot)||slot<0||slot>=SLOT_COUNT)return false;skillSlots(p,wid)[slot]=null;return true;}
+export function restoreDefaultSlots(p,wid){if(!WEAPONS[wid])return false;skillSlots(p,wid);p.skillLoadouts[wid]=defaultSlots(wid);return true;}
+export function skillControlBlocked(player){return (player.defeatTimer||0)>0||(player.castLock||0)>0||(player.stunTimer||0)>0||(player.silenceTimer||0)>0||(player.freezeTimer||0)>0;}
+
+export function skillLoadoutMarkup(p,icon){
+ const w=byWeapon(p.weaponId);return `<section class="loadout-card" id="skill-loadout-card"><div class="loadout-heading"><div><h3>Gán kỹ năng</h3><small>${w.name} · 10 ô · Phím 1–0</small></div><button class="ui-btn-sm" data-loadout-default>Khôi phục</button></div>
+ <p class="loadout-hint">Chọn chiêu đã học rồi chạm ô muốn gán, hoặc kéo thả. Hai ô sẽ đổi chỗ nếu chiêu đã được gán.</p>
+ <div class="loadout-slots">${skillSlots(p).map((id,i)=>{const sk=skillAtSlot(p,i);return `<div class="loadout-cell"><button type="button" class="loadout-slot ${sk?'':'empty'} ${sk&&!skillUnlocked(p,sk)?'locked':''}" data-loadout-slot="${i}" ${sk&&skillUnlocked(p,sk)?'draggable="true"':''} title="${sk?sk.name:'Ô trống'}"><span class="loadout-key">${slotKey(i)}</span>${sk?`<img src="${icon(sk,w.id)}" alt=""><b>${sk.name}</b>`:'<span class="loadout-plus">+</span><b>Trống</b>'}</button>${sk?`<button type="button" class="loadout-remove" data-loadout-remove="${i}" title="Gỡ ô ${slotKey(i)}" aria-label="Gỡ ô ${slotKey(i)}">×</button>`:''}</div>`;}).join('')}</div>
+ <div class="loadout-learned"><h4>Chiêu thức của binh khí</h4><div class="loadout-skill-list">${w.skills.filter(isActiveSkill).map(sk=>{const unlocked=skillUnlocked(p,sk,w.id),idx=skillSlots(p).indexOf(sk.id);return `<button type="button" class="loadout-choice ${unlocked?'':'locked'}" data-loadout-skill="${sk.id}" ${unlocked?'draggable="true"':'disabled'}><img src="${icon(sk,w.id)}" alt=""><span><b>${sk.name}</b><small>${unlocked?`${sk.mp} MP · ${sk.cd}s${idx>=0?' · Ô '+slotKey(idx):''}`:skillRequirement(sk)}</small></span>${unlocked?'':'<span>🔒</span>'}</button>`;}).join('')}</div></div>
+ <div class="loadout-status" role="status">Chọn một chiêu để gán.</div></section>`;
+}
+export function bindSkillLoadout(root,p,{icon,save,onChange}){
+ const card=root.querySelector('#skill-loadout-card');if(!card)return;let selected=null;
+ const rerender=(message)=>{const html=skillLoadoutMarkup(p,icon);card.outerHTML=html;bindSkillLoadout(root,p,{icon,save,onChange});root.querySelector('.loadout-status').textContent=message;save(p);onChange?.();};
+ const status=card.querySelector('.loadout-status');
+ const pick=id=>{selected=id;card.querySelectorAll('[data-loadout-skill]').forEach(b=>b.classList.toggle('selected',b.dataset.loadoutSkill===id));status.textContent='Đang chọn '+(byWeapon(p.weaponId).skills.find(s=>s.id===id)?.name||'chiêu')+' · Chạm ô để gán.';};
+ const set=(id,i)=>{if(assignSkill(p,p.weaponId,id,i))rerender('Đã gán vào ô '+slotKey(i)+'.');else status.textContent='Chiêu chưa học hoặc không hợp lệ.';};
+ card.querySelectorAll('[data-loadout-skill]').forEach(btn=>{btn.onclick=()=>pick(btn.dataset.loadoutSkill);btn.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',btn.dataset.loadoutSkill);e.dataTransfer.effectAllowed='move';pick(btn.dataset.loadoutSkill);});});
+ card.querySelectorAll('[data-loadout-slot]').forEach(btn=>{const i=Number(btn.dataset.loadoutSlot);btn.onclick=()=>{if(selected)set(selected,i);else {const sk=skillAtSlot(p,i);if(sk&&skillUnlocked(p,sk))pick(sk.id);else status.textContent='Hãy chọn một chiêu đã học trước.';}};btn.addEventListener('dragstart',e=>{const sk=skillAtSlot(p,i);if(!sk||!skillUnlocked(p,sk)){e.preventDefault();return;}e.dataTransfer.setData('text/plain',sk.id);e.dataTransfer.effectAllowed='move';pick(sk.id);});btn.addEventListener('dragover',e=>{e.preventDefault();btn.classList.add('drop-target');});btn.addEventListener('dragleave',()=>btn.classList.remove('drop-target'));btn.addEventListener('drop',e=>{e.preventDefault();btn.classList.remove('drop-target');set(e.dataTransfer.getData('text/plain'),i);});});
+ card.querySelectorAll('[data-loadout-remove]').forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.loadoutRemove);if(removeSkill(p,p.weaponId,i))rerender('Đã gỡ ô '+slotKey(i)+'.');});
+ card.querySelector('[data-loadout-default]').onclick=()=>{restoreDefaultSlots(p,p.weaponId);rerender('Đã khôi phục thứ tự mặc định.');};
+}
+
+// === Song Binh Khí (Dual-Weapon 5–5 Skill Layout matching Vạn Binh Các mockup) ===
+const schoolShort = (w) => {
+  const s = String(w?.school || '');
+  return s.split('·')[0]?.trim().replace(/ Tu$/i, '') || w?.elem || w?.name || '';
+};
+
+function defaultGroup5(weaponId) {
+  const sk = byWeapon(weaponId).skills.filter(isActiveSkill);
+  return Array.from({ length: 5 }, (_, i) => sk[i]?.id || null);
+}
+
+function cleanGroup5(weaponId, raw) {
+  if (!Array.isArray(raw)) return defaultGroup5(weaponId);
+  const valid = new Set(byWeapon(weaponId).skills.filter(isActiveSkill).map((s) => s.id));
+  const seen = new Set();
+  return Array.from({ length: 5 }, (_, i) => {
+    const id = raw[i];
+    if (!id || !valid.has(id) || seen.has(id)) return null;
+    seen.add(id);
+    return id;
+  });
+}
+
+export function normalizeDualSkillConfig(p) {
+  if (!p) return null;
+  const allIds = Object.keys(WEAPONS);
+  const raw = p.dualSkillConfig;
+  const d1 = Array.isArray(p.dualWeapons) && WEAPONS[p.dualWeapons[0]] ? p.dualWeapons[0] : (WEAPONS[p.weaponId] ? p.weaponId : 'sword');
+  let d2 = Array.isArray(p.dualWeapons) && WEAPONS[p.dualWeapons[1]] && p.dualWeapons[1] !== d1
+    ? p.dualWeapons[1]
+    : (d1 === 'zither' ? 'sword' : 'zither');
+  const w1 = raw?.weapons?.slot1 && WEAPONS[raw.weapons.slot1] ? raw.weapons.slot1 : d1;
+  let w2 = raw?.weapons?.slot2 && WEAPONS[raw.weapons.slot2] && raw.weapons.slot2 !== w1 ? raw.weapons.slot2 : d2;
+  if (w2 === w1) w2 = allIds.find((id) => id !== w1) || 'blade';
+
+  const activeSlot = raw?.activeSlot === 2 || p.activeWeaponSlot === 'weapon2' ? 2 : 1;
+  const cfg = {
+    activeSlot,
+    weapons: { slot1: w1, slot2: w2 },
+    skills: {
+      group1: cleanGroup5(w1, raw?.skills?.group1),
+      group2: cleanGroup5(w2, raw?.skills?.group2)
+    }
+  };
+  p.dualSkillConfig = cfg;
+  p.dualWeapons = [w1, w2];
+  p.activeWeaponSlot = activeSlot === 2 ? 'weapon2' : 'weapon';
+  p.weaponId = activeSlot === 2 ? w2 : w1;
+  return cfg;
+}
+
+export function swapDualWeaponsConfig(p) {
+  const cfg = normalizeDualSkillConfig(p);
+  const tmpW = cfg.weapons.slot1;
+  cfg.weapons.slot1 = cfg.weapons.slot2;
+  cfg.weapons.slot2 = tmpW;
+  const tmpG = cfg.skills.group1;
+  cfg.skills.group1 = cfg.skills.group2;
+  cfg.skills.group2 = tmpG;
+  p.dualWeapons = [cfg.weapons.slot1, cfg.weapons.slot2];
+  // Keep activeSlot pointing to the newly promoted weapon on slot1/slot2
+  p.weaponId = cfg.activeSlot === 2 ? cfg.weapons.slot2 : cfg.weapons.slot1;
+  return cfg;
+}
+
+export function replaceDualWeapon(p, slotNum, newWeaponId) {
+  if (!WEAPONS[newWeaponId]) return { ok: false, msg: 'Binh khí không hợp lệ' };
+  const cfg = normalizeDualSkillConfig(p);
+  const other = slotNum === 2 ? cfg.weapons.slot1 : cfg.weapons.slot2;
+  if (newWeaponId === other) {
+    return { ok: false, msg: 'Không thể trang bị trùng cùng 1 binh khí ở cả 2 ô!' };
+  }
+  if (slotNum === 2) {
+    cfg.weapons.slot2 = newWeaponId;
+    cfg.skills.group2 = defaultGroup5(newWeaponId);
+  } else {
+    cfg.weapons.slot1 = newWeaponId;
+    cfg.skills.group1 = defaultGroup5(newWeaponId);
+  }
+  p.dualWeapons = [cfg.weapons.slot1, cfg.weapons.slot2];
+  p.weaponId = cfg.activeSlot === 2 ? cfg.weapons.slot2 : cfg.weapons.slot1;
+  return { ok: true, msg: `Đã trang bị ${WEAPONS[newWeaponId].name} vào Vũ khí ${slotNum}` };
+}
+
+export function assignDualSkill(p, groupIdx, skillId, slotInGroup) {
+  const cfg = normalizeDualSkillConfig(p);
+  const isG2 = groupIdx === 2;
+  const wid = isG2 ? cfg.weapons.slot2 : cfg.weapons.slot1;
+  if (!Number.isInteger(slotInGroup) || slotInGroup < 0 || slotInGroup >= 5) return false;
+  const sk = byWeapon(wid).skills.find((s) => s.id === skillId);
+  if (!isActiveSkill(sk) || !skillUnlocked(p, sk, wid)) return false;
+  const arr = isG2 ? cfg.skills.group2 : cfg.skills.group1;
+  const old = arr.indexOf(skillId);
+  const displaced = arr[slotInGroup];
+  if (old === slotInGroup) return true;
+  if (old >= 0) arr[old] = displaced || null;
+  arr[slotInGroup] = skillId;
+  return true;
+}
+
+export function removeDualSkill(p, groupIdx, slotInGroup) {
+  const cfg = normalizeDualSkillConfig(p);
+  if (!Number.isInteger(slotInGroup) || slotInGroup < 0 || slotInGroup >= 5) return false;
+  const arr = groupIdx === 2 ? cfg.skills.group2 : cfg.skills.group1;
+  arr[slotInGroup] = null;
+  return true;
+}
+
+export function restoreDualSkillDefaults(p) {
+  const cfg = normalizeDualSkillConfig(p);
+  cfg.skills.group1 = defaultGroup5(cfg.weapons.slot1);
+  cfg.skills.group2 = defaultGroup5(cfg.weapons.slot2);
+  return cfg;
+}
+
+export function dualLoadoutMarkup(p, icon, filterMode = 'all', weaponArt = null) {
+  const cfg = normalizeDualSkillConfig(p);
+  const w1 = byWeapon(cfg.weapons.slot1);
+  const w2 = byWeapon(cfg.weapons.slot2);
+  const t1 = schoolShort(w1);
+  const t2 = schoolShort(w2);
+
+  const renderGroupRow = (groupNum, w, arr, cls, keys) => `
+    <div class="dual-group-wrap ${cls}">
+      <div class="dual-group-title">Vũ khí ${groupNum} · ${w.name} <span>(Phím ${keys[0]}–${keys[4]})</span></div>
+      <div class="dual-group-grid">
+        ${arr.map((skId, i) => {
+          const sk = skId ? w.skills.find((s) => s.id === skId && isActiveSkill(s)) : null;
+          const locked = sk && !skillUnlocked(p, sk, w.id);
+          return `<div class="dual-sk-cell">
+            <button type="button" class="dual-sk-slot ${sk ? '' : 'empty'} ${locked ? 'is-locked' : ''}" data-dslot-g="${groupNum}" data-dslot-i="${i}" ${sk && !locked ? 'draggable="true"' : ''} title="${sk ? sk.name : 'Ô trống'}">
+              <span class="dual-sk-key">${keys[i]}</span>
+              ${sk ? `<img src="${icon(sk, w.id)}" alt="" /><b>${sk.name}</b>` : `<span class="loadout-plus">+</span><b>Trống</b>`}
+            </button>
+            ${sk ? `<button type="button" class="dual-sk-x" data-drem-g="${groupNum}" data-drem-i="${i}" aria-label="Gỡ ô ${keys[i]}">×</button>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+
+  const learnedPool = [];
+  const pushLearned = (w, groupNum, arr, keys) => {
+    for (const sk of w.skills.filter(isActiveSkill)) {
+      if (filterMode === 'w1' && groupNum !== 1) continue;
+      if (filterMode === 'w2' && groupNum !== 2) continue;
+      const unlocked = skillUnlocked(p, sk, w.id);
+      const idx = arr.indexOf(sk.id);
+      learnedPool.push({ w, groupNum, sk, unlocked, keyLabel: idx >= 0 ? `Ô ${keys[idx]}` : 'Chưa gán' });
+    }
+  };
+  pushLearned(w1, 1, cfg.skills.group1, ['1','2','3','4','5']);
+  pushLearned(w2, 2, cfg.skills.group2, ['6','7','8','9','0']);
+
+  return `
+  <section class="dual-hall" id="dual-hall-root">
+    <div class="dual-panel">
+      <div class="dual-panel-head">
+        <h3>Bộ Song Binh Khí</h3>
+        <button type="button" class="dual-gold-btn" id="dual-save-btn">Lưu Bộ</button>
+      </div>
+      <div class="dual-pair-row">
+        <button type="button" class="dual-wep-card is-primary" id="dual-card-1">
+          <span class="dual-card-cap">Vũ khí 1 · Chính</span>
+          <span class="dual-card-pill is-on">Đang dùng</span>
+          <div class="dual-card-body">
+            <span class="dual-card-icon">${weaponArt ? `<img src="${weaponArt(w1.id)}" alt="" />` : ''}</span>
+            <div><strong>${w1.name}</strong><em class="dual-elem-tag is-g1">${t1} · ${w1.elem}</em></div>
+          </div>
+        </button>
+        <button type="button" class="dual-swap-orb" id="dual-swap-btn" title="Hoán đổi Chính ↔ Phụ">⇄</button>
+        <button type="button" class="dual-wep-card is-secondary" id="dual-card-2">
+          <span class="dual-card-cap">Vũ khí 2 · Phụ</span>
+          <span class="dual-card-pill">Đổi nhanh</span>
+          <div class="dual-card-body">
+            <span class="dual-card-icon">${weaponArt ? `<img src="${weaponArt(w2.id)}" alt="" />` : ''}</span>
+            <div><strong>${w2.name}</strong><em class="dual-elem-tag is-g2">${t2} · ${w2.elem}</em></div>
+          </div>
+        </button>
+      </div>
+      <p class="dual-pair-note">Trang bị cùng lúc 2 binh khí · 10 ô kỹ năng chia đều 5–5</p>
+    </div>
+
+    <div class="dual-panel">
+      <div class="dual-panel-head">
+        <div><h3>Gán kỹ năng</h3><small>Phím 1–0 · Chia theo 2 vũ khí</small></div>
+        <button type="button" class="dual-gold-btn" id="dual-restore-btn">Khôi phục</button>
+      </div>
+      ${renderGroupRow(1, w1, cfg.skills.group1, 'is-g1', ['1','2','3','4','5'])}
+      ${renderGroupRow(2, w2, cfg.skills.group2, 'is-g2', ['6','7','8','9','0'])}
+    </div>
+
+    <div class="dual-panel">
+      <div class="dual-panel-head">
+        <h3>Chiêu thức đã học</h3>
+        <div class="dual-filter-tabs">
+          <button type="button" class="${filterMode === 'all' ? 'active' : ''}" data-dfilter="all">Tất cả</button>
+          <button type="button" class="${filterMode === 'w1' ? 'active' : ''}" data-dfilter="w1">${t1}</button>
+          <button type="button" class="${filterMode === 'w2' ? 'active' : ''}" data-dfilter="w2">${t2}</button>
+        </div>
+      </div>
+      <div class="dual-learned-grid">
+        ${learnedPool.map((item) => `
+          <button type="button" class="dual-learned-card ${item.groupNum === 2 ? 'is-g2' : 'is-g1'} ${item.unlocked ? '' : 'is-locked'}" data-dskill-g="${item.groupNum}" data-dskill-id="${item.sk.id}" ${item.unlocked ? 'draggable="true"' : 'disabled'}>
+            <img src="${icon(item.sk, item.w.id)}" alt="" />
+            <div>
+              <b>${item.sk.name}</b>
+              <small>${item.unlocked ? `${item.sk.mp} MP · ${item.sk.cd}s · ${item.keyLabel}` : skillRequirement(item.sk)}</small>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+      <div class="dual-hall-status" role="status">Chọn chiêu đã học rồi chạm ô tương ứng (hoặc kéo thả).</div>
+    </div>
+  </section>`;
+}
+
+export function bindDualLoadout(root, p, { icon, weaponArt, save, onChange, onAlert }) {
+  let filterMode = root._dualFilterMode || 'all';
+  let selected = null;
+  const rerender = (msg) => {
+    const host = root.querySelector('#dual-hall-root');
+    if (!host) return;
+    root._dualFilterMode = filterMode;
+    host.outerHTML = dualLoadoutMarkup(p, icon, filterMode, weaponArt);
+    bindDualLoadout(root, p, { icon, weaponArt, save, onChange, onAlert });
+    const stEl = root.querySelector('.dual-hall-status');
+    if (stEl && msg) stEl.textContent = msg;
+    save?.(p);
+    onChange?.();
+  };
+  const host = root.querySelector('#dual-hall-root');
+  if (!host) return;
+  const setStatus = (msg) => {
+    const stEl = host.querySelector('.dual-hall-status');
+    if (stEl) stEl.textContent = msg;
+  };
+  const pick = (g, id) => {
+    selected = { g, id };
+    host.querySelectorAll('[data-dskill-id]').forEach((b) => {
+      b.classList.toggle('is-selected', b.dataset.dskillId === id && Number(b.dataset.dskillG) === g);
+    });
+    const wid = g === 2 ? p.dualSkillConfig.weapons.slot2 : p.dualSkillConfig.weapons.slot1;
+    const nm = byWeapon(wid).skills.find((s) => s.id === id)?.name || 'chiêu';
+    setStatus(`Đang chọn ${nm} · Chạm vào ô ${g === 2 ? '6–0' : '1–5'} để gán.`);
+  };
+  const assign = (srcG, skId, dstG, slotIdx) => {
+    if (srcG !== dstG) {
+      setStatus(`Chỉ gán chiêu của Vũ khí ${srcG} vào hàng phím ${srcG === 2 ? '6–0' : '1–5'}!`);
+      return;
+    }
+    if (assignDualSkill(p, dstG, skId, slotIdx)) {
+      rerender(`Đã gán vào ô ${dstG === 2 ? ['6','7','8','9','0'][slotIdx] : ['1','2','3','4','5'][slotIdx]}.`);
+    } else {
+      setStatus('Chiêu chưa học hoặc không hợp lệ.');
+    }
+  };
+
+  host.querySelector('#dual-swap-btn')?.addEventListener('click', () => {
+    swapDualWeaponsConfig(p);
+    rerender('Đã hoán đổi vai trò Chính ↔ Phụ!');
+  });
+  host.querySelector('#dual-save-btn')?.addEventListener('click', () => {
+    save?.(p);
+    onAlert?.('Đã lưu Bộ Song Binh Khí & 10 ô kỹ năng!');
+    setStatus('Đã lưu Bộ Song Binh Khí thành công.');
+  });
+  host.querySelector('#dual-restore-btn')?.addEventListener('click', () => {
+    restoreDualSkillDefaults(p);
+    rerender('Đã khôi phục bố cục mặc định 5–5.');
+  });
+  host.querySelectorAll('[data-dfilter]').forEach((b) => {
+    b.addEventListener('click', () => {
+      filterMode = b.dataset.dfilter;
+      rerender();
+    });
+  });
+  host.querySelectorAll('[data-dskill-id]').forEach((b) => {
+    const g = Number(b.dataset.dskillG), id = b.dataset.dskillId;
+    b.addEventListener('click', () => pick(g, id));
+    b.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('application/json', JSON.stringify({ g, id }));
+      pick(g, id);
+    });
+  });
+  host.querySelectorAll('[data-dslot-i]').forEach((b) => {
+    const g = Number(b.dataset.dslotG), i = Number(b.dataset.dslotI);
+    b.addEventListener('click', () => {
+      if (selected) assign(selected.g, selected.id, g, i);
+      else setStatus('Hãy chọn một chiêu đã học bên dưới trước.');
+    });
+    b.addEventListener('dragstart', (e) => {
+      const arr = g === 2 ? p.dualSkillConfig.skills.group2 : p.dualSkillConfig.skills.group1;
+      if (!arr[i]) { e.preventDefault(); return; }
+      e.dataTransfer.setData('application/json', JSON.stringify({ g, id: arr[i] }));
+      pick(g, arr[i]);
+    });
+    b.addEventListener('dragover', (e) => { e.preventDefault(); b.classList.add('drop-target'); });
+    b.addEventListener('dragleave', () => b.classList.remove('drop-target'));
+    b.addEventListener('drop', (e) => {
+      e.preventDefault(); b.classList.remove('drop-target');
+      try {
+        const data = JSON.parse(e.dataTransfer.getData('application/json'));
+        assign(Number(data.g), data.id, g, i);
+      } catch { /* ignore invalid drop */ }
+    });
+  });
+  host.querySelectorAll('[data-drem-i]').forEach((b) => {
+    b.addEventListener('click', () => {
+      removeDualSkill(p, Number(b.dataset.dremG), Number(b.dataset.dremI));
+      rerender('Đã gỡ kỹ năng khỏi ô.');
+    });
+  });
+}

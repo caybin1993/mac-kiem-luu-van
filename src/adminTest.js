@@ -1,0 +1,81 @@
+import { REALMS, WEAPONS, ZONES, MOUNTS, WINGS, rollGear } from './data.js';
+import { computeStats, saveProfile, isAdminTestMode, resetAdminTestSave } from './state.js';
+
+const bounded=(n,min,max,fallback)=>Number.isFinite(Number(n))?Math.max(min,Math.min(max,Math.floor(Number(n)))):fallback;
+const option=(value,label,current)=>`<option value="${value}" ${String(value)===String(current)?'selected':''}>${label}</option>`;
+const num=n=>Math.floor(n||0).toLocaleString('vi-VN');
+export function restoreTestVitals(world){
+ const st=computeStats(world.profile),p=world.player;
+ p.hp=st.maxHp;p.mp=st.maxMp;p.defeatTimer=0;p.invuln=0;return st;
+}
+export function clearTestCooldowns(world){world.clearSkillCooldowns();world.player.castLock=0;world.player.dashCd=0;world.player.atkTimer=0;}
+
+// All edits use the standard profile/stat systems, only on the isolated test copy.
+export function applyAdminPatch(world,patch){
+ if(!isAdminTestMode())return false;
+ const p=world.profile;
+ if(patch.realm!==undefined)p.realmIdx=bounded(patch.realm,0,REALMS.length-1,p.realmIdx);
+ if(patch.xp!==undefined)p.xp=bounded(patch.xp,0,REALMS[p.realmIdx].xpCap,0);
+ else if(patch.realm!==undefined)p.xp=Math.min(p.xp,REALMS[p.realmIdx].xpCap);
+ if(patch.jade!==undefined)p.jade=bounded(patch.jade,0,999999999,p.jade);
+ if(patch.weapon&&WEAPONS[patch.weapon])p.weaponId=patch.weapon;
+ if(patch.mastery!==undefined){
+  const lvl=bounded(patch.mastery,1,12,1),keys=patch.allMastery?Object.keys(WEAPONS):[p.weaponId];
+  for(const key of keys)p.mastery[key]={level:lvl,hits:0};
+ }
+ if(patch.maxSkills){p.realmIdx=REALMS.length-1;p.xp=0;for(const id of Object.keys(WEAPONS))p.mastery[id]={level:12,hits:0};}
+ if(patch.materials){for(const key of ['hpPot','mpPot','cultivatePill','breakthroughPill','herb1','herb2','herb3','iron','sand','feather','chest','frontierSeal','heavenEssence','spiritCore','ascensionShard'])p.items[key]=Math.max(p.items[key]||0,500);p.pillToxicity=0;}
+ if(patch.unlockTravel){p.unlockedMaps=Object.values(ZONES).filter(z=>!z.instance).map(z=>z.id);}
+ if(patch.unlockFlight){for(const [field,items] of [['mounts',MOUNTS],['wings',WINGS]]){p[field].unlocked=items.map(m=>m.id);for(const m of items)p[field].levels[m.id]=Math.max(p[field].levels[m.id]||0,1);}}
+ if(patch.tower!==undefined)p.towerFloor=bounded(patch.tower,1,999,p.towerFloor);
+ if(patch.maxTemper){
+  for(const k of ['qiSea','swordBone','spiritSense'])p.temper[k]=Math.max(p.temper[k]||0,50);
+  for(const k of Object.keys(p.orbs||{}))p.orbs[k]=Math.max(p.orbs[k]||1,50);
+ }
+ if(patch.statBonus){
+  p.adminBonus??={hp:0,mp:0,atk:0,def:0,crit:0,spd:0,skillDmg:0};
+  const b=patch.statBonus,cap={hp:99999999,mp:9999999,atk:9999999,def:9999999,crit:100,spd:600,skillDmg:2000};
+  for(const k of Object.keys(cap))if(b[k]!==undefined)p.adminBonus[k]=bounded(b[k],0,cap[k],p.adminBonus[k]||0);
+ }
+ if(patch.addBonus){
+  p.adminBonus??={hp:0,mp:0,atk:0,def:0,crit:0,spd:0,skillDmg:0};
+  const cap={hp:99999999,mp:9999999,atk:9999999,def:9999999,crit:100,spd:600,skillDmg:2000};
+  for(const [k,v] of Object.entries(patch.addBonus))if(k in cap)p.adminBonus[k]=bounded((p.adminBonus[k]||0)+v,0,cap[k],0);
+ }
+ if(patch.resetStats){p.adminBonus={hp:0,mp:0,atk:0,def:0,crit:0,spd:0,skillDmg:0};}
+ if(patch.testGear&&p.bag.length<(p.bagCapacity||60)){const item=rollGear(Math.max(1,p.realmIdx+2),4);item.name='[Test] '+item.name;const old=p.equipment[item.slot];item.stats.atk=Math.max(item.stats.atk||0,((old?.stats.atk||0)*(1+(old?.enhance||0)*.14)+(old?.seals||0)*8)+computeStats(p).atk+350);p.bag.push(item);world.gearPrompts?.scan(p,world.time,true);}
+ if(patch.setWeaponEnhance!==undefined){p.slotEnhance??={head:0,body:0,boots:0,back:0,weapon:0,treasure:0};p.slotEnhanceLuck??={head:0,body:0,boots:0,back:0,weapon:0,treasure:0};p.slotEnhance.weapon=bounded(patch.setWeaponEnhance,0,50,0);p.slotEnhanceLuck.weapon=0;restoreTestVitals(world);}
+ if(patch.heal||patch.realm!==undefined||patch.maxSkills||patch.statBonus||patch.addBonus||patch.maxTemper||patch.resetStats)restoreTestVitals(world);
+ if(patch.cooldown||patch.maxSkills)clearTestCooldowns(world);
+ if(patch.zone&&ZONES[patch.zone]&&!ZONES[patch.zone].instance){world.trial=null;world.tribulation=null;world.toggleAutoHunt(false);world.player.meditating=false;world.loadZone(patch.zone,true);restoreTestVitals(world);}
+ saveProfile(p);world.onHudSync?.();return true;
+}
+
+export function renderAdminPanel({world,bodyEl,titleEl,closeModal,onRefreshHud}){
+ if(!isAdminTestMode()){titleEl.textContent='Không khả dụng';bodyEl.textContent='Admin Test chỉ có trên máy phát triển.';return;}
+ world.toggleAutoHunt(false);world.player.meditating=false;world.keys.clear();world.joyVec={x:0,y:0};
+ world.testOptions??={god:false,energy:false,cooldowns:false};
+ const p=world.profile,st=computeStats(p),opts=world.testOptions,ab=p.adminBonus||{hp:0,mp:0,atk:0,def:0,crit:0,spd:0,skillDmg:0};
+ titleEl.textContent='⚙ Admin Test · Nhân vật thử nghiệm';
+ bodyEl.innerHTML=`<div class="admin-test-panel">
+ <div class="admin-notice"><b>BẢN TEST RIÊNG</b><span>Thay đổi chỉ lưu vào hồ sơ thử nghiệm trên máy này. Hồ sơ chơi chính không bị nâng cấp hay ghi đè.</span></div>
+ <div class="admin-stat-grid"><div><small>Lực chiến</small><b>${num(st.cp)}</b></div><div><small>Sinh lực</small><b>${num(st.maxHp)}</b></div><div><small>Linh lực</small><b>${num(st.maxMp)}</b></div><div><small>Công</small><b>${num(st.atk)}</b></div><div><small>Thủ</small><b>${num(st.def)}</b></div><div><small>Bạo kích</small><b>${st.crit}%</b></div><div><small>Tốc chạy</small><b>${num(st.moveSpd)}</b></div><div><small>ST Kỹ năng</small><b>${Math.round((st.skillDmgMult||1)*100)}%</b></div></div>
+ <section class="admin-section"><h3>Nhân vật & cảnh giới</h3><div class="admin-fields"><label>Cảnh giới<select id="ad-realm">${REALMS.map((r,i)=>option(i,r.name,p.realmIdx)).join('')}</select></label><label>Tu vi<input id="ad-xp" type="number" min="0" max="${REALMS[p.realmIdx].xpCap}" value="${Math.floor(p.xp)}"></label><label>Linh ngọc<input id="ad-jade" type="number" min="0" max="999999999" value="${Math.floor(p.jade)}"></label><label>Binh khí<select id="ad-weapon">${Object.values(WEAPONS).map(w=>option(w.id,w.name,p.weaponId)).join('')}</select></label><label>Thuần thục<select id="ad-mastery">${Array.from({length:12},(_,i)=>option(i+1,'Tầng '+(i+1),p.mastery[p.weaponId]?.level||1)).join('')}</select></label><label>Tầng Trấn Ma Tháp<input id="ad-tower" type="number" min="1" max="999" value="${p.towerFloor||1}"></label></div><label class="admin-check"><input id="ad-all-mastery" type="checkbox" checked> Áp dụng thuần thục cho cả 13 binh khí</label><button id="ad-apply" class="admin-primary">Áp dụng chỉ số</button><div class="admin-actions"><button data-act="max">Mở toàn bộ 130 chiêu</button><button data-act="xp">Đầy tu vi</button><button data-act="jade">+100.000 Linh ngọc</button><button data-act="materials">500 vật phẩm mỗi loại</button><button data-act="testgear">Nhận trang bị nâng cấp thử</button><button data-act="enh10">Đập thử +10</button><button data-act="enh20">Đập thử +20</button><button data-act="enh30">Đập thử +30</button><button data-act="enh40">Đập thử +40</button><button data-act="enh50">Đập thử +50</button></div></section>
+ <section class="admin-section"><h3>Nâng chỉ số trực tiếp</h3><div class="admin-fields"><label>+ Sinh lực (HP)<input id="ad-b-hp" type="number" min="0" max="99999999" value="${ab.hp||0}"></label><label>+ Linh lực (MP)<input id="ad-b-mp" type="number" min="0" max="9999999" value="${ab.mp||0}"></label><label>+ Công (ATK)<input id="ad-b-atk" type="number" min="0" max="9999999" value="${ab.atk||0}"></label><label>+ Thủ (DEF)<input id="ad-b-def" type="number" min="0" max="9999999" value="${ab.def||0}"></label><label>+ Bạo kích (%)<input id="ad-b-crit" type="number" min="0" max="100" value="${ab.crit||0}"></label><label>+ Tốc chạy<input id="ad-b-spd" type="number" min="0" max="600" value="${ab.spd||0}"></label><label>+ ST Kỹ năng (%)<input id="ad-b-skdmg" type="number" min="0" max="2000" value="${ab.skillDmg||0}"></label></div><button id="ad-apply-stats" class="admin-primary">Áp dụng cộng chỉ số</button><div class="admin-actions"><button data-act="addHp">+10.000 Sinh lực</button><button data-act="addAtk">+2.000 Công</button><button data-act="addDefCrit">+500 Thủ & +25% Bạo</button><button data-act="maxTemper">Max Tôi luyện & Ngũ hành</button><button data-act="resetStats">Đưa cộng thêm về 0</button></div></section>
+ <section class="admin-section"><h3>Kiểm thử chiến đấu</h3><div class="admin-toggle-list"><label class="admin-check"><input id="ad-god" type="checkbox" ${opts.god?'checked':''}> Bất tử <small>Không nhận sát thương khi thử</small></label><label class="admin-check"><input id="ad-energy" type="checkbox" ${opts.energy?'checked':''}> Linh lực vô hạn <small>Tự hồi đầy MP</small></label><label class="admin-check"><input id="ad-cooldowns" type="checkbox" ${opts.cooldowns?'checked':''}> Bỏ hồi chiêu <small>Giữ nhịp thi triển, không spam mỗi khung hình</small></label></div><div class="admin-actions"><button data-act="heal">Hồi HP / MP</button><button data-act="cooldown">Xóa hồi chiêu</button><button data-act="flight">Mở phi kiếm & vũ dực</button><button data-act="travel">Mở tất cả bản đồ</button></div></section>
+ <section class="admin-section"><h3>Dịch chuyển để test</h3><div class="admin-travel"><select id="ad-zone" aria-label="Bản đồ thử nghiệm">${Object.values(ZONES).filter(z=>!z.instance).map(z=>option(z.id,z.name,world.zone.id)).join('')}</select><button id="ad-go" class="admin-primary">Dịch chuyển</button></div><p>Đưa nhân vật đến điểm xuất phát an toàn của bản đồ đã chọn.</p></section>
+ <div class="admin-footer"><button id="ad-exit">Về game chính</button><button id="ad-reset" class="admin-danger">Tạo lại bản test từ hồ sơ chính</button></div><p id="ad-feedback" class="admin-feedback" role="status"></p></div>`;
+ const $=s=>bodyEl.querySelector(s),value=s=>$(s).value;
+ const refresh=msg=>{const scroll=bodyEl.scrollTop;renderAdminPanel({world,bodyEl,titleEl,closeModal,onRefreshHud});bodyEl.scrollTop=scroll;bodyEl.querySelector('#ad-feedback').textContent=msg;onRefreshHud?.();};
+ const run=(patch,msg)=>{if(applyAdminPatch(world,patch))refresh(msg);};
+ $('#ad-realm').addEventListener('change',()=>{$('#ad-xp').max=REALMS[Number(value('#ad-realm'))].xpCap;$('#ad-xp').value=0;});
+ $('#ad-weapon').addEventListener('change',()=>{$('#ad-mastery').value=String(p.mastery[value('#ad-weapon')]?.level||1);});
+ $('#ad-apply').onclick=()=>run({realm:value('#ad-realm'),xp:value('#ad-xp'),jade:value('#ad-jade'),weapon:value('#ad-weapon'),mastery:value('#ad-mastery'),allMastery:$('#ad-all-mastery').checked,tower:value('#ad-tower')},'Đã áp dụng các chỉ số thử nghiệm.');
+ $('#ad-apply-stats').onclick=()=>run({statBonus:{hp:value('#ad-b-hp'),mp:value('#ad-b-mp'),atk:value('#ad-b-atk'),def:value('#ad-b-def'),crit:value('#ad-b-crit'),spd:value('#ad-b-spd'),skillDmg:value('#ad-b-skdmg')}},'Đã cập nhật chỉ số cộng thêm.');
+ const actions={max:[{maxSkills:true},'Đã mở toàn bộ kỹ năng và hồi đầy.'],xp:[{xp:REALMS[p.realmIdx].xpCap},'Đã nạp đầy tu vi.'],jade:[{jade:p.jade+100000},'Đã thêm linh ngọc.'],materials:[{materials:true},'Đã cấp vật phẩm.'],testgear:[{testGear:true},'Kiểm tra gợi ý trang bị ở góc màn hình.'],enh10:[{setWeaponEnhance:10,materials:true},'Đã đặt vũ khí +10 (Linh Ngọc).'],enh20:[{setWeaponEnhance:20,materials:true},'Đã đặt vũ khí +20 (Tử Tiêu).'],enh30:[{setWeaponEnhance:30,materials:true},'Đã đặt vũ khí +30 (Kim Quang).'],enh40:[{setWeaponEnhance:40,materials:true},'Đã đặt vũ khí +40 (Xích Long).'],enh50:[{setWeaponEnhance:50,materials:true},'Đã đặt vũ khí +50 (Thần Khí Chí Tôn)!'],addHp:[{addBonus:{hp:10000}},'Đã cộng +10.000 Sinh lực.'],addAtk:[{addBonus:{atk:2000}},'Đã cộng +2.000 Công.'],addDefCrit:[{addBonus:{def:500,crit:25}},'Đã cộng +500 Thủ và +25% Bạo kích.'],maxTemper:[{maxTemper:true},'Đã nâng Tôi luyện & Ngũ hành lên 50.'],resetStats:[{resetStats:true},'Đã đặt lại chỉ số cộng thêm về 0.'],heal:[{heal:true},'Đã hồi đầy sinh lực và linh lực.'],cooldown:[{cooldown:true},'Đã xóa hồi chiêu.'],flight:[{unlockFlight:true},'Đã mở tất cả phi kiếm và vũ dực.'],travel:[{unlockTravel:true},'Đã mở tất cả bản đồ.']};
+ bodyEl.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=()=>run(...actions[btn.dataset.act]));
+ for(const key of ['god','energy','cooldowns'])$('#ad-'+key).onchange=e=>{opts[key]=e.target.checked;if(key==='god'&&!opts.god)world.player.invuln=0;$('#ad-feedback').textContent='Đã cập nhật chế độ thử chiến đấu.';};
+ $('#ad-go').onclick=()=>{if(applyAdminPatch(world,{zone:value('#ad-zone')})){closeModal();world.onAlert('Admin Test: Đã dịch chuyển.');}};
+ $('#ad-exit').onclick=()=>{const u=new URL(location.href);u.searchParams.delete('admin');location.assign(u.href);};
+ $('#ad-reset').onclick=()=>{if(confirm('Xóa riêng hồ sơ thử nghiệm và tạo lại từ hồ sơ chính?')&&resetAdminTestSave())location.reload();};
+}

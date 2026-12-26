@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mặc Kiếm Lưu Vân · Game Tu Tiên Song Binh 2D</title>
+  <meta name="description" content="Mặc Kiếm Lưu Vân — Game RPG Tu Tiên 2D phong cách thủy mặc cổ phong." />
+  <link rel="stylesheet" href="styles/landing.css" />
+</head>
+<body>
+  <header class="lp-nav">
+    <a href="#top" class="lp-brand">
+      <span class="lp-seal">墨</span>
+      <span>Mặc Kiếm Lưu Vân</span>
+    </a>
+    <a href="./index.html" class="lp-btn lp-btn-gold lp-nav-cta">⚔ Chơi Ngay</a>
+  </header>
+
+  <main id="top">
+    <!-- Clean Minimal Hero Login Entry -->
+    <section class="lp-hero" style="min-height: calc(100dvh - 57px);">
+      <div class="lp-hero-bg"></div>
+      <div class="lp-hero-vignette"></div>
+      <div class="lp-hero-content">
+        <img src="assets/ui/mklv-title-logo.png" alt="Mặc Kiếm Lưu Vân" class="lp-logo" />
+        <p class="lp-sub">Nhất Mặc Định Càn Khôn · Lưu Vân Kiếm Khí Trường Tồn</p>
+        <div class="lp-hero-actions">
+          <a href="./index.html" class="lp-btn lp-btn-crimson lp-btn-lg">⚔ Vào Game Ngay</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Auto-playing Theme Music -->
+  <audio id="lp-bgm" src="assets/audio/theme-song.mp3" preload="auto" autoplay loop playsinline></audio>
+  <button id="lp-bgm-toggle" type="button" class="lp-bgm-btn" title="Bật / Tắt nhạc nền" aria-label="Bật hoặc tắt nhạc nền">
+    <span class="lp-bgm-icon">♫</span>
+    <span class="lp-bgm-label">Nhạc Nền</span>
+  </button>
+  <script>
+    (() => {
+      const audio = document.getElementById('lp-bgm');
+      const btn = document.getElementById('lp-bgm-toggle');
+      if (!audio || !btn) return;
+      audio.volume = 0.55;
+      let userMuted = false;
+      const sync = () => {
+        const playing = !audio.paused && !audio.muted;
+        btn.classList.toggle('is-playing', playing);
+        btn.querySelector('.lp-bgm-label').textContent = playing ? 'Đang Phát' : 'Bật Nhạc';
+      };
+      const tryPlay = () => {
+        if (userMuted) return;
+        audio.muted = false;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(sync).catch(() => { sync(); });
+        } else { sync(); }
+      };
+      tryPlay();
+      const unlock = () => {
+        if (audio.paused && !userMuted) tryPlay();
+        if (!audio.paused) {
+          ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.removeEventListener(ev, unlock));
+        }
+      };
+      ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, unlock, { passive: true }));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!audio.paused) {
+          userMuted = true;
+          audio.pause();
+        } else {
+          userMuted = false;
+          tryPlay();
+        }
+        sync();
+      });
+      audio.addEventListener('play', sync);
+      audio.addEventListener('pause', sync);
+    })();
+  </script>
+</body>
+</html>

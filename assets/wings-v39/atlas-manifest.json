@@ -1,0 +1,114 @@
+{
+  "columns": 5,
+  "rows": 2,
+  "tileWidth": 64,
+  "tileHeight": 64,
+  "orientation": "Centered symmetrical wing pair, upright",
+  "filterMode": "Point",
+  "spriteMode": "Multiple",
+  "mipMaps": false,
+  "compression": "None",
+  "alphaIsTransparency": true,
+  "rects": [
+    {
+      "id": "feather",
+      "row": 0,
+      "column": 0,
+      "x": 0,
+      "y": 0,
+      "unityY": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "frost",
+      "row": 0,
+      "column": 1,
+      "x": 64,
+      "y": 0,
+      "unityY": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "thunder",
+      "row": 0,
+      "column": 2,
+      "x": 128,
+      "y": 0,
+      "unityY": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "flame",
+      "row": 0,
+      "column": 3,
+      "x": 192,
+      "y": 0,
+      "unityY": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "void",
+      "row": 0,
+      "column": 4,
+      "x": 256,
+      "y": 0,
+      "unityY": 64,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "celestial",
+      "row": 1,
+      "column": 0,
+      "x": 0,
+      "y": 64,
+      "unityY": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "huyetsat",
+      "row": 1,
+      "column": 1,
+      "x": 64,
+      "y": 64,
+      "unityY": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "moon",
+      "row": 1,
+      "column": 2,
+      "x": 128,
+      "y": 64,
+      "unityY": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "starlight",
+      "row": 1,
+      "column": 3,
+      "x": 192,
+      "y": 64,
+      "unityY": 0,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "id": "chaos",
+      "row": 1,
+      "column": 4,
+      "x": 256,
+      "y": 64,
+      "unityY": 0,
+      "width": 64,
+      "height": 64
+    }
+  ]
+}

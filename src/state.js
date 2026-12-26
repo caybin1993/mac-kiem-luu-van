@@ -1,0 +1,930 @@
+import { computeGearSetBonuses, playEnhanceMilestoneFx } from './gameplayDepth.js';
+import {
+  WEAPONS,
+  REALMS,
+  WUXING_ORBS,
+  GEAR_SLOTS,
+  rollGear,
+  QUEST_CHAIN,
+  ALCHEMY_RECIPES,
+  GIFT_CODES,
+  MOUNTS,
+  WINGS,
+  CONG_PHAP,
+  DAO_FOUNDATION_PERKS,
+  DAILY_TASKS,
+  CHECKIN_REWARDS
+} from './data.js';
+import { normalizeSkillLoadouts } from './skillLoadout.js';
+import { GEAR_STAT_DEFS, STAT_SCALE } from './gearStats.js';
+import { normalizeWeaponEvolution } from './weaponLevels.js';
+import { normalizeSect, getSectStatBonus } from './sect.js';
+import { createEmptySlotMap, normalizeSlotEnhance, getEnhanceStatMult, getEnhanceMilestoneBonus, attemptEnhanceGear } from './enhanceSystem.js';
+
+const SAVE_KEY = 'vbvd_portrait_save_v1';
+const TEST_KEY = 'vbvd_portrait_admin_test_v1';
+// Local development only. Never route Admin Test writes to the original save.
+export function canUseAdminTest(loc=globalThis.location){
+  return !!loc&&['127.0.0.1','localhost','[::1]','::1'].includes(loc.hostname);
+}
+export function isAdminTestMode(loc=globalThis.location){
+  return canUseAdminTest(loc)&&/(?:^|[?&])admin=1(?:&|$)/.test(loc.search||'');
+}
+export function resetAdminTestSave(){
+  if(!isAdminTestMode())return false;
+  try{localStorage.removeItem(TEST_KEY);return true;}catch{return false;}
+}
+
+export function isWeaponSlot(slotId) {
+  return slotId === 'weapon' || slotId === 'weapon2';
+}
+
+export function normalizeDualWeapons(profile) {
+  if (!profile) return;
+  const allIds = Object.keys(WEAPONS);
+  const valid = (id) => Boolean(id && WEAPONS[id]);
+  let w1 = valid(profile.dualWeapons?.[0]) ? profile.dualWeapons[0] : (valid(profile.weaponId) ? profile.weaponId : 'sword');
+  let w2 = valid(profile.dualWeapons?.[1]) && profile.dualWeapons[1] !== w1
+    ? profile.dualWeapons[1]
+    : (w1 === 'blade' ? 'sword' : 'blade');
+  if (!valid(w2) || w2 === w1) w2 = allIds.find((k) => k !== w1) || 'blade';
+  profile.dualWeapons = [w1, w2];
+  profile.activeWeaponSlot = profile.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon';
+  profile.weaponId = profile.activeWeaponSlot === 'weapon2' ? w2 : w1;
+
+  profile.equipment ??= {};
+  if (!Object.hasOwn(profile.equipment, 'weapon2')) profile.equipment.weapon2 = null;
+  if (profile.equipment.weapon && !profile.equipment.weapon.weaponType) {
+    profile.equipment.weapon.weaponType = w1;
+  }
+  if (profile.equipment.weapon2 && !profile.equipment.weapon2.weaponType) {
+    profile.equipment.weapon2.weaponType = w2;
+  }
+  if (!profile.equipment.weapon2) {
+    const offGear = rollGear(1, 0);
+    offGear.slot = 'weapon2';
+    offGear.slotName = 'Vũ Khí 2';
+    offGear.weaponType = w2;
+    offGear.name = `${WEAPONS[w2].name} · Sơ Cấp`;
+    offGear.enhance = 0;
+    profile.equipment.weapon2 = offGear;
+  }
+  if (Array.isArray(profile.bag)) {
+    for (const it of profile.bag) {
+      if (it && isWeaponSlot(it.slot) && !it.weaponType) {
+        it.weaponType = w1;
+      }
+    }
+  }
+}
+
+export function resolveWeaponSlotForItem(profile, item) {
+  if (!profile || !item || !isWeaponSlot(item.slot)) return null;
+  normalizeDualWeapons(profile);
+  const wt = item.weaponType;
+  if (!wt) return 'weapon';
+  if (wt === profile.dualWeapons[0]) return 'weapon';
+  if (wt === profile.dualWeapons[1]) return 'weapon2';
+  return null;
+}
+
+export function switchActiveWeaponSlot(profile, targetSlot = null) {
+  normalizeDualWeapons(profile);
+  const next = targetSlot === 'weapon' || targetSlot === 'weapon2'
+    ? targetSlot
+    : (profile.activeWeaponSlot === 'weapon' ? 'weapon2' : 'weapon');
+  profile.activeWeaponSlot = next;
+  profile.weaponId = next === 'weapon2' ? profile.dualWeapons[1] : profile.dualWeapons[0];
+  return profile.weaponId;
+}
+
+export function createDefaultProfile(custom = {}) {
+  const starterWeapon = WEAPONS[custom.weapon] ? custom.weapon : 'sword';
+  const secondaryWeapon = WEAPONS[custom.weapon2] && custom.weapon2 !== starterWeapon
+    ? custom.weapon2
+    : (starterWeapon === 'blade' ? 'sword' : 'blade');
+
+  const starterGear = rollGear(1, 1);
+  starterGear.slot = 'weapon';
+  starterGear.slotName = 'Vũ Khí 1';
+  starterGear.weaponType = starterWeapon;
+  starterGear.name = 'Thanh Ngọc Kiếm Ấn';
+
+  const starterGear2 = rollGear(1, 0);
+  starterGear2.slot = 'weapon2';
+  starterGear2.slotName = 'Vũ Khí 2';
+  starterGear2.weaponType = secondaryWeapon;
+  starterGear2.name = `${WEAPONS[secondaryWeapon].name} · Tân Thủ`;
+
+  const mastery = {};
+  Object.keys(WEAPONS).forEach((k) => {
+    mastery[k] = { hits: (k === starterWeapon || k === secondaryWeapon) ? 5 : 0, level: 1 };
+  });
+
+  const orbs = {};
+  WUXING_ORBS.forEach((o) => { orbs[o.id] = 1; });
+
+  return {
+    name: custom.name || 'Lăng Nhược Khê',
+    gender: custom.gender || 'female',
+    hat: custom.hat || 'bamboo',
+    robe: custom.robe || 'jade',
+    weaponId: starterWeapon,
+    dualWeapons: [starterWeapon, secondaryWeapon],
+    activeWeaponSlot: 'weapon',
+    zoneId: 'village',
+    realmIdx: 0,
+    xp: 0,
+    jade: 45,
+    kills: 0,
+    beastKills: {},
+    autoPotion: true,
+    mastery,
+    weaponEvolution: {},
+    temper: { swordBone: 0, qiSea: 0, spiritSense: 0 },
+    orbs,
+    equipment: {
+      head: null,
+      body: null,
+      boots: null,
+      back: null,
+      weapon: starterGear,
+      weapon2: starterGear2,
+      treasure: null
+    },
+    slotEnhance: createEmptySlotMap(),
+    slotEnhanceLuck: createEmptySlotMap(),
+    bag: [rollGear(1, 2), rollGear(1, 1)],
+    bagCapacity: 60,
+    pickupFilter: 'all',
+    items: {
+      hpPot: 6,
+      mpPot: 5,
+      cultivatePill: 1,
+      breakthroughPill: 0,
+      herb1: 3,
+      herb2: 0,
+      herb3: 0,
+      iron: 3,
+      sand: 2,
+      feather: 2,
+      chest: 1,
+      frontierSeal: 0, heavenEssence: 0, spiritCore: 0, ascensionShard: 0
+    },
+    pillToxicity: 0,
+    questIdx: 0,
+    questProgress: 0,
+    redeemedCodes: [],
+    mounts: { unlocked: [], equipped: null, mounted: true, levels: {} },
+    wings: { unlocked: [], equipped: null, levels: {} },
+    congPhap: { main: 'kiem_y', sub1: 'loi_tam', sub2: null },
+    presets: [
+      { weaponId: starterWeapon, main: 'kiem_y', sub1: 'loi_tam', sub2: null },
+      { weaponId: 'blade', main: 'huyet_sat', sub1: 'phuong_hon', sub2: null },
+      { weaponId: 'staff', main: 'phuong_hon', sub1: 'huyen_vu', sub2: null }
+    ],
+    activePreset: 0,
+    sect: normalizeSect(null),
+    arena: {
+      arenaRank: 100,
+      arenaTickets: 5,
+      arenaLastDate: new Date().toISOString().slice(0, 10),
+      arenaPoints: 0,
+      arenaWins: 0,
+      opponents: [],
+      lastVillagePos: null
+    },
+    towerFloor: 1,
+    unlockedMaps: ['village', 'pine'],
+    dailies: { dayKey: new Date().toISOString().slice(0, 10), progress: { kills: 0, skills: 0, dashes: 0, herbs: 0, tower: 0 }, claimed: [] },
+    checkin: { count: 0, lastDay: '' },
+    lastSeenAt: Date.now()
+  };
+}
+
+export function loadProfile() {
+  try {
+    const raw = isAdminTestMode() ? (localStorage.getItem(TEST_KEY)||localStorage.getItem(SAVE_KEY)) : localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (!p.mounts) p.mounts = { unlocked: [], equipped: null, mounted: true, levels: {} };
+    if (!p.wings) p.wings = { unlocked: [], equipped: null, levels: {} };
+    if (!p.congPhap) p.congPhap = { main: 'kiem_y', sub1: 'loi_tam', sub2: null };
+    p.sect = normalizeSect(p.sect);
+    normalizeDualWeapons(p);
+    normalizeSlotEnhance(p);
+    if (!p.arena || typeof p.arena !== 'object') {
+      p.arena = {
+        arenaRank: 100,
+        arenaTickets: 5,
+        arenaLastDate: new Date().toISOString().slice(0, 10),
+        arenaPoints: 0,
+        arenaWins: 0,
+        opponents: [],
+        lastVillagePos: null
+      };
+    } else {
+      const today = new Date().toISOString().slice(0, 10);
+      if (p.arena.arenaLastDate !== today) {
+        p.arena.arenaLastDate = today;
+        p.arena.arenaTickets = 5;
+      }
+      if (!Number.isFinite(p.arena.arenaRank) || p.arena.arenaRank < 1) p.arena.arenaRank = 100;
+      if (!Number.isFinite(p.arena.arenaPoints) || p.arena.arenaPoints < 0) p.arena.arenaPoints = 0;
+      if (!Number.isFinite(p.arena.arenaWins) || p.arena.arenaWins < 0) p.arena.arenaWins = 0;
+      if (!Array.isArray(p.arena.opponents)) p.arena.opponents = [];
+    }
+    if (!p.presets) {
+      p.presets = [
+        { weaponId: p.weaponId || 'sword', main: 'kiem_y', sub1: 'loi_tam', sub2: null },
+        { weaponId: 'blade', main: 'huyet_sat', sub1: 'phuong_hon', sub2: null },
+        { weaponId: 'staff', main: 'phuong_hon', sub1: 'huyen_vu', sub2: null }
+      ];
+      p.activePreset = 0;
+    }
+    if (!p.towerFloor) p.towerFloor = 1;
+    if (!p.unlockedMaps) p.unlockedMaps = ['village', 'pine'];
+    if(!p.beastKills)p.beastKills={};
+    if (p.zoneId === 'peak') p.zoneId = 'dragon';
+    const today = new Date().toISOString().slice(0, 10);
+    if (!p.dailies || p.dailies.dayKey !== today) {
+      p.dailies = { dayKey: today, progress: { kills: 0, skills: 0, dashes: 0, herbs: 0, tower: 0 }, claimed: [] };
+    }
+    if (!p.checkin) p.checkin = { count: 0, lastDay: '' };
+    if (p.items.iron === undefined) p.items.iron = 2;
+    if (p.items.sand === undefined) p.items.sand = 2;
+    if (p.items.feather === undefined) p.items.feather = 2;
+    if (p.items.chest === undefined) p.items.chest = 1;
+    if (!p.bagCapacity) p.bagCapacity = 60;
+    if (!p.pickupFilter) p.pickupFilter = 'all';
+    if (!p.lastSeenAt) p.lastSeenAt = Date.now();
+    normalizeSkillLoadouts(p);
+    normalizeWeaponEvolution(p);
+    p.questIdx=Math.max(0,Math.min(QUEST_CHAIN.length,Math.floor(Number(p.questIdx)||0)));
+    p.questProgress=Math.max(0,Math.min((QUEST_CHAIN[p.questIdx]?.goal||1)-1,Math.floor(Number(p.questProgress)||0)));
+    if(p.equipPromptAutoDismiss===undefined)p.equipPromptAutoDismiss=true;
+    return p;
+  } catch {
+    return null;
+  }
+}
+
+export function saveProfile(profile) {
+  try {
+    profile.lastSeenAt = Date.now();
+    localStorage.setItem(isAdminTestMode()?TEST_KEY:SAVE_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function computeStats(profile) {
+  const realm = REALMS[profile.realmIdx] || REALMS[0];
+  const weapon = WEAPONS[profile.weaponId] || WEAPONS.sword;
+  const mast = profile.mastery[profile.weaponId] || { level: 1, hits: 0 };
+
+  let maxHp = 950 + realm.hp + profile.temper.qiSea * 90 + (profile.orbs.moc || 1) * 140;
+  let maxMp = 110 + realm.mp + (profile.orbs.thuy || 1) * 22;
+  let atk = 58 + realm.atk + profile.temper.swordBone * 9 + (profile.orbs.kim || 1) * 10 + (mast.level - 1) * 8;
+  let def = 16 + realm.def + profile.temper.qiSea * 4 + (profile.orbs.tho || 1) * 6;
+  let crit = 6 + profile.temper.spiritSense * 1.4 + (profile.orbs.hoa || 1) * 1.5;
+  let critDmg = 0;
+  let armorPen = 0;
+  let dodge = 0;
+  let hpRegen = 0;
+  let moveSpd = 205;
+  let gearSkillDmg = 0;
+  let gearCdRed = 0;
+  let gearDmgRed = 0;
+  let gearLifesteal = 0;
+
+  const activeWepSlot = profile.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon';
+  Object.entries(profile.equipment).forEach(([slotKey, item]) => {
+    if (!item || !item.stats) return;
+    // Active weapon grants 100%; offhand dual weapon grants 30% resonance.
+    const resMult = isWeaponSlot(slotKey) && slotKey !== activeWepSlot ? 0.3 : 1.0;
+    const slotLv = Math.max(0, Math.floor(Number(profile.slotEnhance?.[slotKey]) || 0));
+    const enhMult = getEnhanceStatMult(slotLv) * resMult;
+    const msBonus = getEnhanceMilestoneBonus(slotLv);
+    crit += msBonus.crit * resMult;
+    gearSkillDmg += msBonus.skillDmg * resMult;
+    if (item.stats.hp) maxHp += Math.round(item.stats.hp * enhMult);
+    if (item.stats.mp) maxMp += Math.round(item.stats.mp * enhMult);
+    if (item.stats.atk) atk += Math.round(item.stats.atk * enhMult);
+    if (item.stats.def) def += Math.round(item.stats.def * enhMult);
+    if (item.stats.crit) crit += Number(item.stats.crit) * resMult;
+    if (item.stats.critDmg) critDmg += Number(item.stats.critDmg) * resMult;
+    if (item.stats.armorPen) armorPen += Number(item.stats.armorPen) * resMult;
+    if (item.stats.skillDmg) gearSkillDmg += Number(item.stats.skillDmg) * resMult;
+    if (item.stats.dmgRed) gearDmgRed += Number(item.stats.dmgRed) * resMult;
+    if (item.stats.dodge) dodge += Number(item.stats.dodge) * resMult;
+    if (item.stats.lifesteal) gearLifesteal += Number(item.stats.lifesteal) * resMult;
+    if (item.stats.cdr) gearCdRed += Number(item.stats.cdr) * resMult;
+    if (item.stats.spd) moveSpd += Number(item.stats.spd) * resMult;
+    if (item.stats.hpRegen) hpRegen += Math.round(item.stats.hpRegen * enhMult);
+    if (item.seals) {
+      atk += Math.round(item.seals * 8 * resMult);
+      maxHp += Math.round(item.seals * 60 * resMult);
+    }
+  });
+
+  // Equipped Mount & Wing bonuses
+  if (profile.mounts && profile.mounts.equipped) {
+    const mData = MOUNTS.find((m) => m.id === profile.mounts.equipped);
+    if (mData) {
+      const lv = profile.mounts.levels[mData.id] || 1;
+      const mult = 1 + (lv - 1) * 0.25;
+      maxHp += Math.round(mData.hp * mult);
+      atk += Math.round(mData.atk * mult);
+      crit += mData.crit;
+      if (profile.mounts.mounted) moveSpd += mData.spd + (lv - 1) * 4;
+    }
+  }
+  if (profile.wings && profile.wings.equipped) {
+    const wData = WINGS.find((w) => w.id === profile.wings.equipped);
+    if (wData) {
+      const lv = profile.wings.levels[wData.id] || 1;
+      const mult = 1 + (lv - 1) * 0.25;
+      maxHp += Math.round(wData.hp * mult);
+      atk += Math.round(wData.atk * mult);
+      crit += wData.crit;
+      moveSpd += wData.spd;
+    }
+  }
+
+  // Công Pháp (1 Main + 2 Sub) & Wing / Realm Dao Foundation Perks
+  let skillDmgMult = 1 + gearSkillDmg / 100;
+  let cdMult = 1 - gearCdRed / 100;
+  let dmgTakenMult = 1 - gearDmgRed / 100;
+  let lifesteal = gearLifesteal / 100;
+  let hpRegenMult = 1 + Math.min(2, hpRegen / 180);
+  let chillOnHit = false;
+
+  if (profile.wings && profile.wings.equipped) {
+    const wData = WINGS.find((w) => w.id === profile.wings.equipped);
+    if (wData) {
+      if (wData.skillDmg) skillDmgMult += wData.skillDmg;
+      if (wData.cdRed) cdMult -= wData.cdRed;
+      if (wData.dmgRed) dmgTakenMult -= wData.dmgRed;
+      if (wData.lifesteal) lifesteal += wData.lifesteal;
+      if (wData.hpRegenMult) hpRegenMult = wData.hpRegenMult;
+      if (wData.chillOnHit) chillOnHit = true;
+    }
+  }
+
+  const applyArt = (artId, isMain) => {
+    if (!artId) return;
+    const art = CONG_PHAP.find((a) => a.id === artId);
+    if (!art) return;
+    if (isMain) {
+      if (art.skillDmg) skillDmgMult += art.skillDmg;
+      if (art.cdRed) cdMult -= art.cdRed;
+      if (art.dmgRed) dmgTakenMult -= art.dmgRed;
+      if (art.lifesteal) lifesteal += art.lifesteal;
+      if (art.crit) crit += art.crit;
+      if (art.spd) moveSpd += art.spd;
+      if (art.hpPct) maxHp = Math.round(maxHp * (1 + art.hpPct));
+      if (art.defPct) def = Math.round(def * (1 + art.defPct));
+      if (art.atkPct) atk = Math.round(atk * (1 + art.atkPct));
+    } else {
+      if (art.subSkillDmg) skillDmgMult += art.subSkillDmg;
+      if (art.subCdRed) cdMult -= art.subCdRed;
+      if (art.subDmgRed) dmgTakenMult -= art.subDmgRed;
+      if (art.subLifesteal) lifesteal += art.subLifesteal;
+      if (art.subCrit) crit += art.subCrit;
+      if (art.subSpd) moveSpd += art.subSpd;
+      if (art.subHpPct) maxHp = Math.round(maxHp * (1 + art.subHpPct));
+      if (art.subDefPct) def = Math.round(def * (1 + art.subDefPct));
+      if (art.subAtkPct) atk = Math.round(atk * (1 + art.subAtkPct));
+    }
+  };
+  if (profile.congPhap) {
+    applyArt(profile.congPhap.main, true);
+    applyArt(profile.congPhap.sub1, false);
+    applyArt(profile.congPhap.sub2, false);
+  }
+
+  DAO_FOUNDATION_PERKS.forEach((pk) => {
+    if (profile.realmIdx >= pk.realmReq) {
+      if (pk.hp) maxHp += pk.hp;
+      if (pk.def) def += pk.def;
+      if (pk.atk) atk += pk.atk;
+      if (pk.crit) crit += pk.crit;
+      if (pk.spd) moveSpd += pk.spd;
+      if (pk.skillDmg) skillDmgMult += pk.skillDmg;
+    }
+  });
+
+  // Tông Môn & Pháp Trận Đồng Đội bonuses
+  const sectBonus = getSectStatBonus(profile);
+  if (sectBonus.hpPct) maxHp = Math.round(maxHp * (1 + sectBonus.hpPct));
+  if (sectBonus.mpPct) maxMp = Math.round(maxMp * (1 + sectBonus.mpPct));
+  if (sectBonus.defPct) def = Math.round(def * (1 + sectBonus.defPct));
+  if (sectBonus.atkPct) atk = Math.round(atk * (1 + sectBonus.atkPct));
+  if (sectBonus.crit) crit += sectBonus.crit;
+  if (sectBonus.critDmg) critDmg += sectBonus.critDmg;
+  if (sectBonus.armorPen) armorPen += sectBonus.armorPen;
+  if (sectBonus.skillDmg) skillDmgMult += sectBonus.skillDmg;
+  if (sectBonus.dmgRed) dmgTakenMult -= sectBonus.dmgRed;
+  if (sectBonus.dodge) dodge += sectBonus.dodge;
+  if (sectBonus.cdRed) cdMult -= sectBonus.cdRed;
+  if (sectBonus.spd) moveSpd += sectBonus.spd;
+  if (sectBonus.hpRegen) hpRegen += Math.round(sectBonus.hpRegen);
+
+  atk = Math.round(atk * weapon.mult);
+  if (isAdminTestMode() && profile.adminBonus) {
+    const ab = profile.adminBonus;
+    maxHp += Math.max(0, Number(ab.hp) || 0);
+    maxMp += Math.max(0, Number(ab.mp) || 0);
+    atk += Math.max(0, Number(ab.atk) || 0);
+    def += Math.max(0, Number(ab.def) || 0);
+    crit += Math.max(0, Number(ab.crit) || 0);
+    moveSpd += Math.max(0, Number(ab.spd) || 0);
+    skillDmgMult += Math.max(0, Number(ab.skillDmg) || 0) / 100;
+  }
+
+  // Apply unified STAT_SCALE (10x) to flat combat stats so existing saves stay 100% compatible without double-scaling.
+  maxHp = Math.round(maxHp * STAT_SCALE);
+  maxMp = Math.round(maxMp * STAT_SCALE);
+  atk = Math.round(atk * STAT_SCALE);
+  def = Math.round(def * STAT_SCALE);
+  hpRegen = Math.round(hpRegen * STAT_SCALE);
+
+  const cappedCrit = Math.min(isAdminTestMode() ? 100 : 75, Number(crit.toFixed(1)));
+  const cappedCritDmg = Math.min(155, Number(critDmg.toFixed(1)));
+  const cappedArmorPen = Math.min(50, Number(armorPen.toFixed(1)));
+  const cappedDodge = Math.min(45, Number(dodge.toFixed(1)));
+  const cappedLifesteal = Math.min(0.3, lifesteal);
+  const clampedCdMult = Math.max(0.45, cdMult);
+  const clampedDmgTakenMult = Math.max(0.35, dmgTakenMult);
+  const cdrPct = Math.max(0, (1 - clampedCdMult) * 100);
+  const dmgRedPct = Math.max(0, (1 - clampedDmgTakenMult) * 100);
+  const realmIdx = profile.realmIdx || 0;
+  // Smooth non-stacked realm multiplier: R1=1.0x, R5~1.72x, R10~3.3x, R15~5.8x (hits exact CP targets across all 15 realms)
+  const realmMult = Number((1 + realmIdx * 0.12 + Math.pow(realmIdx / 14, 2) * 3.1).toFixed(2));
+
+  const baseCP = (atk * 8) + (maxHp * 0.9) + (def * 6) + (maxMp * 1.2);
+  const pctCP =
+    atk * (
+      cappedCrit * 0.03
+      + cappedCritDmg * 0.015
+      + cappedArmorPen * 0.025
+      + Math.max(0, skillDmgMult - 1) * 0.5
+      + cdrPct * 0.02
+    )
+    + maxHp * (
+      dmgRedPct * 0.02
+      + cappedDodge * 0.02
+      + cappedLifesteal * 0.4
+    )
+    + hpRegen * 3
+    + moveSpd * 1.5;
+
+  const setBonus = computeGearSetBonuses(profile);
+  if (setBonus.atkPct > 0) atk = Math.round(atk * (1 + setBonus.atkPct));
+  if (setBonus.hpPct > 0) maxHp = Math.round(maxHp * (1 + setBonus.hpPct));
+  if (setBonus.defPct > 0) def = Math.round(def * (1 + setBonus.defPct));
+  const finalCrit = Math.min(80, cappedCrit + (setBonus.critAdd || 0));
+  const finalSkillDmgMult = skillDmgMult + (setBonus.skillDmgAdd || 0);
+
+  const cp = Math.round((baseCP + pctCP) * realmMult);
+
+  return {
+    maxHp,
+    maxMp,
+    atk,
+    def,
+    crit: finalCrit,
+    critDmg: cappedCritDmg,
+    critMult: Number((1.65 + cappedCritDmg / 100).toFixed(2)),
+    armorPen: cappedArmorPen,
+    dodge: cappedDodge,
+    hpRegen,
+    moveSpd,
+    skillDmgMult: finalSkillDmgMult,
+    gearSetBonuses: setBonus,
+    cdMult: clampedCdMult,
+    dmgTakenMult: clampedDmgTakenMult,
+    lifesteal: cappedLifesteal,
+    hpRegenMult,
+    chillOnHit,
+    realmMult,
+    cp,
+    realm,
+    weapon,
+    mast
+  };
+}
+
+export function addWeaponHit(profile, weaponId) {
+  const m = profile.mastery[weaponId] || { hits: 0, level: 1 };
+  m.hits += 1;
+  const need = m.level * 25;
+  let leveled = false;
+  if (m.hits >= need && m.level < 12) {
+    m.hits -= need;
+    m.level += 1;
+    leveled = true;
+  }
+  profile.mastery[weaponId] = m;
+  return leveled;
+}
+
+export function getActiveQuest(profile) {
+  return QUEST_CHAIN[profile.questIdx] || null;
+}
+
+export function advanceQuestProgress(profile, kind, zoneId=profile.zoneId) {
+  const q = getActiveQuest(profile);
+  if (!q) return null;
+  if (q.targetKind !== kind || q.targetZone !== zoneId) return null;
+  if (profile.questProgress < q.goal) {
+    profile.questProgress += 1;
+  }
+  if (profile.questProgress >= q.goal) {
+    profile.xp += q.rewardXp;
+    profile.jade += q.rewardJade;
+    profile.items??={};
+    for(const [id,amount] of Object.entries(q.rewardItems||{}))profile.items[id]=(profile.items[id]||0)+amount;
+    profile.questIdx += 1;
+    profile.questProgress = 0;
+    return { completed: q, next: getActiveQuest(profile) };
+  }
+  return { updated: q, progress: profile.questProgress };
+}
+
+export function temperStat(profile, key) {
+  const cost = 10 + (profile.temper[key] || 0) * 6;
+  if (profile.jade < cost) return { ok: false, msg: `Cần ${cost} Linh Ngọc` };
+  profile.jade -= cost;
+  profile.temper[key] = (profile.temper[key] || 0) + 1;
+  return { ok: true, msg: 'Tôi luyện thành công!' };
+}
+
+export function upgradeOrb(profile, orbId) {
+  const cur = profile.orbs[orbId] || 1;
+  const cost = 12 + cur * 8;
+  if (profile.jade < cost) return { ok: false, msg: `Cần ${cost} Linh Ngọc` };
+  profile.jade -= cost;
+  profile.orbs[orbId] = cur + 1;
+  return { ok: true, msg: 'Thăng cấp Linh Châu thành công!' };
+}
+
+// Existing gear.level is a crafting/drop tier, not a required character level.
+// Explicit constraints, when present, are checked identically for manual and suggested equipment.
+export function gearEligible(profile,item){
+ if(!item||!item.stats||!Object.hasOwn(profile.equipment||{},item.slot))return false;
+ if(isWeaponSlot(item.slot)&&resolveWeaponSlotForItem(profile,item)===null)return false;
+ const realm=item.minRealm??item.requiredRealm??item.realmReq;
+ const level=item.requiredLevel??item.minLevel??item.levelReq;
+ if(Number.isFinite(Number(realm))&&realm!=null&&profile.realmIdx<Number(realm))return false;
+ if(Number.isFinite(Number(level))&&level!=null&&(profile.realmIdx+1)<Number(level))return false;
+ const w=WEAPONS[profile.weaponId]||WEAPONS.sword;
+ const match=(req,val)=>req==null||(Array.isArray(req)?req.includes(val):req===val);
+ return match(item.requiredWeapon??item.weaponReq,w.id)&&match(item.requiredSchool??item.schoolReq,w.school)&&match(item.requiredElem??item.elemReq,w.elem);
+}
+export function equipFromBag(profile, uid) {
+  const idx = profile.bag.findIndex((i) => i.uid === uid);
+  if (idx === -1) return false;
+  const item = profile.bag[idx];
+  if(!gearEligible(profile,item))return false;
+  normalizeSlotEnhance(profile);
+  const targetSlot = isWeaponSlot(item.slot) ? (resolveWeaponSlotForItem(profile, item) || item.slot) : item.slot;
+  const prev = profile.equipment[targetSlot];
+  item.slot = targetSlot;
+  item.enhance = 0;
+  item.enhanceLuck = 0;
+  profile.equipment[targetSlot] = item;
+  profile.bag.splice(idx, 1);
+  if (prev) {
+    prev.enhance = 0;
+    prev.enhanceLuck = 0;
+    profile.bag.push(prev);
+  }
+  return true;
+}
+
+export function unequipToBag(profile, slotId) {
+  const item = profile.equipment[slotId];
+  if (!item) return { ok: false, msg: 'Ô trang bị này đang trống.' };
+  if (profile.bag.length >= (profile.bagCapacity || 60)) return { ok: false, msg: 'Túi trang bị đã đầy, cần dọn chỗ trước khi tháo.' };
+  item.enhance = 0;
+  item.enhanceLuck = 0;
+  profile.bag.push(item);
+  profile.equipment[slotId] = null;
+  return { ok: true, msg: `Đã tháo ${item.name} vào túi (mức cường hóa ô được giữ nguyên).`, item };
+}
+
+export function enhanceEquipped(profile, slotId, opts = {}) {
+  const res = attemptEnhanceGear(profile, slotId, opts);
+  if (res?.ok) {
+    const newLv = profile.slotEnhance?.[slotId] || 0;
+    if (newLv >= 10 && newLv % 10 === 0) {
+      playEnhanceMilestoneFx(newLv, GEAR_SLOTS[slotId]?.name || slotId);
+    }
+  }
+  return res;
+}
+
+export function salvageItem(profile, uid) {
+  const idx = profile.bag.findIndex((i) => i.uid === uid);
+  if (idx === -1) return 0;
+  const item = profile.bag[idx];
+  if (item.locked) return -1;
+  const gain = 2 + item.rarityIdx * 3;
+  profile.bag.splice(idx, 1);
+  profile.jade += gain;
+  return gain;
+}
+
+export function salvageAllLow(profile, maxRarity = 1) {
+  let gain = 0;
+  let skippedLocked = 0;
+  profile.bag = profile.bag.filter((item) => {
+    if (item.rarityIdx <= maxRarity) {
+      if (item.locked) {
+        skippedLocked += 1;
+        return true;
+      }
+      gain += 2 + item.rarityIdx * 3;
+      return false;
+    }
+    return true;
+  });
+  profile.jade += gain;
+  return { gain, skippedLocked };
+}
+
+export function toggleGearLock(profile, uidOrSlot, isEquipped = false) {
+  const item = isEquipped
+    ? profile.equipment[uidOrSlot]
+    : profile.bag.find((i) => i.uid === uidOrSlot);
+  if (!item) return null;
+  item.locked = !item.locked;
+  return item.locked;
+}
+
+export function expandBagCapacity(profile) {
+  const cur = profile.bagCapacity || 60;
+  if (cur >= 120) return { ok: false, msg: 'Túi đồ đã đạt giới hạn tối đa 120 ô!' };
+  if (profile.jade < 100) return { ok: false, msg: 'Cần 100 Linh Ngọc để mở rộng +10 ô' };
+  profile.jade -= 100;
+  profile.bagCapacity = cur + 10;
+  return { ok: true, msg: `Đã mở rộng hành trang lên ${profile.bagCapacity} ô!` };
+}
+
+export function calcGearCompare(profile, candidate) {
+  if (!candidate || !Object.hasOwn(profile.equipment || {}, candidate.slot)) return null;
+  const targetSlot = isWeaponSlot(candidate.slot) ? resolveWeaponSlotForItem(profile, candidate) : candidate.slot;
+  if (!targetSlot) return null;
+  const curSt = computeStats(profile);
+  const simProfile = {
+    ...profile,
+    equipment: { ...profile.equipment, [targetSlot]: candidate }
+  };
+  const nextSt = computeStats(simProfile);
+  const curItem = profile.equipment[targetSlot];
+  const curStats = (curItem && curItem.stats) || {};
+  const nextStats = candidate.stats || {};
+  const statsDiff = {};
+  for (const def of GEAR_STAT_DEFS) {
+    statsDiff[def.key] = Number(((nextStats[def.key] || 0) - (curStats[def.key] || 0)).toFixed(1));
+  }
+  return {
+    targetSlot,
+    curCp: curSt.cp,
+    nextCp: nextSt.cp,
+    cpDiff: nextSt.cp - curSt.cp,
+    atkDiff: statsDiff.atk,
+    hpDiff: statsDiff.hp,
+    defDiff: statsDiff.def,
+    critDiff: statsDiff.crit,
+    spdDiff: statsDiff.spd,
+    statsDiff
+  };
+}
+
+export function brewAlchemy(profile, recipeId) {
+  const rec = ALCHEMY_RECIPES.find((r) => r.id === recipeId);
+  if (!rec) return { ok: false, msg: 'Không thấy đan phương' };
+  if (profile.jade < rec.costJade) return { ok: false, msg: `Cần ${rec.costJade} Linh Ngọc` };
+  for (const [hKey, amt] of Object.entries(rec.costHerb)) {
+    if ((profile.items[hKey] || 0) < amt) return { ok: false, msg: 'Không đủ Linh Thảo' };
+  }
+  profile.jade -= rec.costJade;
+  for (const [hKey, amt] of Object.entries(rec.costHerb)) {
+    profile.items[hKey] -= amt;
+  }
+  if (Math.random() <= rec.successRate) {
+    profile.items[rec.id] = (profile.items[rec.id] || 0) + 1;
+    return { ok: true, msg: `Luyện thành công ${rec.name}!` };
+  }
+  return { ok: false, msg: 'Luyện đan thất bại, hóa thành Phế Đan...' };
+}
+
+export function redeemGiftCode(profile, rawCode) {
+  const code = (rawCode || '').trim().toUpperCase();
+  const reward = GIFT_CODES[code];
+  if (!reward) return { ok: false, msg: 'Mã đổi quà không hợp lệ!' };
+  if (profile.redeemedCodes.includes(code)) return { ok: false, msg: 'Mã này đã được sử dụng!' };
+  profile.redeemedCodes.push(code);
+  if (reward.jade) profile.jade += reward.jade;
+  if (reward.xp) profile.xp += reward.xp;
+  if (reward.hpPot) profile.items.hpPot += reward.hpPot;
+  if (reward.mpPot) profile.items.mpPot += reward.mpPot;
+  return { ok: true, msg: reward.label };
+}
+
+export function unlockOrEquipMount(profile, mountId) {
+  const m = MOUNTS.find((x) => x.id === mountId);
+  if (!m) return { ok: false, msg: 'Không tìm thấy phi kiếm' };
+  if (!profile.mounts.unlocked.includes(mountId)) {
+    if (profile.jade < m.cost) return { ok: false, msg: `Cần ${m.cost} Linh Ngọc để mở khóa ${m.name}` };
+    profile.jade -= m.cost;
+    profile.mounts.unlocked.push(mountId);
+    profile.mounts.levels[mountId] = 1;
+    profile.mounts.equipped = mountId;
+    profile.mounts.mounted = true;
+    return { ok: true, msg: `Đã mở khóa và ngự ${m.name}!` };
+  }
+  profile.mounts.equipped = mountId;
+  profile.mounts.mounted = true;
+  return { ok: true, msg: `Đã trang bị ${m.name}` };
+}
+
+export function upgradeMount(profile, mountId) {
+  if (!profile.mounts.unlocked.includes(mountId)) return { ok: false, msg: 'Chưa mở khóa' };
+  const lv = profile.mounts.levels[mountId] || 1;
+  if (lv >= 10) return { ok: false, msg: 'Đã đạt cấp tối đa!' };
+  const cost = lv >= 5 ? 45 + (lv - 4) * 32 : 18 + lv * 14;
+  if (profile.jade < cost) return { ok: false, msg: `Cần ${cost} Linh Ngọc` };
+  profile.jade -= cost;
+  profile.mounts.levels[mountId] = lv + 1;
+  return { ok: true, msg: `Luyện phi kiếm lên Cấp ${lv + 1}!` };
+}
+
+export function unlockOrEquipWing(profile, wingId) {
+  const w = WINGS.find((x) => x.id === wingId);
+  if (!w) return { ok: false, msg: 'Không tìm thấy cánh' };
+  if (!profile.wings.unlocked.includes(wingId)) {
+    if (profile.jade < w.cost) return { ok: false, msg: `Cần ${w.cost} Linh Ngọc để mở ${w.name}` };
+    profile.jade -= w.cost;
+    profile.wings.unlocked.push(wingId);
+    profile.wings.levels[wingId] = 1;
+    profile.wings.equipped = wingId;
+    return { ok: true, msg: `Đã mở khóa & trang bị ${w.name}!` };
+  }
+  profile.wings.equipped = wingId;
+  return { ok: true, msg: `Đã đeo ${w.name}` };
+}
+
+export function upgradeWing(profile, wingId) {
+  if (!profile.wings.unlocked.includes(wingId)) return { ok: false, msg: 'Chưa mở khóa' };
+  const lv = profile.wings.levels[wingId] || 1;
+  if (lv >= 10) return { ok: false, msg: 'Đã đạt cấp tối đa!' };
+  const needFeather = lv >= 5 ? 2 + Math.floor(lv / 1.5) : 1 + Math.floor(lv / 2);
+  if ((profile.items.feather || 0) >= needFeather) {
+    profile.items.feather -= needFeather;
+    profile.wings.levels[wingId] = lv + 1;
+    return { ok: true, msg: `Dùng ${needFeather} Vũ Linh thăng cấp Cánh lên Lv.${lv + 1}!` };
+  }
+  const cost = lv >= 5 ? 50 + (lv - 4) * 36 : 20 + lv * 16;
+  if (profile.jade < cost) return { ok: false, msg: `Cần ${needFeather} Vũ Linh hoặc ${cost} Linh Ngọc` };
+  profile.jade -= cost;
+  profile.wings.levels[wingId] = lv + 1;
+  return { ok: true, msg: `Thăng cấp Vũ Dực lên Cấp ${lv + 1}!` };
+}
+
+export function trackDaily(profile, statKey, amount = 1) {
+  if (!profile.dailies) return;
+  profile.dailies.progress[statKey] = (profile.dailies.progress[statKey] || 0) + amount;
+}
+
+export function claimDailyTask(profile, taskId) {
+  const task = DAILY_TASKS.find((t) => t.id === taskId);
+  if (!task) return { ok: false, msg: 'Không tìm thấy nhiệm vụ' };
+  if (profile.dailies.claimed.includes(taskId)) return { ok: false, msg: 'Đã nhận thưởng hôm nay' };
+  if ((profile.dailies.progress[task.stat] || 0) < task.goal) return { ok: false, msg: 'Chưa hoàn thành mục tiêu' };
+  profile.dailies.claimed.push(taskId);
+  profile.jade += task.rewardJade;
+  profile.xp += task.rewardXp;
+  if (task.rewardIron) profile.items.iron = (profile.items.iron || 0) + task.rewardIron;
+  if (task.rewardSand) profile.items.sand = (profile.items.sand || 0) + task.rewardSand;
+  return { ok: true, msg: `Nhận thưởng ${task.name}!` };
+}
+
+export function claimCheckin(profile) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (profile.checkin.lastDay === today) return { ok: false, msg: 'Hôm nay đã điểm danh rồi!' };
+  const idx = profile.checkin.count % 7;
+  const rew = CHECKIN_REWARDS[idx];
+  profile.checkin.lastDay = today;
+  profile.checkin.count += 1;
+  profile.jade += rew.jade;
+  profile.items.iron = (profile.items.iron || 0) + rew.iron;
+  profile.items.sand = (profile.items.sand || 0) + rew.sand;
+  return { ok: true, msg: `Điểm danh Ngày ${idx + 1}: ${rew.label}` };
+}
+
+export function getOfflineCultivationGain(profile) {
+  const elapsedSec = Math.max(0, Math.floor((Date.now() - (profile.lastSeenAt || Date.now())) / 1000));
+  const cappedSec = Math.min(elapsedSec, 8 * 3600);
+  const xp = Math.floor((cappedSec / 3600) * 1440);
+  return { minutes: Math.floor(cappedSec / 60), xp };
+}
+
+export function claimOfflineCultivation(profile) {
+  const { xp } = getOfflineCultivationGain(profile);
+  if (xp < 10) return { ok: false, msg: 'Thời gian bế quan chưa đủ (tối thiểu 1 phút)' };
+  profile.xp += xp;
+  profile.lastSeenAt = Date.now();
+  return { ok: true, msg: `Thu hoạch Bế Quan: +${xp} Tu Vi!` };
+}
+
+export function reforgeGear(profile, slotId) {
+  const item = profile.equipment[slotId];
+  if (!item) return { ok: false, msg: 'Chưa mặc trang bị ô này' };
+  const useIron = (profile.items.iron || 0) >= 1;
+  if (!useIron && profile.jade < 25) return { ok: false, msg: 'Cần 1 Huyền Thiết hoặc 25 Linh Ngọc' };
+  if (useIron) profile.items.iron -= 1;
+  else profile.jade -= 25;
+
+  const nextRarity = Math.min(4, Math.max(item.rarityIdx, Math.random() < 0.32 ? item.rarityIdx + 1 : item.rarityIdx));
+  const fresh = rollGear(Math.max(item.level || 1, profile.realmIdx + 1), nextRarity);
+  item.rarityIdx = fresh.rarityIdx;
+  item.rarityName = fresh.rarityName;
+  item.rarityCls = fresh.rarityCls;
+  item.stats = fresh.stats;
+  return { ok: true, msg: `Tẩy luyện ${item.name} -> [${item.rarityName}]!` };
+}
+
+export function inscribeGear(profile, slotId) {
+  const item = profile.equipment[slotId];
+  if (!item) return { ok: false, msg: 'Chưa mặc trang bị ô này' };
+  if ((item.seals || 0) >= 2) return { ok: false, msg: 'Đã khắc tối đa 2 Phong Ấn' };
+  if ((profile.items.sand || 0) < 1) return { ok: false, msg: 'Cần 1 Minh Văn Sa' };
+  profile.items.sand -= 1;
+  item.seals = (item.seals || 0) + 1;
+  return { ok: true, msg: `Khắc Phong Ấn ${item.seals}/2 (+8 Công, +60 Máu)!` };
+}
+
+export function applyLoadoutPreset(profile, idx) {
+  const pr = profile.presets && profile.presets[idx];
+  if (!pr) return false;
+  profile.activePreset = idx;
+  profile.weaponId = pr.weaponId;
+  profile.congPhap.main = pr.main;
+  profile.congPhap.sub1 = pr.sub1;
+  profile.congPhap.sub2 = pr.sub2;
+  return true;
+}
+
+export function saveCurrentToPreset(profile, idx) {
+  if (!profile.presets) return;
+  profile.presets[idx] = {
+    weaponId: profile.weaponId,
+    main: profile.congPhap.main,
+    sub1: profile.congPhap.sub1,
+    sub2: profile.congPhap.sub2
+  };
+  profile.activePreset = idx;
+}
+
+export function useBagConsumable(profile, itemId, world) {
+  const count = (profile.items && profile.items[itemId]) || 0;
+  if (count <= 0) return { ok: false, msg: 'Đã hết vật phẩm này!' };
+  const st = computeStats(profile);
+
+  if (itemId === 'hpPot') {
+    if (world && world.player) {
+      const heal = Math.round(st.maxHp * 0.35);
+      world.player.hp = Math.min(st.maxHp, world.player.hp + heal);
+      profile.items.hpPot -= 1;
+      return { ok: true, msg: `Dùng Hồi Xuân Đan: hồi +${heal} Sinh Lực!` };
+    }
+  } else if (itemId === 'mpPot') {
+    if (world && world.player) {
+      const mp = Math.round(st.maxMp * 0.45);
+      world.player.mp = Math.min(st.maxMp, world.player.mp + mp);
+      profile.items.mpPot -= 1;
+      return { ok: true, msg: `Dùng Hồi Linh Đan: hồi +${mp} Linh Lực!` };
+    }
+  } else if (itemId === 'cultivatePill') {
+    profile.items.cultivatePill -= 1;
+    profile.xp += 450;
+    return { ok: true, msg: 'Nuốt Tụ Khí Đan: +450 Tu Vi!' };
+  } else if (itemId === 'chest') {
+    profile.items.chest -= 1;
+    const bonusJade = 22 + Math.floor(Math.random() * 18);
+    profile.jade += bonusJade;
+    profile.items.iron = (profile.items.iron || 0) + 1;
+    profile.items.sand = (profile.items.sand || 0) + 1;
+    const gear = rollGear(Math.max(1, profile.realmIdx + 1), Math.random() < 0.35 ? 3 : 2);
+    if (profile.bag.length < (profile.bagCapacity || 60)) {
+      profile.bag.push(gear);
+      return { ok: true, msg: `Mở Bảo Rương: +${bonusJade} Ngọc, Thiết +1, Sa +1 & [${gear.name}]!` };
+    }
+    return { ok: true, msg: `Mở Bảo Rương: +${bonusJade} Ngọc, Thiết +1, Sa +1!` };
+  }
+  return { ok: false, msg: 'Vật phẩm này dùng khi Độ Kiếp hoặc Luyện Chế!' };
+}

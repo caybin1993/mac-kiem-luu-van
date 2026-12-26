@@ -1,0 +1,884 @@
+import { DAO_NAME_POOL, REALMS, WEAPONS, skillUnlocked, skillRequirement } from './data.js';
+import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, applyLoadoutPreset, canUseAdminTest, isAdminTestMode } from './state.js';
+import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
+import { preloadGameAssets, gameAssets } from './assets.js';
+import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
+import { getSkillIconUrl } from './skillIcons.js';
+import { registerAccount, loginAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, fetchOnlinePlayersInZone } from './firebaseService.js';
+import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
+import { signed, formatNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js';
+import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
+import { GameWorld } from './world.js';
+import { renderModalContent } from './modals.js';
+import { sound } from './audio.js';
+
+const $ = (sel) => document.querySelector(sel);
+
+// DOM Elements
+const titleScreen = $('#title-screen');
+const gameScreen = $('#game-screen');
+const previewCanvas = $('#preview-char-canvas');
+const loginCard = $('#login-card');
+const createCard = $('#create-card');
+const savedProfileBox = $('#saved-profile-box');
+
+const draftChar = {
+  name: DAO_NAME_POOL[0],
+  gender: 'female',
+  hat: 'bamboo',
+  robe: 'jade',
+  weapon: 'sword'
+};
+
+let world = null;
+let activeModalType = null;
+let alertTimer = null;
+let displayMode = 'wide';
+try { const stored=localStorage.getItem('vbvd_view_mode'); if(['wide','near','landscape'].includes(stored)) displayMode=stored; }catch{}
+let avatarKey='';
+let skillHudKey='',equipPromptKey='',nextPromptRender=0,powerToastTimer=null,skillHudNodes=null;
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const fmt=n=>Number(n).toLocaleString('vi-VN');
+function showPowerToast(ev){const el=$('#power-gain-toast');el.innerHTML=`<b>✧ LỰC CHIẾN TĂNG</b><span>${fmt(ev.from)} <i>→</i> ${fmt(ev.to)}</span><strong>+${fmt(ev.delta)} LC</strong>`;el.classList.remove('hidden');clearTimeout(powerToastTimer);powerToastTimer=setTimeout(()=>el.classList.add('hidden'),2300);}
+function syncEquipPrompt(force=false){
+ if(!world)return;if(!force&&world.time<nextPromptRender)return;nextPromptRender=world.time+.10;
+ const el=$('#equip-prompt'),p=world.profile,q=world.gearPrompts.current(p,world.time);
+ if(!q){el.classList.add('hidden');equipPromptKey='';return;}
+ const slotLv=p.slotEnhance?.[q.item.slot]||0;
+ const auto=p.equipPromptAutoDismiss!==false,key=[q.uid,q.old?.uid,q.cpDiff,slotLv,auto,JSON.stringify(q.stats)].join('|');
+ if(key!==equipPromptKey){equipPromptKey=key;el.innerHTML=`<div class="equip-prompt-head"><span>✧ Trang bị tốt hơn</span><span class="equip-queue" id="equip-queue"></span></div><div class="equip-new"><img src="${getGearIconUrl(q.item.slot,q.item.rarityIdx)}" alt="" class="equip-new-icon"><div><b>${esc(q.item.name)}${slotLv?' +'+slotLv:''}</b><small>${esc(q.item.slotName||q.item.slot)} · ${esc(q.item.rarityName||'Trang bị')}</small></div><strong class="equip-power ${q.cpDiff<0?'loss':''}">${signed(q.cpDiff)} LC</strong></div><div class="equip-old">Đang mặc: ${q.old?`<img src="${getGearIconUrl(q.old.slot,q.old.rarityIdx)}" alt=""> ${esc(q.old.name)}${slotLv?' +'+slotLv:''}`:'<b>[Trống]</b>'}</div><div class="equip-deltas">${q.stats.length?q.stats.map(s=>`<div><span>${s.label}</span><small>${fmt(s.from)} → ${fmt(s.to)}</small><b class="${s.delta<0?'loss':'gain'}">${signed(s.delta)}</b></div>`).join(''):'<small>Ô trống · không đổi chỉ số lực chiến</small>'}</div><div class="equip-buttons"><button id="equip-prompt-wear">Mặc ngay</button><button id="equip-prompt-skip">Bỏ qua</button></div><label class="equip-auto"><input type="checkbox" id="equip-auto-dismiss" ${auto?'checked':''}> Tự đóng sau 5 giây <span id="equip-time-left"></span></label><div class="equip-timer"><i id="equip-timer-fill"></i></div>`;
+   el.querySelector('#equip-prompt-wear').onclick=()=>{if(world.gearPrompts.equip(p,q.uid)){saveProfile(p);pushLootLog('Đã mặc: '+q.item.name);syncHud();if(activeModalType==='bag'){renderModalContent({type:'bag',world,bodyEl:$('#modal-body'),titleEl:$('#modal-title'),closeModal,onRefreshHud:syncHud});}}else showAlert('Trang bị không còn hợp lệ hoặc đã được mặc.');syncEquipPrompt(true);};
+   el.querySelector('#equip-prompt-skip').onclick=()=>{world.gearPrompts.dismiss(q.uid);syncEquipPrompt(true);};
+   el.querySelector('#equip-auto-dismiss').onchange=e=>{p.equipPromptAutoDismiss=e.target.checked;world.gearPrompts.restart(world.time);saveProfile(p);syncEquipPrompt(true);};
+ }
+ el.querySelector('#equip-queue').textContent=q.queued?`+${q.queued} ô chờ`:'';el.querySelector('#equip-time-left').textContent=auto?`${Math.ceil(q.remaining)}s`:'';el.querySelector('#equip-timer-fill').style.width=auto?`${q.remaining/GEAR_PROMPT_SECONDS*100}%`:'100%';el.classList.remove('hidden');
+}
+function syncSkillButtons(refresh=false){
+ if(!world)return;const p=world.profile,wid=p.weaponId;
+ const editDot=$('#skill-edit-dot');
+ if(editDot&&p.dualSkillConfig){
+  const cfg=p.dualSkillConfig;
+  const hasUnassigned=(wId,arr)=>{const w=WEAPONS[wId];if(!w)return false;return w.skills.some(sk=>sk.type!=='passive'&&skillUnlocked(p,sk,wId)&&!arr.includes(sk.id));};
+  const showDot=hasUnassigned(cfg.weapons.slot1,cfg.skills.group1)||hasUnassigned(cfg.weapons.slot2,cfg.skills.group2);
+  editDot.classList.toggle('hidden',!showDot);
+ }
+ const slots=Array.from({length:10},(_,i)=>skillAtSlot(p,i));
+ const layout=wid+'|'+slots.map(s=>s?.id||'-').join('|')+'|'+gameAssets.ready+'|'+p.realmIdx+'|'+p.mastery[wid]?.level;
+ const updateArt=refresh||skillHudKey!==layout;skillHudKey=layout;
+ const player=world.player,blocked=skillControlBlocked(player),hard=(player.stunTimer||0)>0||(player.silenceTimer||0)>0||(player.freezeTimer||0)>0||(player.defeatTimer||0)>0;
+ if(!skillHudNodes)skillHudNodes=Array.from({length:10},(_,i)=>({button:document.querySelector(`[data-skill="${i}"]`),slotEl:$(`#sk-icon-${i}`),mask:$(`#sk-cd-${i}`)}));
+ for(let i=0;i<10;i++){
+  const sk=slots[i],{button,slotEl,mask}=skillHudNodes[i];
+  const locked=!!sk&&!skillUnlocked(p,sk),mana=!!sk&&player.mp<sk.mp,rem=sk?world.getSkillCooldown(sk.id):0;
+  if(updateArt){button.classList.toggle('skill-empty',!sk);button.classList.toggle('skill-locked',locked);for(let r=1;r<=4;r++)button.classList.toggle('legend-rank-'+r,sk?.legend===r);
+   let lock=button.querySelector('.skill-lock');if(!lock){lock=document.createElement('span');lock.className='skill-lock';lock.textContent='🔒';button.appendChild(lock);}
+   let mark=button.querySelector('.legend-mark');if(!mark){mark=document.createElement('span');mark.className='legend-mark';button.appendChild(mark);}mark.hidden=!sk?.legend;mark.textContent=['','天','聖','神','極'][sk?.legend||0];
+   slotEl.innerHTML=sk?`<img class="px-icon lg skill-art-img" alt="" src="${getSkillIconUrl(sk,wid)}">`:'<span class="slot-empty-plus">+</span>';
+   button.dataset.baseLabel=sk?`${sk.name} · ${sk.mp} Linh lực · Phím ${slotKey(i)}${locked?' · Cần '+skillRequirement(sk):''}`:`Ô ${slotKey(i)} trống · Mở Binh Khí để gán`;
+  }
+  button.classList.toggle('skill-no-mana',mana&&!locked);button.classList.toggle('skill-controlled',!!sk&&hard&&!locked);button.classList.toggle('skill-casting',!!sk&&blocked&&!hard&&!locked);
+  button.classList.toggle('empowered',!!sk&&world.combo>=6&&(WEAPONS[wid]?.skills.indexOf(sk)||0)>=3&&!locked);
+  const unavailable=String(!!sk&&(locked||mana||blocked||rem>.05));if(button.getAttribute('aria-disabled')!==unavailable)button.setAttribute('aria-disabled',unavailable);
+  const reason=!sk||locked?'':hard?' · Bị khống chế':mana?' · Thiếu linh lực':rem>.05?' · Đang hồi chiêu':blocked?' · Đang thi triển':'';const label=button.dataset.baseLabel+reason;if(button.title!==label){button.title=label;button.setAttribute('aria-label',label);}
+  const cdText=rem>.05?rem.toFixed(1):'';mask.classList.toggle('cooling',rem>.05);if(mask.textContent!==cdText)mask.textContent=cdText;
+ }
+}
+function applyDisplayMode(mode=displayMode){
+  displayMode=mode;
+  const shell=$('#phone-shell');
+  if(shell)shell.dataset.display=mode;
+  try{localStorage.setItem('vbvd_view_mode',mode);}catch{}
+  if(world)world.setDisplayMode(mode);
+}
+function weatherEmoji(name,isNight){
+  const s=String(name||'').toLowerCase();
+  if(s.includes('lôi')||s.includes('sấm'))return '⛈️';
+  if(s.includes('mưa')||s.includes('vũ'))return '🌧️';
+  if(s.includes('tuyết')||s.includes('sương giá'))return '❄️';
+  if(s.includes('đào')||s.includes('hoa'))return '🌸';
+  if(s.includes('sương')||s.includes('vụ'))return '🌫️';
+  return isNight?'🌙':'☀️';
+}
+function cycleDisplayMode(){const modes=['wide','landscape','near'];applyDisplayMode(modes[(modes.indexOf(displayMode)+1)%modes.length]);}
+
+function applyPixelIcons() {
+  const mwIcon = $('#nav-mount-wing-icon');
+  if (mwIcon) mwIcon.src = getMountIconUrl('qilin');
+  document.querySelectorAll('[data-ui-icon]').forEach((img) => {
+    img.src = getUiIconUrl(img.dataset.uiIcon);
+  });
+
+  if (!gameAssets.ready) return;
+  document.querySelectorAll('[data-px-icon]').forEach((img) => {
+    const key = img.dataset.pxIcon;
+    if (gameAssets.icons[key]) img.src = gameAssets.icons[key];
+  });
+}
+
+// ===== TITLE & ONBOARDING =====
+function renderTitleAnim(ts) {
+  if (!titleScreen.classList.contains('active')) return;
+  if (!createCard.classList.contains('hidden')) {
+    const pctx = previewCanvas.getContext('2d');
+    pctx.imageSmoothingEnabled = false;
+    pctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+    drawCharacterSprite(pctx, 48, 66, {
+      ...draftChar,
+      facing: 1,
+      dirMode: 'down',
+      walkPhase: ts * 0.005,
+      scale: 2.2
+    });
+  }
+  requestAnimationFrame(renderTitleAnim);
+}
+
+const isAdminUnlocked = () => {
+  try { return sessionStorage.getItem('mklv_is_admin') === '1' || isAdminTestMode(); } catch { return isAdminTestMode(); }
+};
+
+function initOnboarding() {
+  const existing = loadProfile();
+  if (existing && savedProfileBox) {
+    const st = computeStats(existing);
+    savedProfileBox.classList.remove('hidden');
+    loginCard.classList.add('has-save');
+    if ($('#saved-name-text')) $('#saved-name-text').textContent = `${existing.name} · ${st.realm.name}`;
+    if ($('#saved-meta-text')) $('#saved-meta-text').innerHTML = `<img class="px-icon xs" src="${getUiIconUrl('sword')}" alt="" /> Lực Chiến ${st.cp} · <img class="px-icon xs" src="${getUiIconUrl('jade')}" alt="" /> ${existing.jade} Linh Ngọc`;
+    if ($('#btn-continue-game')) $('#btn-continue-game').onclick = () => startGame(existing);
+  }
+
+  $('#btn-title-audio').onclick = () => {
+    sound.setEnabled(!sound.enabled);
+    $('#btn-title-audio').innerHTML = `<img class="px-icon xs" src="${getUiIconUrl(sound.enabled ? 'audioOn' : 'audioOff')}" alt="" /> ${sound.enabled ? 'Nhạc Nền' : 'Đã Tắt'}`;
+  };
+
+  if ($('#btn-open-create')) {
+    $('#btn-open-create').onclick = () => {
+      loginCard.classList.add('hidden');
+      createCard.classList.remove('hidden');
+      titleScreen.classList.add('creating-mode');
+      $('.title-logo-wrap').classList.add('compact-logo');
+      createCard.scrollTop = 0;
+    };
+  }
+
+  $('#btn-back-login').onclick = () => {
+    createCard.classList.add('hidden');
+    loginCard.classList.remove('hidden');
+    titleScreen.classList.remove('creating-mode');
+    $('.title-logo-wrap').classList.remove('compact-logo');
+  };
+
+  // Firebase Auth card (Đăng Nhập / Đăng Ký Tài Khoản)
+  const authCard = $('#auth-card');
+  const authTabLogin = $('#auth-tab-login');
+  const authTabReg = $('#auth-tab-register');
+  const authConfirmWrap = $('#auth-confirm-wrap');
+  const authSubmit = $('#btn-auth-submit');
+  const authMsg = $('#auth-status-msg');
+  let authMode = 'login';
+  const setAuthMode = (mode) => {
+    authMode = mode;
+    authTabLogin?.classList.toggle('active', mode === 'login');
+    authTabReg?.classList.toggle('active', mode === 'register');
+    authConfirmWrap?.classList.toggle('hidden', mode !== 'register');
+    if (authSubmit) authSubmit.textContent = mode === 'register' ? 'Đăng Ký Tài Khoản' : 'Đăng Nhập';
+    if (authMsg) { authMsg.textContent = ''; authMsg.classList.add('hidden'); }
+  };
+  const showAuthMsg = (txt, isErr = false) => {
+    if (!authMsg) return;
+    authMsg.textContent = txt;
+    authMsg.classList.toggle('is-err', isErr);
+    authMsg.classList.remove('hidden');
+  };
+  const openAuthWithMode = (mode) => {
+    loginCard.classList.add('hidden');
+    authCard?.classList.remove('hidden');
+    titleScreen.classList.add('creating-mode');
+    setAuthMode(mode);
+  };
+  $('#btn-open-login')?.addEventListener('click', () => openAuthWithMode('login'));
+  $('#btn-open-register')?.addEventListener('click', () => openAuthWithMode('register'));
+  $('#btn-open-auth')?.addEventListener('click', () => openAuthWithMode('register'));
+  $('#btn-auth-back')?.addEventListener('click', () => {
+    authCard?.classList.add('hidden');
+    loginCard.classList.remove('hidden');
+    titleScreen.classList.remove('creating-mode');
+  });
+  authTabLogin?.addEventListener('click', () => setAuthMode('login'));
+  authTabReg?.addEventListener('click', () => setAuthMode('register'));
+  authSubmit?.addEventListener('click', async () => {
+    const email = ($('#auth-email')?.value || '').trim();
+    const pass = $('#auth-password')?.value || '';
+    const pass2 = $('#auth-password2')?.value || '';
+    if (!email || !pass) return showAuthMsg('Vui lòng nhập đầy đủ Email và Mật khẩu.', true);
+    if (pass.length < 6) return showAuthMsg('Mật khẩu cần tối thiểu 6 ký tự.', true);
+    if (authMode === 'register' && pass !== pass2) return showAuthMsg('Mật khẩu nhập lại không khớp.', true);
+
+    authSubmit.disabled = true;
+    showAuthMsg('Đang kết nối máy chủ Tiên Giới...');
+    try {
+      if (authMode === 'register') {
+        const res = await registerAccount(email, pass, null);
+        if (!res.ok) return showAuthMsg(res.msg, true);
+        showAuthMsg('Đăng ký thành công! Mời tạo nhân vật mới...');
+        setTimeout(() => {
+          authCard?.classList.add('hidden');
+          createCard.classList.remove('hidden');
+          titleScreen.classList.add('creating-mode');
+          $('.title-logo-wrap').classList.add('compact-logo');
+          const nameInput = $('#input-dao-name');
+          if (nameInput && !nameInput.value.trim()) nameInput.value = 'Lăng Nhược Khê';
+          createCard.scrollTop = 0;
+        }, 550);
+      } else {
+        const isAdminCred = email.toLowerCase() === 'admin' && pass === '0963379550';
+        const res = await loginAccount(email, pass);
+        if (!res.ok) {
+          if (isAdminCred) {
+            // Ensure admin session unlocks even if the Firebase admin user hasn't been created yet
+            try { sessionStorage.setItem('mklv_is_admin', '1'); } catch {}
+            const prof = loadProfile() || createDefaultProfile({ name: 'Quản Trị Viên', weapon: 'sword' });
+            showAuthMsg('Đăng nhập tài khoản Admin thành công!');
+            setTimeout(() => {
+              authCard?.classList.add('hidden');
+              titleScreen.classList.remove('creating-mode');
+              startGame(prof);
+              openModal('admin');
+            }, 450);
+            return;
+          }
+          return showAuthMsg(res.msg, true);
+        }
+        try {
+          if (isAdminCred) sessionStorage.setItem('mklv_is_admin', '1');
+          else sessionStorage.removeItem('mklv_is_admin');
+        } catch {}
+        const cloud = await loadCloudProfile();
+        if (cloud.ok && cloud.profile) {
+          showAuthMsg(isAdminCred ? 'Đăng nhập Admin thành công!' : 'Đã đăng nhập & tải nhân vật từ Cloud!');
+          setTimeout(() => {
+            authCard?.classList.add('hidden');
+            titleScreen.classList.remove('creating-mode');
+            startGame(cloud.profile);
+            if (isAdminCred) openModal('admin');
+          }, 500);
+        } else {
+          showAuthMsg('Tài khoản chưa có nhân vật — mời tạo mới!');
+          setTimeout(() => {
+            authCard?.classList.add('hidden');
+            createCard.classList.remove('hidden');
+            titleScreen.classList.add('creating-mode');
+            $('.title-logo-wrap').classList.add('compact-logo');
+            createCard.scrollTop = 0;
+          }, 500);
+        }
+      }
+    } finally {
+      authSubmit.disabled = false;
+    }
+  });
+
+  if ($('#btn-quick-guest')) {
+    $('#btn-quick-guest').onclick = () => {
+      const p = createDefaultProfile({
+        name: DAO_NAME_POOL[Math.floor(Math.random() * DAO_NAME_POOL.length)],
+        weapon: 'sword'
+      });
+      saveProfile(p);
+      startGame(p);
+    };
+  }
+
+  $('#btn-reroll-name').onclick = () => {
+    const next = DAO_NAME_POOL[Math.floor(Math.random() * DAO_NAME_POOL.length)];
+    draftChar.name = next;
+    $('#input-dao-name').value = next;
+  };
+
+  $('#input-dao-name').oninput = (e) => {
+    draftChar.name = e.target.value.trim() || 'Vô Danh Đạo Hữu';
+  };
+
+  const bindGroup = (selector, attr, key) => {
+    const btns = document.querySelectorAll(`${selector} button`);
+    btns.forEach((b) => {
+      b.onclick = () => {
+        btns.forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        draftChar[key] = b.dataset[attr];
+        if (key === 'gender') {
+          const chibiImg = $('#chibi-preview-img');
+          if (chibiImg) chibiImg.src = b.dataset[attr] === 'male' ? 'assets/ui/chibi-male.png' : 'assets/ui/chibi-female.png';
+          const nameInput = $('#input-dao-name');
+          if (nameInput && (nameInput.value === 'Lăng Nhược Khê' || nameInput.value === 'Mặc Vân Tiêu')) {
+            const defName = b.dataset[attr] === 'male' ? 'Mặc Vân Tiêu' : 'Lăng Nhược Khê';
+            nameInput.value = defName;
+            draftChar.name = defName;
+          }
+        }
+      };
+    });
+  };
+  bindGroup('#gender-group', 'gender', 'gender');
+  bindGroup('#hat-group', 'hat', 'hat');
+  bindGroup('#robe-group', 'robe', 'robe');
+
+  // Dual-weapon picker (must select exactly 2 distinct weapons out of 13)
+  let selectedDual = [draftChar.weapon || 'sword', draftChar.weapon2 || 'blade'];
+  if (selectedDual[0] === selectedDual[1]) selectedDual[1] = selectedDual[0] === 'blade' ? 'sword' : 'blade';
+  const wGroup = $('#starter-weapon-group');
+  const wCount = $('#dual-weapon-count');
+  const confirmBtn = $('#btn-confirm-create');
+  const renderDualPicker = () => {
+    if (!wGroup) return;
+    wGroup.innerHTML = Object.values(WEAPONS).map((w) => {
+      const idx = selectedDual.indexOf(w.id);
+      const short = w.name.split(' ').slice(-2).join(' ');
+      return `<button type="button" class="mklv-wep-chip ${idx >= 0 ? 'active' : ''}" data-weapon="${w.id}" title="${w.name} · ${w.school}">
+        <img src="assets/weapons/${w.id}/lv5.png" onerror="this.src='${getWeaponArtUrl(w.id)}'" alt="${w.name}" />
+        <span>${short}</span>
+        ${idx >= 0 ? `<em class="mklv-pick-num">${idx + 1}</em>` : ''}
+      </button>`;
+    }).join('');
+    if (wCount) wCount.textContent = `(Đã chọn ${selectedDual.length}/2 binh khí)`;
+    if (confirmBtn) confirmBtn.disabled = selectedDual.length !== 2;
+    wGroup.querySelectorAll('button').forEach((b) => {
+      b.onclick = () => {
+        const wid = b.dataset.weapon;
+        const pos = selectedDual.indexOf(wid);
+        if (pos >= 0) selectedDual.splice(pos, 1);
+        else if (selectedDual.length < 2) selectedDual.push(wid);
+        else selectedDual[1] = wid;
+        draftChar.weapon = selectedDual[0] || 'sword';
+        draftChar.weapon2 = selectedDual[1] || 'blade';
+        renderDualPicker();
+      };
+    });
+  };
+  renderDualPicker();
+
+  $('#btn-confirm-create').onclick = () => {
+    if (selectedDual.length !== 2) return;
+    const p = createDefaultProfile({
+      ...draftChar,
+      weapon: selectedDual[0],
+      weapon2: selectedDual[1],
+      name: $('#input-dao-name').value.trim() || draftChar.name
+    });
+    saveProfile(p);
+    saveCloudProfile(p).catch(() => {});
+    titleScreen.classList.remove('creating-mode');
+    startGame(p);
+  };
+
+  requestAnimationFrame(renderTitleAnim);
+}
+
+// ===== GAME START & HUD =====
+function showAlert(msg) {
+  const el = $('#center-alert-banner');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+}
+
+function pushLootLog(msg) {
+  const feed = $('#loot-feed');
+  const row = document.createElement('div');
+  row.className = 'loot-item';
+  row.textContent = msg;
+  feed.appendChild(row);
+  while (feed.children.length > 4) {
+    feed.removeChild(feed.firstChild);
+  }
+  setTimeout(() => {
+    if (row.parentNode) row.remove();
+  }, 4500);
+}
+
+function syncHud() {
+  if (!world) return;
+  const p = world.profile;
+  const st = computeStats(p);
+
+  $('#hud-realm-name').textContent = st.realm.name;
+  $('#hud-realm-name').title=st.realm.name;
+  $('#hud-player-name').textContent=p.name;
+  $('#hud-player-name').title=p.name;
+  const key=[p.gender,p.hat,p.robe,p.weaponId,gameAssets.ready].join('|');
+  if(avatarKey!==key){
+    avatarKey=key;
+    const c=$('#hud-avatar-canvas'),g=c.getContext('2d');
+    drawHudPortrait(g,{gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId});
+  }
+  const cpEl = $('#hud-cp-val');
+  if (cpEl) {
+    const targetCp = st.cp;
+    if (cpEl._animTarget !== targetCp) {
+      const startCp = Number(cpEl._animVal);
+      if (!Number.isFinite(startCp) || startCp === 0) {
+        cpEl._animVal = targetCp;
+        cpEl._animTarget = targetCp;
+        cpEl.textContent = formatNumber(targetCp);
+      } else {
+        if (cpEl._rafId) cancelAnimationFrame(cpEl._rafId);
+        cpEl._animTarget = targetCp;
+        const t0 = performance.now();
+        const dur = 500;
+        const tick = (now) => {
+          const p = Math.min(1, (now - t0) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const cur = Math.round(startCp + (targetCp - startCp) * eased);
+          cpEl._animVal = cur;
+          cpEl.textContent = formatNumber(cur);
+          if (p < 1) cpEl._rafId = requestAnimationFrame(tick);
+          else { cpEl._animVal = targetCp; cpEl._rafId = 0; }
+        };
+        cpEl._rafId = requestAnimationFrame(tick);
+      }
+    }
+  }
+
+  const hpPct = Math.max(0, Math.min(100, (world.player.hp / st.maxHp) * 100));
+  const mpPct = Math.max(0, Math.min(100, (world.player.mp / st.maxMp) * 100));
+  const xpPct = Math.max(0, Math.min(100, (p.xp / st.realm.xpCap) * 100));
+
+  $('#hud-hp-fill').style.width = `${hpPct}%`;
+  $('#hud-hp-text').textContent = `${formatNumber(Math.floor(world.player.hp))} / ${formatNumber(st.maxHp)}`;
+  $('#hud-mp-fill').style.width = `${mpPct}%`;
+  $('#hud-mp-text').textContent = `${formatNumber(Math.floor(world.player.mp))} / ${formatNumber(st.maxMp)}`;
+  $('#hud-xp-fill').style.width = `${xpPct}%`;
+  const xpLabel=$('#hud-xp-text');
+  xpLabel.textContent = `Tu Vi ${formatNumber(Math.floor(p.xp))} / ${formatNumber(st.realm.xpCap)}`;
+  xpLabel.title=`Tu Vi ${Math.floor(p.xp).toLocaleString('vi-VN')} / ${Number(st.realm.xpCap).toLocaleString('vi-VN')}`;
+
+  $('#hud-jade-val').textContent = formatNumber(p.jade);
+  $('#hud-jade-pill').title=`Linh Ngọc: ${Number(p.jade).toLocaleString('vi-VN')}`;
+  const wNow = world.getCurrentWeather();
+  const isNight = world.isNight || wNow.night;
+  const wText = `${isNight ? 'Ban Đêm' : 'Ban Ngày'} · ${wNow.name}`;
+  const wIcon = $('#hud-weather-icon');
+  if (wIcon) {
+    wIcon.textContent = weatherEmoji(wNow.name, isNight);
+    wIcon.title = wText;
+    wIcon.setAttribute('aria-label', wText);
+  }
+  $('#hud-zone-badge').textContent = world.trial
+    ? world.trial.mode === 'tower'
+      ? `Tháp Tầng ${world.trial.floor} · ${Math.ceil(world.trial.timer)}s`
+      : `Yêu Vương · ${Math.ceil(world.trial.timer)}s`
+    : world.zone.name;
+  if (world.trial?.mode === 'dungeon') $('#hud-zone-badge').textContent = 'Cổ Mộ Tàng Kiếm';
+  $('#hud-zone-badge').title=$('#hud-zone-badge').textContent;
+
+  const hudWImg = $('#hud-weapon-img');
+  const dual = Array.isArray(p.dualWeapons) && p.dualWeapons.length === 2 ? p.dualWeapons : [p.weaponId, p.weaponId === 'blade' ? 'sword' : 'blade'];
+  const activeSlot = p.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon';
+  ['weapon', 'weapon2'].forEach((slotId, idx) => {
+    const btn = $(`#hud-dual-btn-${idx}`);
+    const img = $(`#hud-dual-img-${idx}`);
+    const lbl = $(`#hud-dual-name-${idx}`);
+    const wid = dual[idx];
+    const eq = p.equipment?.[slotId];
+    if (img) img.src = getWeaponArtUrl(wid);
+    if (lbl) lbl.textContent = WEAPONS[wid]?.name || wid;
+    if (btn) {
+      btn.classList.toggle('active', activeSlot === slotId);
+      btn.classList.remove('rar-0', 'rar-1', 'rar-2', 'rar-3', 'rar-4');
+      if (eq && Number.isInteger(eq.rarityIdx)) btn.classList.add(`rar-${eq.rarityIdx}`);
+    }
+  });
+
+  // Compact quick-action bar when standing inside Trang Viên safe map
+  let gBar = $('#garden-hud-bar');
+  const inGarden = !!world.zone?.garden;
+  if (inGarden && !gBar) {
+    gBar = document.createElement('div');
+    gBar.id = 'garden-hud-bar';
+    gBar.className = 'garden-hud-bar';
+    gBar.innerHTML = `
+      <button type="button" data-gh="plant">🌱<span>Gieo nhanh</span></button>
+      <button type="button" data-gh="water">💧<span>Tưới hết</span></button>
+      <button type="button" data-gh="harvest" class="is-gold">🌾<span>Thu hết</span></button>
+      <button type="button" data-gh="exchange">🧺<span>Đổi đồ</span></button>
+      <button type="button" data-gh="exit" class="is-exit">🚪<span>Về Làng</span></button>
+    `;
+    gBar.querySelector('[data-gh="plant"]').addEventListener('click', () => quickPlantAll(world));
+    gBar.querySelector('[data-gh="water"]').addEventListener('click', () => quickWaterAll(world));
+    gBar.querySelector('[data-gh="harvest"]').addEventListener('click', () => quickHarvestAll(world));
+    gBar.querySelector('[data-gh="exchange"]').addEventListener('click', () => {
+      world._gardenModalState = { mode: 'warehouse', plotIdx: 0 };
+      openModal('garden');
+    });
+    gBar.querySelector('[data-gh="exit"]').addEventListener('click', () => world.returnToVillage());
+    $('#game-screen')?.appendChild(gBar);
+  }
+  if (gBar) gBar.classList.toggle('hidden', !inGarden);
+
+  syncSkillButtons();
+
+  const dashBtn = $('#btn-dash');
+  const dashMask = $('#dash-cd-mask');
+  if (world.player.dashCd > 0.05) {
+    dashBtn?.classList.add('is-cooling');
+    dashMask.classList.add('cooling');
+    dashMask.textContent = world.player.dashCd.toFixed(1);
+  } else {
+    dashBtn?.classList.remove('is-cooling');
+    dashMask.classList.remove('cooling');
+    dashMask.textContent = '';
+  }
+
+  // Quest & Breakthrough CTA
+  const q = getActiveQuest(p);
+  $('#hud-quest-text').textContent = q
+    ? `Chính Tuyến: ${q.title} (${p.questProgress}/${q.goal})`
+    : 'Chính Tuyến: Hoàn thành Thiên Lộ Phi Thăng!';
+  $('#btn-quest-detail').title=$('#hud-quest-text').textContent;
+
+  const nextRealm = REALMS[p.realmIdx + 1];
+  const canBreak = Boolean(nextRealm && p.xp >= st.realm.xpCap);
+  $('#btn-breakthrough-ready').classList.toggle('hidden', !canBreak);
+  $('#btn-breakthrough-ready').classList.toggle('is-ready', canBreak);
+
+  $('#btn-auto-hunt').classList.toggle('active', world.autoHunt);
+  $('#btn-auto-hunt').textContent = world.autoHunt ? 'Đang Tự Động' : 'Tự Động';
+  $('#btn-meditate').classList.toggle('active', world.player.meditating);
+  const rideBtn = $('#btn-toggle-mount');
+  if (rideBtn) {
+    const activeMountId = p.mounts && p.mounts.equipped;
+    const isRiding = Boolean(activeMountId && p.mounts.mounted);
+    rideBtn.classList.toggle('active', isRiding);
+    const mountLabel = $('#hud-mount-label');
+    if (mountLabel) mountLabel.textContent = isRiding ? 'Đang Bay' : 'Ngự Kiếm';
+  }
+  const autoOn = Boolean(p.autoHeal?.hp?.enabled || p.autoHeal?.mp?.enabled || p.autoPotion);
+  const autoBtn = $('#btn-hud-auto-pot');
+  if (autoBtn) {
+    autoBtn.classList.toggle('active', autoOn);
+    autoBtn.setAttribute('aria-pressed', String(autoOn));
+    autoBtn.title = autoOn ? 'Tự Hồi: Đang bật (nhấn để chỉnh)' : 'Tự Hồi: Đang tắt (nhấn để chỉnh)';
+  }
+}
+
+function openModal(type) {
+  if (!world) return;
+  if(type==='admin'&&!isAdminUnlocked())return;
+  if(type==='bag') {world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';world._bagSearch='';}
+  activeModalType = type;
+  const hdr = $('.modal-header');
+  if (hdr) hdr.classList.toggle('dudo-header', type === 'map');
+  $('#modal-backdrop').classList.remove('hidden');
+  renderModalContent({
+    type,
+    world,
+    bodyEl: $('#modal-body'),
+    titleEl: $('#modal-title'),
+    closeModal,
+    onRefreshHud: syncHud
+  });
+  $('#modal-body').scrollTop=0;
+}
+
+function closeModal() {
+  activeModalType = null;
+  $('#modal-backdrop').classList.add('hidden');
+}
+
+function startGame(profile) {
+  sound.ensureReady();
+  sound.startBgm();
+  applyPixelIcons();
+
+  titleScreen.classList.remove('active');
+  titleScreen.classList.add('hidden');
+  gameScreen.classList.remove('hidden');
+
+  world = new GameWorld({
+    canvas: $('#world-canvas'),
+    miniCanvas: $('#mini-canvas'),
+    profile,
+    onHudSync: syncHud,
+    onLootLog: pushLootLog,
+    onOpenModal: openModal,
+    onAlert: showAlert,
+    onPowerGain: showPowerToast
+  });
+  world._onChangeDisplayMode = applyDisplayMode;
+  applyDisplayMode();
+  window.addEventListener('resize', () => world && world.resize());
+  // Label placement receives the HUD's real occupied heights, including opened legend/boss rows.
+  const hudTop=$('#hud-top'),hudBottom=$('#hud-bottom');
+  const measureFieldInsets=()=>{if(world)world.fieldLabelInsets={top:hudTop.offsetHeight,bottom:hudBottom.offsetHeight};};
+  if(typeof ResizeObserver!=='undefined'){
+    const observer=new ResizeObserver(measureFieldInsets);
+    observer.observe(hudTop);observer.observe(hudBottom);
+  }
+  measureFieldInsets();
+  bindGameplayControls();
+  syncHud();
+  if(isAdminTestMode())openModal('admin');
+
+  let last = performance.now();
+  let nextPresenceAt = 0;
+  const loop = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    world.update(dt);
+    world.render();
+    // Lightweight Firebase live presence sync (every 1.8s when signed in)
+    if (now >= nextPresenceAt && world.zone && !world.zone.instance) {
+      nextPresenceAt = now + 1800;
+      syncOnlinePresence(world).catch(() => {});
+      fetchOnlinePlayersInZone(world.zone.id).then((list) => {
+        if (world) world.otherPlayers = list;
+      }).catch(() => {});
+    }
+    // Smooth cooldown text update
+    stSyncCooldowns();
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+function stSyncCooldowns() {
+  if (!world) return;
+  const am = world.arenaMatch;
+  const arenaHud = $('#arena-hud');
+  if (arenaHud) {
+    const showArena = Boolean(am && world.zone?.id === 'loi_dai');
+    arenaHud.classList.toggle('hidden', !showArena);
+    if (showArena) {
+      const st = computeStats(world.profile);
+      $('#arena-p-name').textContent = world.profile.name;
+      $('#arena-p-hp').style.width = `${Math.max(0, Math.min(100, (world.player.hp / Math.max(1, st.maxHp)) * 100))}%`;
+      $('#arena-r-name').textContent = am.rival.name;
+      $('#arena-r-hp').style.width = `${Math.max(0, Math.min(100, (am.rivalEnemy.hp / Math.max(1, am.rivalEnemy.maxHp)) * 100))}%`;
+      $('#arena-timer').textContent = am.countdown > 0 ? `${Math.ceil(am.countdown)}!` : `${Math.ceil(am.timer)}s`;
+    }
+  }
+  const boss=world.enemies.find(e=>e.boss && !e.isArenaRival && !e.dead && Math.hypot(e.x-world.player.x,e.y-world.player.y)<460);
+  const bs=$('#boss-status');
+  bs.classList.toggle('hidden',!boss);
+  if(boss){
+    $('#boss-name').textContent=boss.name+' · Lv.'+boss.lv;
+    $('#boss-phase').textContent=boss.cast?'ĐANG TỤ LỰC':boss.phase===2?'CUỒNG NỘ':'YÊU VƯƠNG';
+    $('#boss-hp-fill').style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%';
+    $('#boss-hp-text').textContent=Math.ceil(boss.hp).toLocaleString('vi-VN')+' / '+boss.maxHp.toLocaleString('vi-VN');
+    bs.classList.toggle('danger',!!boss.cast);
+  }
+  const combo=world.combo||0;
+  $('#combo-status').classList.toggle('hidden',combo<2);
+  $('#combo-count').textContent=combo;
+  $('#combo-bonus').textContent=combo>=6?'Tuyệt kỹ: +35% sát thương':'+'+Math.round(Math.min(combo,10)*2.5)+'% sát thương';
+  $('#combo-fill').style.width=(world.comboTimer/3.5*100)+'%';
+  const trial=world.trial;
+  const dungeon=trial?.mode==='dungeon';
+  $('#dungeon-status').classList.toggle('hidden',!dungeon);
+  if(dungeon){
+    $('#dungeon-wave').textContent='CỔ MỘ · Đợt '+(trial.wave+1)+'/3';
+    $('#dungeon-timer').textContent=Math.ceil(trial.timer)+'s';
+    $('#dungeon-progress-fill').style.width=Math.max(0,trial.timer/150*100)+'%';
+  }
+
+  syncSkillButtons();syncEquipPrompt();
+  const dashBtn = $('#btn-dash');
+  const dashMask = $('#dash-cd-mask');
+  if (world.player.dashCd > 0.05) {
+    dashBtn?.classList.add('is-cooling');
+    dashMask.classList.add('cooling');
+    dashMask.textContent = world.player.dashCd.toFixed(1);
+  } else if (dashMask.classList.contains('cooling')) {
+    dashBtn?.classList.remove('is-cooling');
+    dashMask.classList.remove('cooling');
+    dashMask.textContent = '';
+  }
+}
+
+function bindGameplayControls() {
+  const wc = $('#world-canvas');
+  const joyVis = $('#joystick-zone');
+  const joyKnob = $('#joystick-knob');
+  let dragOrigin = null;
+  let movedFar = false;
+
+  wc.addEventListener('pointerdown', (e) => {
+    sound.ensureReady();
+    const rect = wc.getBoundingClientRect();
+    dragOrigin = { x: e.clientX, y: e.clientY, rx: e.clientX - rect.left, ry: e.clientY - rect.top };
+    movedFar = false;
+    wc.setPointerCapture(e.pointerId);
+  });
+
+  wc.addEventListener('pointermove', (e) => {
+    if (!dragOrigin) return;
+    const dx = e.clientX - dragOrigin.x;
+    const dy = e.clientY - dragOrigin.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 10) {
+      movedFar = true;
+      joyVis.classList.remove('hidden');
+      joyVis.style.left = `${dragOrigin.rx}px`;
+      joyVis.style.top = `${dragOrigin.ry}px`;
+      const maxR = 34;
+      const clamped = Math.min(dist, maxR);
+      const kx = (dx / dist) * clamped;
+      const ky = (dy / dist) * clamped;
+      joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+      world.joyVec.x = dx / dist;
+      world.joyVec.y = dy / dist;
+    }
+  });
+
+  const endDrag = (e) => {
+    if (!dragOrigin) return;
+    if (!movedFar) {
+      world.handleTapCanvas(e.clientX, e.clientY);
+    }
+    dragOrigin = null;
+    world.joyVec.x = 0;
+    world.joyVec.y = 0;
+    joyVis.classList.add('hidden');
+    joyKnob.style.transform = 'translate(0, 0)';
+  };
+
+  wc.addEventListener('pointerup', endDrag);
+  wc.addEventListener('pointercancel', endDrag);
+
+  // HUD buttons
+  const charCard = $('#btn-hud-cultivate');
+  if (charCard) {
+    charCard.onclick = () => openModal('character');
+    charCard.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openModal('character');
+      }
+    };
+  }
+  const autoPotBtn = $('#btn-hud-auto-pot');
+  if (autoPotBtn) {
+    autoPotBtn.onclick = (e) => {
+      e.stopPropagation();
+      openModal('character');
+    };
+  }
+  $('#btn-hud-chat')?.addEventListener('click', () => openModal('chat'));
+  $('#btn-hud-settings').onclick = () => openModal('settings');
+  const questRow = $('#quest-banner-row');
+  const questCollapseBtn = $('#btn-quest-collapse');
+  if (questCollapseBtn && questRow) {
+    try {
+      if (localStorage.getItem('vbvd_quest_collapsed') === '1') {
+        questRow.classList.add('is-collapsed');
+        questCollapseBtn.textContent = '▸';
+        questCollapseBtn.setAttribute('aria-expanded', 'false');
+      }
+    } catch {}
+    questCollapseBtn.onclick = () => {
+      const collapsed = questRow.classList.toggle('is-collapsed');
+      questCollapseBtn.textContent = collapsed ? '▸' : '▾';
+      questCollapseBtn.setAttribute('aria-expanded', String(!collapsed));
+      try { localStorage.setItem('vbvd_quest_collapsed', collapsed ? '1' : '0'); } catch {}
+    };
+  }
+  $('#btn-open-map').onclick = () => openModal('map');
+  $('#btn-quest-detail').onclick = () => openModal('quests');
+  $('#hud-dual-btn-0').onclick = () => world.switchDualSlot('weapon');
+  $('#hud-dual-btn-1').onclick = () => world.switchDualSlot('weapon2');
+  $('#btn-auto-hunt').onclick = () => world.toggleAutoHunt();
+  $('#btn-meditate').onclick = () => world.toggleMeditate();
+  $('#btn-toggle-mount').onclick = () => world.toggleMount();
+  $('#btn-return-town').onclick = () => world.returnToVillage();
+  $('#btn-breakthrough-ready').onclick = () => world.startBreakthrough();
+  $('#btn-dash').onclick = () => world.triggerDash();
+  $('#btn-basic-attack').onclick = () => world.useBasicAttack();
+
+  const openQuickSkillEdit = () => {
+    if (!world) return;
+    const bodyEl = $('#modal-body');
+    if (bodyEl) bodyEl._dualFilterMode = world.profile?.activeWeaponSlot === 'weapon2' ? 'w2' : 'w1';
+    if (activeModalType === 'weapons' && !$('#modal-backdrop').classList.contains('hidden')) {
+      closeModal();
+      return;
+    }
+    openModal('weapons');
+    setTimeout(() => bodyEl?.querySelector('#dual-hall-root')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+  };
+  $('#btn-skill-edit').onclick = openQuickSkillEdit;
+  $('#btn-legend-toggle').onclick = () => { const row=$('#legend-row'),open=row.hidden;row.hidden=!open;$('#btn-legend-toggle').setAttribute('aria-expanded',String(open));$('#btn-legend-toggle').classList.toggle('is-open',open); };
+  document.querySelectorAll('.skill-btn').forEach((btn) => {
+    btn.onclick = () => {const i=Number(btn.dataset.skill);if(!skillAtSlot(world.profile,i)){openModal('weapons');return;}world.useSkill(i);};
+  });
+
+  document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+    btn.onclick = () => openModal(btn.dataset.modal);
+  });
+
+  $('#btn-close-modal').onclick = closeModal;
+  $('#modal-backdrop').onclick = (e) => {
+    if (e.target === $('#modal-backdrop')) closeModal();
+  };
+
+  // Keyboard controls for PC testing/playing
+  window.addEventListener('keydown', (e) => {
+    if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+    world.keys.add(e.code);
+    if (e.code === 'Digit1') world.useSkill(0);
+    if (e.code === 'Digit2') world.useSkill(1);
+    if (e.code === 'Digit3') world.useSkill(2);
+    if (e.code === 'Digit4') world.useSkill(3);
+    if (e.code === 'Digit5') world.useSkill(4);
+    if (e.code === 'Digit6') world.useSkill(5);
+    if (e.code === 'Digit7') world.useSkill(6);
+    if (e.code === 'Digit8') world.useSkill(7);
+    if (e.code === 'Digit9') world.useSkill(8);
+    if (e.code === 'Digit0') world.useSkill(9);
+    if (e.code === 'Space' || e.code === 'ShiftLeft') {
+      e.preventDefault();
+      world.triggerDash();
+    }
+    if (e.code === 'KeyJ' || e.code === 'KeyF') world.useBasicAttack();
+    if (e.code === 'KeyQ' || e.code === 'Tab') { e.preventDefault(); world.cycleWeapon(); }
+    if (e.code === 'KeyE' && !e.repeat) world.useDualSynergy();
+    if (e.code === 'KeyZ' && !e.repeat) world.useMountSkill();
+    if (e.code === 'KeyX' && !e.repeat) world.useWingSkill();
+    if (e.code === 'KeyR') world.toggleMount();
+    if (e.code === 'KeyV' && !e.repeat) cycleDisplayMode();
+    if (e.code === 'KeyT') world.toggleAutoHunt();
+    if (e.code === 'KeyB') openModal('bag');
+    if (e.code === 'KeyK' && !e.repeat) openQuickSkillEdit();
+    if (e.code === 'KeyM') openModal('map');
+    if (e.code === 'F8' && isAdminUnlocked() && !e.repeat){e.preventDefault();openModal('admin');}
+    if (e.code === 'F2') {
+      e.preventDefault();
+      const next = ((world.profile.activePreset || 0) + 1) % 3;
+      applyLoadoutPreset(world.profile, next);
+      pushLootLog(`Đổi nhanh Bộ ${next + 1}`);
+      syncHud();
+    }
+    if (e.code === 'Escape' && activeModalType) closeModal();
+  });
+
+  window.addEventListener('blur', () => { if(world){world.keys.clear();world.joyVec={x:0,y:0};} });
+  window.addEventListener('keyup', (e) => {
+    world.keys.delete(e.code);
+  });
+}
+
+preloadGameAssets()
+  .then(() => {
+    applyPixelIcons();
+    const existing = loadProfile();
+    if (existing && $('#saved-meta-text')) {
+      const st = computeStats(existing);
+      $('#saved-meta-text').innerHTML = `<img class="px-icon xs" src="${getUiIconUrl('sword')}" alt="" /> Lực Chiến ${st.cp} · <img class="px-icon xs" src="${getUiIconUrl('jade')}" alt="" /> ${existing.jade} Linh Ngọc`;
+    }
+    syncHud();
+  })
+  .catch(() => {});
+
+initOnboarding();

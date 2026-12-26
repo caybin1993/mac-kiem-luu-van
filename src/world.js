@@ -1,0 +1,2991 @@
+import { drawFrontierAmbience,drawFrontierBossAura,frontierBody } from './frontierVisuals.js';
+import { drawZoneAmbience } from './mapAmbience.js';
+import {spiritBossCast,threatAreas,threatHits} from './spiritCombat.js';
+import { isSettlement,buildSettlementBackground,settlementObstacles,drawSettlementAmbient } from './settlementArt.js';
+import { ZONES, WEAPONS, REALMS, BALANCE, skillUnlocked, skillRequirement, WEATHER_CYCLE, rollGear } from './data.js';
+import { drawCharacterSprite, getMonsterSprite, drawProp } from './sprites.js';
+import { gameAssets } from './assets.js';
+import { getUiIconUrl } from './itemArt.js';
+import { computeStats, addWeaponHit, advanceQuestProgress, getActiveQuest, saveProfile, trackDaily, isAdminTestMode, switchActiveWeaponSlot } from './state.js';
+import { sound } from './audio.js';
+import { DUNGEON, drawThreat, drawImpact, drawMonsterAnimated } from './expansion.js';
+import { castAdvanced, tickLegendHits } from './advancedSkills.js';
+import { enqueueSkillVfx, skillVfxForCast, drawSkillVfx, drawStyledProjectile } from './skillVfx.js';
+import { getActiveWeaponLevel, FORGE_MATERIALS, forgeBossRewards } from './weaponLevels.js';
+import { tickAutoHeal } from './autoHeal.js';
+import { ROLE_STATS } from './frontier.js';
+import { frontierObstacles, buildFrontierBackground, frontierSprite } from './frontierArt.js';
+import { getLinhLoCocFrame } from './linhLoCocSheets.js';
+import { getDawnSealFrame } from './dawnSealSheets.js';
+import { getGlassTideFrame } from './glassTideSheets.js';
+import { getEmberBellFrame } from './emberBellSheets.js';
+import { getVoidInkFrame } from './voidInkSheets.js';
+import { getOriginPrismFrame } from './originPrismSheets.js';
+import { getGardenMapImage, drawGardenMap, handleGardenClick, loadGardenAssets, processGardenGrowth, GARDEN_OBSTACLES } from './garden.js';
+import { Navigator } from './navigation.js';
+import { CollisionField,PLAYER_RADIUS,WALK,FLY } from './collision.js';
+import { tiledTerrainObstacles } from './terrainColliders.js';
+import { drawFlightTrail, makeFlightTrail, enqueueFlightTrail } from './flightSwords.js';
+import { drawWingPulse, makeWingPulse, enqueueWingPulse } from './wingVfx.js';
+import { layoutFieldLabels, drawFieldLabels } from './fieldLabels.js';
+import { normalizeSkillLoadouts, skillAtSlot, skillControlBlocked, SLOT_COUNT } from './skillLoadout.js';
+import { GearPromptQueue, CombatPowerTracker, formatNumber } from './progressionFeedback.js';
+import { STAT_SCALE, isScaledFlatStat } from './gearStats.js';
+import { rollNextLoot } from './worldCatalog.js';
+import { addSectContribution } from './sect.js';
+import { ARENA_ENTRY, ARENA_MATCH_SECONDS, getVillageMapImage, drawVillageNpc, drawArenaEntryProp, drawArenaBackground, ensureArenaState, generateArenaOpponents } from './arena.js';
+import { getNpcBadge } from './npcSideQuests.js';
+import { triggerDualSwitchCombo, castDualSynergySkill, castMountActiveSkill, castWingActiveSkill, tickSectCompanions, drawSectCompanions } from './gameplayDepth.js';
+
+function angleToDirMode(angle) {
+  const deg = ((angle * 180) / Math.PI + 360) % 360;
+  if (deg >= 45 && deg < 135) return 'down';
+  if (deg >= 225 && deg < 315) return 'up';
+  if (deg >= 135 && deg < 225) return 'left';
+  return 'right';
+}
+
+export class GameWorld {
+  constructor({ canvas, miniCanvas, profile, onHudSync, onLootLog, onOpenModal, onAlert, onPowerGain }) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.miniCanvas = miniCanvas;
+    this.mctx = miniCanvas.getContext('2d');
+    this.profile = profile;
+    this.onHudSync = onHudSync;
+    this.onLootLog = onLootLog;
+    this.onOpenModal = onOpenModal;
+    this.onAlert = onAlert;
+    this.onPowerGain = onPowerGain;
+    normalizeSkillLoadouts(profile);
+    this.skillCooldowns=Object.create(null);
+    this.gearPrompts=new GearPromptQueue(profile);
+
+    this.time = 0;
+    this.camera = { x: 0, y: 0 };
+    this.keys = new Set();
+    this.joyVec = { x: 0, y: 0 };
+    this.moveTarget = null;
+    this.targetEnemyId = null;
+
+    this.player = {
+      x: 384,
+      y: 525,
+      vx: 0,
+      vy: 0,
+      hp: 1000,
+      mp: 120,
+      facing: 1,
+      weaponSide: 1,
+      dirMode: 'down',
+      aimAngle: Math.PI / 2,
+      isMoving: false,
+      walkPhase: 0,
+      stepTimer: 0,
+      dashGhostTimer: 0,
+      atkTimer: 0,
+      atkAnim: 0,
+      dashCd: 0,
+      dashActive: 0,
+      dashVx: 0,
+      dashVy: 0,
+      meditating: false,
+      meditateTick: 0,
+      stuckTime: 0,
+      detourSign: 1,
+      hitTimer: 0,
+      defeatTimer: 0,
+      defeatDuration: 1.65,
+      invuln: 0
+    };
+
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.autoHunt = false;
+    this.autoQuestMode = false;
+    this.questTravelAt = 0;
+    this.obstacles = [];
+    this.zoneBgCanvas = null;
+    this.zoneBgKey = null;
+    this.zoneBgArt = null;
+    this.enemies = [];
+    this.herbs = [];
+    this.drops = [];
+    this.projectiles = [];
+    this.effects = [];
+    this.legendHits = [];
+    this.texts = [];
+    this.rainDrops = Array.from({ length: 42 }, () => ({
+      x: Math.random() * 500,
+      y: Math.random() * 900,
+      len: 10 + Math.random() * 10
+    }));
+
+    this.tribulation = null;
+    this.trial = null;
+    this.weatherIdx = 0;
+    this.weatherTimer = 90;
+    this.isNight = false;
+    this.shake = 0;
+    this.saveTimer = 0;
+
+    this.loadZone(this.profile.zoneId || 'village', true);
+    const st = computeStats(this.profile);
+    this.powerTracker=new CombatPowerTracker(st.cp);
+    this.player.hp = st.maxHp;
+    this.player.mp = st.maxMp;
+    this.snapCamera();
+  }
+
+  resize() {
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.screenW=Math.max(1,rect.width);
+    this.screenH=Math.max(1,rect.height);
+    this.canvas.width=Math.max(1,Math.round(this.screenW*dpr));
+    this.canvas.height=Math.max(1,Math.round(this.screenH*dpr));
+    this.pixelRatio=dpr;
+    this.updateView();
+  }
+
+  updateView() {
+    const mode=this.displayMode||'near';
+    const base=mode==='near'?1:mode==='wide'?0.76:0.78;
+    // Keep the entire visible rectangle inside even a small instance map.
+    this.zoom=Math.max(base,(this.screenW||400)/this.zone.w,(this.screenH||760)/this.zone.h);
+    this.viewW=(this.screenW||400)/this.zoom;
+    this.viewH=(this.screenH||760)/this.zoom;
+    const ratio=(this.pixelRatio||1)*this.zoom;
+    this.ctx.setTransform(ratio,0,0,ratio,0,0);
+    this.ctx.imageSmoothingEnabled=false;
+    this.snapCamera();
+  }
+
+  setDisplayMode(mode) {
+    this.displayMode=mode;
+    this.resize();
+  }
+
+  snapCamera() {
+    if (!this.zone) return;
+    const vw = this.viewW || 400;
+    const vh = this.viewH || 760;
+    this.camera.x = Math.max(0, Math.min(this.zone.w - vw, this.player.x - vw * 0.5));
+    this.camera.y = Math.max(0, Math.min(this.zone.h - vh, this.player.y - vh * 0.46));
+  }
+
+  loadZone(zoneId, keepSpawn = false, customPos = null) {
+    const zone = ZONES[zoneId] || ZONES.village;
+    if(zone.spirit)this._mapSubTab='spirit';
+    else if(this.zone?.spirit)this._mapSubTab=zone.frontier?'frontier':'mortal';
+    this.navigator = null;
+    this.autoTarget = null;
+    this.autoProgress = null;
+    this.autoSkip = new Map();
+    this.profile.zoneId = zone.instance ? 'village' : zone.id;
+    this.combo = 0;
+    this.comboTimer = 0;
+    // Preserve guaranteed crafting loot if a player travels before the pickup animation ends.
+    const pendingForge=(this.drops||[]).filter(d=>d.kind==='item'&&FORGE_MATERIALS[d.itemId]);
+    for(const d of pendingForge)this.collectDrop(d);
+    if(pendingForge.length)saveProfile(this.profile);
+    this.drops = [];
+    this.zone = zone;
+    if (zone.garden) {
+      this.autoHunt = false;
+      loadGardenAssets();
+      processGardenGrowth(this.profile);
+    }
+    if (!this.profile.unlockedMaps) this.profile.unlockedMaps = ['village', 'pine'];
+    if (!zone.instance && !this.profile.unlockedMaps.includes(zone.id)) {
+      this.profile.unlockedMaps.push(zone.id);
+    }
+    if (customPos) {
+      this.player.x = customPos.x;
+      this.player.y = customPos.y;
+    } else if (keepSpawn) {
+      this.player.x = zone.spawn.x;
+      this.player.y = zone.spawn.y;
+    }
+    this._spiritArrival=zone.spirit?{x:this.player.x,y:this.player.y}:null;
+    if(zone.spirit){this.keys.clear();this.joyVec={x:0,y:0};this.player.dashActive=0;this.player.dashVx=0;this.player.dashVy=0;}
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.moveTarget = null;
+    this.targetEnemyId = null;
+    this.projectiles = [];
+    this.effects = [];
+    this.legendHits = [];
+
+    this.herbs = zone.props
+      .filter((p) => p.kind === 'herb')
+      .map((p, idx) => ({
+        id: `herb_${idx}`,
+        x: p.x,
+        y: p.y,
+        herbId: p.herbId || 'herb1',
+        respawn: 0
+      }));
+
+    this.enemies = [];
+    let eid = 1;
+    let packIdx = 0;
+    const isNearPortalOrSpawn = (px, py) => {
+      if (Math.hypot(px - zone.spawn.x, py - zone.spawn.y) < 165) return true;
+      return zone.portals.some((pt) => Math.hypot(px - pt.x, py - pt.y) < 155);
+    };
+
+    zone.spawns.forEach((sp) => {
+      if (sp.boss) {
+        const home = { x: zone.w * 0.5, y: zone.h * 0.25 };
+        this.enemies.push({
+          id: eid++,
+          kind: sp.kind,
+          role: sp.role || null,
+          variant: sp.variant || null,
+          lootTableId: sp.lootTableId || null,
+          name: sp.name,
+          lv: sp.lv,
+          maxHp: sp.hp,
+          hp: sp.hp,
+          atk: sp.atk,
+          def: sp.def || 0,
+          critResist: sp.critResist || 0,
+          dmgRed: sp.dmgRed || 0,
+          xp: sp.xp,
+          jade: sp.jade,
+          boss: true,
+          homeX: home.x,
+          homeY: home.y,
+          x: home.x,
+          y: home.y,
+          facing: 1,
+          dead: false,
+          respawn: 0,
+          atkCd: 0,
+          slowTimer: 0,
+          hitFlash: 0
+        });
+        return;
+      }
+
+      let placed = 0;
+      while (placed < sp.count) {
+        const packSize = Math.min(sp.count - placed, packIdx % 2 === 0 ? 4 : 5);
+        let cx, cy;
+        if (packIdx === 0) {
+          // Place a starter pack within sightline of zone entry so mobs appear right away
+          const toCenterAngle = Math.atan2(zone.h * 0.5 - zone.spawn.y, zone.w * 0.5 - zone.spawn.x);
+          cx = Math.max(220, Math.min(zone.w - 220, zone.spawn.x + Math.cos(toCenterAngle) * 320));
+          cy = Math.max(240, Math.min(zone.h - 240, zone.spawn.y + Math.sin(toCenterAngle) * 320));
+        } else {
+          const angle = packIdx * 2.39996;
+          const rad = Math.min(zone.w, zone.h) * (0.12 + ((packIdx * 29) % 31) / 100);
+          cx = Math.max(220, Math.min(zone.w - 220, zone.w * 0.5 + Math.cos(angle) * rad));
+          cy = Math.max(240, Math.min(zone.h - 240, zone.h * 0.5 + Math.sin(angle) * rad));
+        }
+        if (isNearPortalOrSpawn(cx, cy)) {
+          cx = Math.max(220, Math.min(zone.w - 220, cx + (cx < zone.w * 0.5 ? 200 : -200)));
+        }
+
+        for (let k = 0; k < packSize; k++) {
+          const a = k * 1.256 + packIdx * 0.75;
+          const r = k === 0 ? 20 : 48 + (k % 3) * 18;
+          const hx = Math.max(150, Math.min(zone.w - 150, cx + Math.cos(a) * r));
+          const hy = Math.max(170, Math.min(zone.h - 170, cy + Math.sin(a) * r));
+          this.enemies.push({
+            id: eid++,
+            kind: sp.kind,
+          role: sp.role || null,
+          variant: sp.variant || null,
+          lootTableId: sp.lootTableId || null,
+            name: sp.name,
+            lv: sp.lv,
+            maxHp: sp.hp,
+            hp: sp.hp,
+            atk: sp.atk,
+            xp: sp.xp,
+            jade: sp.jade,
+            boss: false,
+            homeX: hx,
+            homeY: hy,
+            x: hx,
+            y: hy,
+            facing: k % 2 === 0 ? 1 : -1,
+            dead: false,
+            respawn: 0,
+            atkCd: 0,
+            slowTimer: 0,
+            hitFlash: 0
+          });
+          placed++;
+        }
+        packIdx++;
+      }
+    });
+
+    if(this.screenW) this.updateView(); else this.snapCamera();
+    this.trial = null;
+    this.zoneBgCanvas = null;
+    this.zoneBgKey = null;
+    this.buildObstacles(zone);
+    this.syncMovementCollision();
+    // An old arrival may snap near a gate. Require leaving that small trigger
+    // before it can activate again, preventing a landing/portal bounce loop.
+    this._arrivalPortalLock=zone.portals.find(p=>Math.hypot(this.player.x-p.x,this.player.y-p.y)<38)||null;
+    this.snapCamera();
+    const groundField=this.terrainField(WALK);
+    for (const mob of this.enemies) {
+      this.resolveObstacleCollision(mob, mob.boss ? 22 : 14);
+      const radius=mob.boss?22:14;
+      if(!groundField.free(mob,radius)){const safe=groundField.nearest(mob,radius);if(safe){mob.x=safe.x;mob.y=safe.y;}}
+      mob.homeX = mob.x;
+      mob.homeY = mob.y;
+    }
+    this.onLootLog(`Tiến vào ${zone.name}${zone.spirit?' · Điểm vào an toàn':''}`);
+    sound.setZone(zone);
+    this.onHudSync();
+  }
+
+  buildZoneBackground(zone) {
+    if(isSettlement(zone)){
+      if(this.zoneBgKey===zone.id&&this.zoneBgCanvas)return this.zoneBgCanvas;
+      this.zoneBgCanvas=buildSettlementBackground(zone,gameAssets.ready&&gameAssets.maps[zone.id]);
+      this.zoneBgKey=zone.id;return this.zoneBgCanvas;
+    }
+    if (zone.frontier) {
+      const art=gameAssets.frontierMaps[zone.id]||null;
+      if(this.zoneBgKey===zone.id&&this.zoneBgCanvas&&this.zoneBgArt===art)return this.zoneBgCanvas;
+      this.zoneBgCanvas=buildFrontierBackground(zone,frontierObstacles(zone,Boolean(art)),art);
+      this.zoneBgArt=art;this.zoneBgKey=zone.id;return this.zoneBgCanvas;
+    }
+    const mapKey = zone.baseMap || zone.id;
+    const mapImg = gameAssets.ready && gameAssets.maps[mapKey];
+    if (!mapImg) return null;
+
+    const bg = document.createElement('canvas');
+    bg.width = zone.w;
+    bg.height = zone.h;
+    const g = bg.getContext('2d');
+    if (zone.filter) g.filter = zone.filter;
+
+    const overlapY = 80;
+    const grid = zone.w >= 2600 ? 4 : 3;
+    const tileW = Math.ceil(zone.w / grid);
+    const tileH = Math.ceil((zone.h + overlapY * (grid - 1)) / grid);
+
+    const tmp = document.createElement('canvas');
+    tmp.width = tileW;
+    tmp.height = tileH;
+    const tg = tmp.getContext('2d');
+
+    for (let r = 0; r < grid; r++) {
+      const ty = r * (tileH - overlapY);
+      for (let c = 0; c < grid; c++) {
+        const tx = c * tileW;
+        const fx = c % 2 === 1 ? 1 : -1;
+
+        tg.clearRect(0, 0, tileW, tileH);
+        tg.save();
+        tg.globalCompositeOperation = 'source-over';
+        tg.translate(fx < 0 ? tileW : 0, 0);
+        tg.scale(fx, 1); // ONLY horizontal mirror; NEVER flip vertically so trees stay upright!
+        tg.drawImage(mapImg, 0, 0, tileW, tileH);
+        tg.restore();
+
+        // Soft top-edge feather for rows 1 & 2 so vertical transitions blend smoothly
+        if (r > 0) {
+          tg.save();
+          tg.globalCompositeOperation = 'destination-in';
+          const mask = tg.createLinearGradient(0, 0, 0, tileH);
+          mask.addColorStop(0, 'rgba(0,0,0,0)');
+          mask.addColorStop(overlapY / tileH, 'rgba(0,0,0,1)');
+          mask.addColorStop(1, 'rgba(0,0,0,1)');
+          tg.fillStyle = mask;
+          tg.fillRect(0, 0, tileW, tileH);
+          tg.restore();
+        }
+
+        g.drawImage(tmp, tx, ty);
+      }
+    }
+
+    this.zoneBgCanvas = bg;
+    this.zoneBgKey = zone.id;
+    return bg;
+  }
+
+  buildObstacles(zone) {
+    if(zone.garden) this.obstacles=[...GARDEN_OBSTACLES];
+    else if(zone.id === 'village') {
+      this._settlementIllustrated = true;
+      this.obstacles = [
+        // NW Blacksmith Forge Pavilion roof (open yard below for Lão Thạch)
+        { kind: 'building', x1: 315, y1: 270, x2: 675, y2: 435 },
+        // NE Alchemy Pavilion roof (open yard below for Tô Đường)
+        { kind: 'building', x1: 1065, y1: 275, x2: 1365, y2: 430 },
+        // West Turquoise Stream (leaving wooden bridge open at y=795..1005)
+        { kind: 'water', x1: 40, y1: 40, x2: 205, y2: 790 },
+        { kind: 'water', x1: 40, y1: 1010, x2: 195, y2: 1760 },
+        // East Turquoise Stream (leaving stone bridge open at y=795..1005)
+        { kind: 'water', x1: 1620, y1: 580, x2: 1760, y2: 790 },
+        { kind: 'water', x1: 1610, y1: 1010, x2: 1760, y2: 1760 },
+        // 4 Peach Blossom corner trees around the central Bagua plaza
+        { kind: 'tree', x: 690, y: 745, r: 34 },
+        { kind: 'tree', x: 1110, y: 745, r: 34 },
+        { kind: 'tree', x: 690, y: 1055, r: 34 },
+        { kind: 'tree', x: 1110, y: 1055, r: 34 }
+      ];
+    } else if(isSettlement(zone)) {
+      this._settlementIllustrated=Boolean(gameAssets.ready&&gameAssets.maps[zone.id]);
+      this.obstacles=settlementObstacles(zone,this._settlementIllustrated);
+    } else if(zone.frontier) this.obstacles=frontierObstacles(zone);
+    else this.obstacles=tiledTerrainObstacles(zone);
+    this._movementFields=null;
+    this.navigator=null;
+  }
+
+  movementMode(){return this.isFlyingOnSword()?FLY:WALK;}
+
+  terrainField(mode=this.movementMode()) {
+    if(!this._movementFields||this._movementFields.source!==this.obstacles||this._movementFields.zone!==this.zone){
+      this._movementFields={source:this.obstacles,zone:this.zone,fields:new Map()};
+    }
+    const fields=this._movementFields.fields;
+    if(!fields.has(mode))fields.set(mode,new CollisionField(this.zone,this.obstacles,mode));
+    return fields.get(mode);
+  }
+
+  syncMovementCollision(){
+    const field=this.terrainField();
+    if(this._activeTerrainField!==field){this.navigator=null;this._activeTerrainField=field;}
+    if(!field.free(this.player)){
+      const safe=field.nearest(this.player,PLAYER_RADIUS);
+      if(safe){this.player.x=safe.x;this.player.y=safe.y;this.player.vx=0;this.player.vy=0;}
+    }
+    return field;
+  }
+
+  isFlyingOnSword() {
+    return !!(this.profile.mounts && this.profile.mounts.equipped && this.profile.mounts.mounted);
+  }
+
+  resolveObstacleCollision(ent, entRadius = 15) {
+    for (const o of this.obstacles) {
+      if (o.x1 !== undefined && o.x2 !== undefined) {
+        // Axis-aligned rectangle collider (houses, pavilions, water ponds, walls)
+        const cx = Math.max(o.x1, Math.min(o.x2, ent.x));
+        const cy = Math.max(o.y1, Math.min(o.y2, ent.y));
+        const dx = ent.x - cx;
+        const dy = ent.y - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < entRadius) {
+          if (dist < 0.01) {
+            // Inside rect: push out along nearest edge
+            const dl = Math.abs(ent.x - o.x1);
+            const dr = Math.abs(o.x2 - ent.x);
+            const dt = Math.abs(ent.y - o.y1);
+            const db = Math.abs(o.y2 - ent.y);
+            const m = Math.min(dl, dr, dt, db);
+            if (m === dl) ent.x = o.x1 - entRadius;
+            else if (m === dr) ent.x = o.x2 + entRadius;
+            else if (m === dt) ent.y = o.y1 - entRadius;
+            else ent.y = o.y2 + entRadius;
+          } else {
+            const push = entRadius - dist;
+            ent.x += (dx / dist) * push;
+            ent.y += (dy / dist) * push;
+          }
+        }
+        continue;
+      }
+      // Circle collider (trees, rocks, wells, cliffs)
+      const dx = ent.x - o.x;
+      const dy = ent.y - o.y;
+      const minD = o.r + entRadius;
+      const dist = Math.hypot(dx, dy);
+      if (dist < minD) {
+        if (dist < 0.01) {
+          ent.y += minD;
+        } else {
+          const push = minD - dist;
+          ent.x += (dx / dist) * push;
+          ent.y += (dy / dist) * push;
+        }
+      }
+    }
+  }
+
+  startDungeon() {
+    this.autoHunt = false;
+    this.tribulation = null;
+    this.loadZone('swordTomb', true);
+    this.obstacles = [];
+    const st = computeStats(this.profile);
+    this.player.hp = st.maxHp;
+    this.player.mp = st.maxMp;
+    this.clearSkillCooldowns();
+    this.player.dashCd = 0;
+    this.player.defeatTimer = 0;
+    this.trial = { mode:'dungeon', wave:0, timer:150, waveDelay:0 };
+    this.spawnDungeonWave();
+    this.snapCamera();
+    this.onHudSync();
+  }
+
+  spawnDungeonWave() {
+    const t = this.trial;
+    const def = DUNGEON.waves[t.wave];
+    const st = computeStats(this.profile);
+    this.targetEnemyId = null;
+    this.projectiles = [];
+    this.enemies = def.kinds.map((kind,i) => {
+      const x = 600 + (def.kinds.length === 1 ? 0 : (i - (def.kinds.length-1)/2)*83);
+      const y = 680 + (i % 2)*22;
+      const hp = Math.round(Math.max(180, st.atk*def.hp));
+      return { id: 1200+t.wave*10+i, kind, name:def.name, lv:Math.max(3,this.profile.realmIdx*3+4),
+        maxHp:hp, hp, atk:Math.max(16,Math.round(st.maxHp*def.atk)), xp:Math.round(100+this.profile.realmIdx*45),
+        jade:0, boss:!!def.boss, x,y,homeX:x,homeY:y,facing:1,dead:false,respawn:9999,atkCd:0,
+        slowTimer:0,hitFlash:0,variant:'hue-rotate(35deg) saturate(1.2)' };
+    });
+    t.waveDelay = 0;
+    this.spawnRing(600,660,'#c4a7ff',110);
+    this.onAlert('Cổ Mộ Tàng Kiếm · Đợt '+(t.wave+1)+'/3: '+def.name);
+  }
+
+  playerDamage(raw, st, label = '') {
+    if (this.player.invuln > 0 || this.player.defeatTimer > 0) return false;
+    if (st.dodge > 0 && Math.random() * 100 < st.dodge) {
+      this.spawnText(this.player.x, this.player.y - 34, 'Né!', '#8cf7ea');
+      return false;
+    }
+    const taken = Math.max(4 * STAT_SCALE, Math.round((raw - st.def * .42) * st.dmgTakenMult));
+    this.player.hp = Math.max(0, this.player.hp-taken);
+    this.player.hitTimer = .20;
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.spawnText(this.player.x,this.player.y-28,label+'-'+formatNumber(taken),'#ff7772',raw>st.maxHp*.15);
+    this.shake = Math.max(this.shake, 4);
+    if (this.player.hp <= 0) {
+      this.player.defeatTimer=this.player.defeatDuration;
+      this.player.invuln=this.player.defeatDuration+.5;
+    }
+    return true;
+  }
+
+  startTowerChallenge() {
+    this.autoHunt = false;
+    this.tribulation = null;
+    this.loadZone('dragon', false, { x: 1050, y: 1320 });
+    const floor = this.profile.towerFloor || 1;
+    const isBoss = floor % 3 === 0;
+    const st = computeStats(this.profile);
+    this.player.hp = st.maxHp;
+    this.player.mp = st.maxMp;
+    this.herbs = [];
+    this.enemies = [];
+
+    const count = isBoss ? 1 : Math.min(5, 2 + Math.floor(floor / 2));
+    const kinds = ['wolf', 'ape', 'spider', 'bear', 'skeleton'];
+    for (let i = 0; i < count; i++) {
+      const k = isBoss ? 'tortoiseBoss' : kinds[(floor + i) % kinds.length];
+      const baseHp = Math.round((260 + floor * 180) * (isBoss ? BALANCE.BOSS_HP_MULT * 0.45 : BALANCE.MONSTER_HP_MULT * 0.65));
+      const baseAtk = Math.round((24 + floor * 12) * (isBoss ? BALANCE.BOSS_ATK_MULT * 0.6 : BALANCE.MONSTER_ATK_MULT * 0.65));
+      const baseDef = Math.round(floor * 4 * BALANCE.MONSTER_DEF_MULT * (isBoss ? 1.8 : 1));
+      const ex = isBoss ? 1050 : 900 + ((i * 95) % 280);
+      const ey = isBoss ? 1120 : 1080 + Math.floor(i / 3) * 90;
+      this.enemies.push({
+        id: 900 + i,
+        kind: k,
+        name: isBoss ? `Tháp Chủ Tầng ${floor}` : `Yêu Ma Tầng ${floor}`,
+        lv: floor + 2,
+        maxHp: baseHp,
+        hp: baseHp,
+        atk: baseAtk,
+        def: baseDef,
+        critResist: isBoss ? BALANCE.BOSS_CRIT_RESIST : 0,
+        dmgRed: isBoss ? BALANCE.BOSS_DMG_RED : 0,
+        xp: 160 + floor * 70,
+        jade: 8 + floor * 3,
+        boss: isBoss,
+        homeX: ex,
+        homeY: ey,
+        x: ex,
+        y: ey,
+        facing: 1,
+        dead: false,
+        respawn: 9999,
+        atkCd: 0,
+        slowTimer: 0,
+        hitFlash: 0
+      });
+    }
+    this.trial = { mode: 'tower', floor, timer: 75, tidalTimer: 99 };
+    this.onAlert(`Trấn Ma Tháp · Tầng ${floor}: Tiêu diệt toàn bộ yêu ma trong 75 giây!`);
+    this.onHudSync();
+  }
+
+  startWorldBossChallenge() {
+    this.autoHunt = false;
+    this.tribulation = null;
+    this.loadZone('dragon', false, { x: 1050, y: 1320 });
+    const st = computeStats(this.profile);
+    this.player.hp = st.maxHp;
+    this.player.mp = st.maxMp;
+    this.herbs = [];
+    const bossHp = Math.max(4500, Math.round(st.atk * 34));
+    this.enemies = [
+      {
+        id: 9999,
+        kind: 'tortoiseBoss',
+        name: 'Phụ Giang Huyền Ngoan',
+        lv: Math.max(10, this.profile.realmIdx * 3 + 5),
+        maxHp: bossHp,
+        hp: bossHp,
+        atk: Math.max(95, Math.round(st.maxHp * 0.09)),
+        xp: 2800,
+        jade: 100,
+        boss: true,
+        homeX: 1050,
+        homeY: 1120,
+        x: 1050,
+        y: 1120,
+        facing: 1,
+        dead: false,
+        respawn: 9999,
+        atkCd: 0,
+        slowTimer: 0,
+        hitFlash: 0
+      }
+    ];
+    this.trial = { mode: 'worldboss', timer: 120, tidalTimer: 6.5, ring: null };
+    this.onAlert('YÊU VƯƠNG THẾ GIỚI: Phụ Giang Huyền Ngoan xuất thế! Né sóng thủy triều bằng Đạp Vân!');
+    this.onHudSync();
+  }
+
+  returnToVillage() {
+    this.autoHunt = false;
+    this.tribulation = null;
+    this.arenaMatch = null;
+    this.loadZone('village', true);
+    const st = computeStats(this.profile);
+    this.player.hp = st.maxHp;
+    this.player.mp = st.maxMp;
+    sound.playPotion();
+    this.onAlert('Đã hồi Làng Thê Hà, khôi phục toàn bộ Sinh Lực & Linh Lực');
+  }
+
+  navigateTo(wx, wy) {
+    if (!this.zone) return false;
+    const tx = Math.max(56, Math.min(this.zone.w - 56, Number(wx) || 0));
+    const ty = Math.max(56, Math.min(this.zone.h - 56, Number(wy) || 0));
+    const mode = this.movementMode ? this.movementMode() : WALK;
+    const field = this.terrainField ? this.terrainField(mode) : null;
+    let target = { x: tx, y: ty };
+    if (field && !field.free(target, PLAYER_RADIUS)) {
+      const snapped = field.nearest(target, PLAYER_RADIUS);
+      if (snapped) target = snapped;
+    }
+    this.autoHunt = false;
+    this.player.meditating = false;
+    this.targetEnemyId = null;
+    this.moveTarget = { x: target.x, y: target.y };
+    if (this.navigator) {
+      this.navigator.reset();
+      this.navigator.next({ x: this.player.x, y: this.player.y }, target, this.time);
+    }
+    return true;
+  }
+
+  startArenaMatch(rival) {
+    const a = ensureArenaState(this.profile);
+    if (!a || a.arenaTickets <= 0) {
+      this.onAlert?.('Đã hết lượt Lôi Đài hôm nay!');
+      return false;
+    }
+    a.arenaTickets -= 1;
+    if (this.zone?.id === 'village') {
+      a.lastVillagePos = { x: Math.round(this.player.x), y: Math.round(this.player.y) };
+    }
+    saveProfile(this.profile);
+    this.autoHunt = false;
+    this.tribulation = null;
+    this.loadZone('loi_dai', true);
+    const st = computeStats(this.profile);
+    this.player.x = 380;
+    this.player.y = 340;
+    this.player.facing = 1;
+    this.player.dirMode = 'right';
+    this.player.hp = st.maxHp;
+    this.player.mp = st.maxMp;
+    this.player.defeatTimer = 0;
+
+    const rivalEnemy = {
+      id: 990001,
+      kind: 'arena_rival',
+      isArenaRival: true,
+      name: rival.name,
+      lv: rival.rank,
+      boss: true,
+      x: 580,
+      y: 340,
+      homeX: 580,
+      homeY: 340,
+      hp: rival.maxHp,
+      maxHp: rival.maxHp,
+      atk: rival.atk,
+      def: rival.def,
+      speed: 145,
+      range: 70,
+      dead: false,
+      deathAnim: 0,
+      hitFlash: 0,
+      slowTimer: 0,
+      atkCd: 1.0,
+      skillCd: 3.5,
+      skillIdx: 0,
+      facing: -1,
+      dirMode: 'left',
+      walkAnim: 0,
+      rivalMeta: rival
+    };
+    this.enemies = [rivalEnemy];
+    this.targetEnemyId = rivalEnemy.id;
+    this.arenaMatch = {
+      rival,
+      rivalEnemy,
+      countdown: 3.4,
+      lastShownCount: 4,
+      timer: ARENA_MATCH_SECONDS,
+      finished: false,
+      result: null
+    };
+    this.onAlert?.('Lôi Đài Luận Kiếm — Chuẩn bị!');
+    this.onHudSync?.();
+    return true;
+  }
+
+  exitArenaMatch() {
+    const a = ensureArenaState(this.profile);
+    const pos = a?.lastVillagePos || { x: 610, y: 1290 };
+    if (a) a.lastVillagePos = null;
+    this.arenaMatch = null;
+    this.autoHunt = false;
+    this.loadZone('village', true);
+    this.player.x = Math.max(120, Math.min(this.zone.w - 120, pos.x));
+    this.player.y = Math.max(120, Math.min(this.zone.h - 120, pos.y));
+    const st = computeStats(this.profile);
+    this.player.hp = st.maxHp;
+    this.player.mp = st.maxMp;
+    this.player.defeatTimer = 0;
+    this.onHudSync?.();
+  }
+
+  finishArenaMatch(win) {
+    const m = this.arenaMatch;
+    if (!m || m.finished) return;
+    m.finished = true;
+    const a = ensureArenaState(this.profile);
+    let oldRank = a.arenaRank;
+    let newRank = a.arenaRank;
+    let rewardPts = 12;
+    let rewardJade = 0;
+    if (win) {
+      if (m.rival.rank < a.arenaRank) {
+        newRank = m.rival.rank;
+        a.arenaRank = newRank;
+      }
+      a.arenaWins = (a.arenaWins || 0) + 1;
+      rewardPts = m.rival.rewardPoints || 35;
+      rewardJade = m.rival.rewardJade || 20;
+      this.profile.jade = (this.profile.jade || 0) + rewardJade;
+      a.opponents = generateArenaOpponents(this.profile);
+    }
+    a.arenaPoints = (a.arenaPoints || 0) + rewardPts;
+    saveProfile(this.profile);
+    m.result = { win, oldRank, newRank, rewardPts, rewardJade, rivalName: m.rival.name };
+    this.autoHunt = false;
+    this.onOpenModal?.('arenaResult');
+    this.onHudSync?.();
+  }
+
+  tickArenaMatch(dt) {
+    const m = this.arenaMatch;
+    if (!m || this.zone?.id !== 'loi_dai' || m.finished) return;
+    const e = m.rivalEnemy;
+    // Clamp player & rival strictly inside the carved stone arena deck
+    const minX = 96, maxX = this.zone.w - 96, minY = 92, maxY = this.zone.h - 92;
+    this.player.x = Math.max(minX, Math.min(maxX, this.player.x));
+    this.player.y = Math.max(minY, Math.min(maxY, this.player.y));
+    e.x = Math.max(minX, Math.min(maxX, e.x));
+    e.y = Math.max(minY, Math.min(maxY, e.y));
+
+    if (m.countdown > 0) {
+      m.countdown = Math.max(0, m.countdown - dt);
+      const sec = Math.ceil(m.countdown);
+      if (sec !== m.lastShownCount && sec <= 3) {
+        m.lastShownCount = sec;
+        this.onAlert?.(sec > 0 ? `${sec}` : 'KHAI CHIẾN!');
+      }
+      this.player.x = 380;
+      this.player.y = 340;
+      e.x = 580;
+      e.y = 340;
+      return;
+    }
+
+    m.timer = Math.max(0, m.timer - dt);
+    if (e.dead || e.hp <= 0) {
+      this.finishArenaMatch(true);
+      return;
+    }
+    if (this.player.hp <= 0 || m.timer <= 0) {
+      this.finishArenaMatch(false);
+      return;
+    }
+
+    // Simple smart AI for the rival cultivator
+    const dx = this.player.x - e.x;
+    const dy = this.player.y - e.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    e.facing = dx >= 0 ? 1 : -1;
+    e.dirMode = angleToDirMode(Math.atan2(dy, dx));
+    e.atkCd = Math.max(0, e.atkCd - dt);
+    e.skillCd = Math.max(0, e.skillCd - dt);
+    e.hitFlash = Math.max(0, (e.hitFlash || 0) - dt);
+
+    const desired = 78;
+    if (dist > desired + 12) {
+      e.x += (dx / dist) * e.speed * dt;
+      e.y += (dy / dist) * e.speed * dt;
+      e.walkAnim += dt * 4.5;
+    } else if (dist < 46) {
+      e.x -= (dx / dist) * e.speed * 0.55 * dt;
+      e.y -= (dy / dist) * e.speed * 0.55 * dt;
+      e.walkAnim += dt * 3;
+    }
+
+    const dealToPlayer = (raw, label) => {
+      if (this.player.invuln > 0) return;
+      const st = computeStats(this.profile);
+      const dmg = Math.max(8, Math.round(raw - st.def * 0.35));
+      this.player.hp = Math.max(0, this.player.hp - dmg);
+      this.player.hitTimer = 0.22;
+      this.spawnText(this.player.x, this.player.y - 26, label ? `${label} -${dmg}` : `-${dmg}`, '#ff8078', !!label);
+      sound.playHit?.();
+    };
+
+    if (e.skillCd <= 0 && dist < 240) {
+      e.skillIdx = (e.skillIdx + 1) % 3;
+      e.skillCd = 4.2;
+      const ang = Math.atan2(dy, dx);
+      if (e.skillIdx === 0) {
+        this.spawnCrescent(e.x, e.y, ang, '#ff7b54', 58);
+        dealToPlayer(e.atk * 1.45, 'Lôi Trảm');
+      } else if (e.skillIdx === 1) {
+        this.effects.push({ type: 'arrayRing', x: this.player.x, y: this.player.y, radius: 68, color: '#78e8ff', life: 0.65, maxLife: 0.65 });
+        dealToPlayer(e.atk * 1.6, 'Kiếm Trận');
+      } else {
+        e.x = Math.max(minX, Math.min(maxX, this.player.x - (dx / dist) * 58));
+        e.y = Math.max(minY, Math.min(maxY, this.player.y - (dy / dist) * 58));
+        this.spawnCrescent(e.x, e.y, ang, '#ffd666', 48);
+        dealToPlayer(e.atk * 1.5, 'Đạp Ảnh');
+      }
+    } else if (e.atkCd <= 0 && dist < 105) {
+      e.atkCd = 1.25;
+      this.spawnCrescent(e.x, e.y, Math.atan2(dy, dx), '#ffd8a0', 36);
+      dealToPlayer(e.atk * 1.0, '');
+    }
+  }
+
+  toggleMeditate() {
+    this.player.meditating = !this.player.meditating;
+    if (this.player.meditating) {
+      this.autoHunt = false;
+      this.moveTarget = null;
+      this.player.dirMode = 'down';
+      this.onLootLog('Bắt đầu Đả Tọa hấp thụ linh khí...');
+    }
+    this.onHudSync();
+  }
+
+  toggleAutoHunt(force = null) {
+    this.autoQuestMode = false;
+    this.autoHunt = force !== null ? force : !this.autoHunt;
+    if(this.autoHunt)this._spiritArrival=null;
+    if (this.autoHunt) this.player.meditating = false;
+    this.moveTarget = null;
+    this.autoTarget = null;
+    this.autoProgress = null;
+    this.autoSkip = new Map();
+    this.navigator?.reset();
+    this.player.vx = 0; this.player.vy = 0;
+    this.onHudSync();
+  }
+
+  startAutoQuest(){
+    const q=getActiveQuest(this.profile);
+    if(!q||this.trial||this.tribulation||this.player.defeatTimer>0)return false;
+    if(this.zone.id!==q.targetZone)this.loadZone(q.targetZone,true);
+    this.toggleAutoHunt(true);
+    this.autoQuestMode=true;
+    this.questTravelAt=0;
+    this.onLootLog(`Theo chính tuyến: ${q.title}`);
+    return true;
+  }
+
+  completeQuest(result){
+    if(!result?.completed)return;
+    const q=result.completed;
+    const mats=Object.entries(q.rewardItems||{}).map(([id,n])=>`+${n} ${FORGE_MATERIALS[id]?.name||id}`).join(', ');
+    sound.playBreakthrough();
+    this.onAlert(`Hoàn thành: ${q.title} (+${q.rewardXp} Tu Vi, +${q.rewardJade} Ngọc${mats?', '+mats:''})!`);
+    this.questTravelAt=this.time+3;
+    saveProfile(this.profile);
+  }
+
+  toggleMount() {
+    if (!this.profile.mounts || !this.profile.mounts.equipped) {
+      this.onOpenModal('mounts');
+      return;
+    }
+    const wasFlying=this.isFlyingOnSword();
+    if(wasFlying){
+      const landing=this.terrainField(WALK).nearest(this.player,PLAYER_RADIUS);
+      if(!landing){this.onLootLog('Không có vị trí hạ cánh an toàn.');return;}
+      this.player.x=landing.x;this.player.y=landing.y;
+    }
+    this.profile.mounts.mounted = !wasFlying;
+    this.syncMovementCollision();
+    // Drop any cached ground/air route and momentum; the next input replans in the new mode.
+    this.player.vx=0;this.player.vy=0;
+    sound.playSkill('Phong');
+    this.spawnRing(this.player.x, this.player.y, '#ffe18a', 36);
+    this.onLootLog(this.profile.mounts.mounted ? 'Đã ngự kiếm phi hành!' : 'Đã thu hồi phi kiếm');
+    this.onHudSync();
+  }
+
+  switchDualSlot(targetSlot = null) {
+    const nextWid = switchActiveWeaponSlot(this.profile, targetSlot);
+    sound.playSkill(WEAPONS[nextWid].elem);
+    this.spawnRing(this.player.x, this.player.y, WEAPONS[nextWid].color, 44);
+    triggerDualSwitchCombo(this);
+    this.onLootLog(`Cầm lên tay: ${WEAPONS[nextWid].name}`);
+    this.onHudSync();
+  }
+
+  useDualSynergy() {
+    const st = computeStats(this.profile);
+    if (castDualSynergySkill(this, st)) this.onHudSync();
+  }
+
+  useMountSkill() {
+    const st = computeStats(this.profile);
+    if (castMountActiveSkill(this, st)) this.onHudSync();
+  }
+
+  useWingSkill() {
+    const st = computeStats(this.profile);
+    if (castWingActiveSkill(this, st)) this.onHudSync();
+  }
+
+  cycleWeapon() {
+    this.switchDualSlot();
+  }
+
+  switchWeapon(weaponId) {
+    if (!WEAPONS[weaponId]) return;
+    if (Array.isArray(this.profile.dualWeapons)) {
+      const idx = this.profile.dualWeapons.indexOf(weaponId);
+      if (idx === 0 || idx === 1) {
+        this.switchDualSlot(idx === 1 ? 'weapon2' : 'weapon');
+        return;
+      }
+    }
+    this.profile.weaponId = weaponId;
+    sound.playSkill(WEAPONS[weaponId].elem);
+    this.spawnRing(this.player.x, this.player.y, WEAPONS[weaponId].color, 40);
+    this.onLootLog(`Đổi binh khí: ${WEAPONS[weaponId].name}`);
+    this.onHudSync();
+  }
+
+  setPlayerOrientation(angle, isAttack = false) {
+    this.player.aimAngle = angle;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle); // 2D canvas: sinA > 0 là đi/nhìn XUỐNG
+    if (sinA > 0.6 && Math.abs(sinA) > Math.abs(cosA) * 1.15) {
+      this.player.dirMode = 'down';
+      this.player.facing = isAttack && cosA < -0.1 ? -1 : 1;
+    } else {
+      if (cosA > 0.05) this.player.facing = 1;
+      else if (cosA < -0.05) this.player.facing = -1;
+      this.player.dirMode = this.player.facing < 0 ? 'left' : 'right';
+    }
+  }
+
+  emitMountedFlightTrail(angle,speed=0,dash=false,attack=false){
+    const mount=this.profile.mounts;
+    if(!mount?.mounted||!mount.equipped)return;
+    const offset=attack?36:0;
+    enqueueFlightTrail(this.effects,makeFlightTrail(mount.equipped,this.player.x+Math.cos(angle)*offset,this.player.y-9+Math.sin(angle)*offset,angle,speed,mount.levels?.[mount.equipped]||1,this.player.walkPhase||0,dash));
+  }
+
+  emitWingPulse(kind='fly',angle=this.player.aimAngle||0){
+    const wing=this.profile.wings?.equipped;
+    if(!wing)return;
+    const mounted=this.profile.mounts?.mounted&&this.profile.mounts?.equipped;
+    enqueueWingPulse(this.effects,makeWingPulse(wing,this.player.x,this.player.y-(mounted?34:20),angle,kind,this.profile.wings.levels?.[wing]||1));
+    if(kind==='ultimate'||kind==='upgrade')this.player.wingUltimateTimer=.75;
+  }
+
+  triggerDash() {
+    if (this.player.dashCd > 0 || this.player.defeatTimer > 0) return;
+    this.player.meditating = false;
+
+    let dx = this.joyVec.x;
+    let dy = this.joyVec.y;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dx -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) dx += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dy -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dy += 1;
+    const mag = Math.hypot(dx, dy);
+    if (mag < 0.1) {
+      dx = Math.cos(this.player.aimAngle);
+      dy = Math.sin(this.player.aimAngle);
+    } else {
+      dx /= mag;
+      dy /= mag;
+      this.setPlayerOrientation(Math.atan2(dy, dx));
+    }
+    this.player.dashVx = dx * 520;
+    this.player.dashVy = dy * 520;
+    this.player.dashActive = 0.24;
+    this.player.dashGhostTimer = 0;
+    this.player.dashCd = 2.2;
+    this.player.invuln = 0.34;
+    trackDaily(this.profile, 'dashes', 1);
+    sound.playSlash(1.45);
+    this.spawnRing(this.player.x, this.player.y, '#7bf7eb', 34);
+    this.spawnBurstShards(this.player.x, this.player.y, '#84fff2', 7, this.player.aimAngle + Math.PI, 1.1);
+    this.emitMountedFlightTrail(Math.atan2(dy,dx),520,true);
+    this.emitWingPulse('dash',Math.atan2(dy,dx));
+  }
+
+  useBasicAttack() {
+    this.player.meditating = false;
+
+    if (this.player.atkTimer > 0 || this.player.defeatTimer > 0) return;
+    this._spiritArrival=null;
+    const st = computeStats(this.profile);
+    const target = this.findTarget(st.weapon.range + 55);
+
+    if (target) {
+      const ang = Math.atan2(target.y - this.player.y, target.x - this.player.x);
+      this.setPlayerOrientation(ang, true);
+      const dist = Math.hypot(target.x - this.player.x, target.y - this.player.y);
+      if (dist > st.weapon.range) {
+        this.moveTarget = { x: target.x, y: target.y };
+        return;
+      }
+    }
+
+    this.player.atkTimer = st.weapon.atkCd;
+    this.player.atkAnim = 1;
+    sound.playWeaponAttack(st.weapon.id, 1.05);
+
+    const ang = this.player.aimAngle;
+    this.emitMountedFlightTrail(ang,280,false,true);
+    this.emitWingPulse('attack',ang);
+    if (st.weapon.range >= 140) {
+      if (target) {
+        this.projectiles.push({
+          weaponId: st.weapon.id,
+          x: this.player.x + Math.cos(ang) * 14,
+          y: this.player.y - 10 + Math.sin(ang) * 10,
+          targetId: target.id,
+          speed: 480,
+          dmg: st.atk,
+          color: st.weapon.color,
+          radius: 6,
+          angle: ang
+        });
+      } else {
+        this.spawnCrescent(this.player.x + Math.cos(ang) * 28, this.player.y - 6 + Math.sin(ang) * 28, ang, st.weapon.color, 26);
+      }
+    } else {
+      const hitX = target ? target.x : this.player.x + Math.cos(ang) * 34;
+      const hitY = target ? target.y - 8 : this.player.y - 8 + Math.sin(ang) * 34;
+      this.spawnCrescent(hitX, hitY, ang, st.weapon.color, 34);
+      this.spawnBurstShards(hitX, hitY, st.weapon.color, 6, ang, 1.4);
+      if (target) this.damageEnemy(target, st.atk, st);
+    }
+
+    if (addWeaponHit(this.profile, this.profile.weaponId)) {
+      this.onLootLog(`Thuần thục ${st.weapon.name} tăng lên Tầng ${this.profile.mastery[this.profile.weaponId].level}!`);
+    }
+  }
+
+  getSkillCooldown(skillId){return this.skillCooldowns[skillId]||0;}
+  skillCooldownAt(i){const skill=skillAtSlot(this.profile,i);return skill?this.getSkillCooldown(skill.id):0;}
+  clearSkillCooldowns(){this.skillCooldowns=Object.create(null);}
+  useSkill(hudSlot) {
+    if (skillControlBlocked(this.player)) return;
+    this.player.meditating = false;
+
+    const st = computeStats(this.profile);
+    const skill = skillAtSlot(this.profile,hudSlot);
+    if (!skill) return;
+    const slotIdx=st.weapon.skills.findIndex(s=>s.id===skill.id);
+    if (!skillUnlocked(this.profile,skill)) { this.onAlert("Cần "+skillRequirement(skill)); return; }
+    if (this.getSkillCooldown(skill.id) > 0) return;
+    if (this.player.mp < skill.mp) {
+      this.spawnText(this.player.x, this.player.y - 26, 'Thiếu Linh Lực', '#73c6ff');
+      return;
+    }
+
+    this._spiritArrival=null;
+    this.player.castLock = skill.legend ? .38+skill.legend*.08 : .22;
+    const empowered = slotIdx >= 3 && this.combo >= 6;
+    if (empowered) {
+      st.skillDmgMult *= 1.35;
+      this.combo = 0;
+      this.spawnText(this.player.x,this.player.y-56,'BẠO PHÁT +35%','#ffdb85',true);
+      this.spawnRing(this.player.x,this.player.y,'#ffdb85',65);
+    }
+    this.player.mp -= skill.mp;
+    this.skillCooldowns[skill.id] = Number((skill.cd * st.cdMult).toFixed(2));
+    this.player.atkAnim = 1;
+    this.effects.push({type:'impact',x:this.player.x,y:this.player.y-8,color:skill.color,radius:slotIdx===3?75:42,life:.48,maxLife:.48});
+    trackDaily(this.profile, 'skills', 1);
+    sound.playSkill(st.weapon.elem);
+
+    const target = this.findTarget(skill.radius + 95);
+    if (target) {
+      this.setPlayerOrientation(Math.atan2(target.y - this.player.y, target.x - this.player.x), true);
+    }
+    const ang = this.player.aimAngle;
+    this.emitMountedFlightTrail(ang,380,true,true);
+    this.emitWingPulse('ultimate',ang);
+
+    if (skill.type === "advanced") {
+      castAdvanced(this,st,skill,target,ang);
+      addWeaponHit(this.profile,this.profile.weaponId);
+      this.onHudSync();
+      return;
+    }
+
+    enqueueSkillVfx(this,skillVfxForCast(this,st.weapon,skill,slotIdx,target,ang));
+    if(slotIdx>=3)this.spawnText(this.player.x,this.player.y-58,skill.name,skill.color,true);
+
+    // Heal / shield skills
+    if (skill.healPct) {
+      const heal = Math.round(st.maxHp * skill.healPct);
+      this.player.hp = Math.min(st.maxHp, this.player.hp + heal);
+      this.spawnText(this.player.x, this.player.y - 34, `+${heal}`, '#68ffa6');
+      this.spawnRing(this.player.x, this.player.y, skill.color, 48);
+      for (let i = 0; i < 10; i++) {
+        this.effects.push({
+          type: 'shard',
+          x: this.player.x + (Math.random() * 34 - 17),
+          y: this.player.y + 8,
+          vx: (Math.random() - 0.5) * 26,
+          vy: -65 - Math.random() * 45,
+          color: '#7cffcb',
+          size: 4,
+          life: 0.65,
+          maxLife: 0.65
+        });
+      }
+      if (skill.type === 'heal') {
+        this.onHudSync();
+        return;
+      }
+    }
+
+    const originX = target ? target.x : this.player.x + Math.cos(ang) * 70;
+    const originY = target ? target.y : this.player.y + Math.sin(ang) * 70;
+
+      if (skill.type === 'proj') {
+      if (target) {
+        const count = slotIdx === 2 ? 3 : 1;
+        for (let c = 0; c < count; c++) {
+          const spread = (c - (count - 1) / 2) * 0.22;
+          this.projectiles.push({
+          weaponId: st.weapon.id,
+            x: this.player.x + Math.cos(ang + spread) * 14,
+            y: this.player.y - 10 + Math.sin(ang + spread) * 10,
+            targetId: target.id,
+            speed: 560,
+            dmg: st.atk * (skill.power / count) * st.skillDmgMult,
+            color: skill.color,
+            radius: 9,
+            angle: ang + spread,
+            slow: skill.slow || 0,
+            isSkill: true
+          });
+        }
+      } else {
+        this.spawnCrescent(originX, originY, ang, skill.color, 40);
+        this.spawnBurstShards(originX, originY, skill.color, 10, ang, 1.5);
+      }
+    } else if (skill.type === 'cone') {
+      this.enemies.forEach((e) => {
+        if (e.dead) return;
+        const d = Math.hypot(e.x - originX, e.y - originY);
+        if (d <= skill.radius) this.damageEnemy(e, st.atk * skill.power * st.skillDmgMult, st, true);
+      });
+    } else if (skill.type === 'lightning') {
+      this.shake = 6;
+      this.enemies.forEach((e) => {
+        if (e.dead) return;
+        const d = Math.hypot(e.x - originX, e.y - originY);
+        if (d <= skill.radius) {
+          if (skill.slow) e.slowTimer = Math.max(e.slowTimer, skill.slow);
+          this.damageEnemy(e, st.atk * skill.power * st.skillDmgMult, st, true);
+        }
+      });
+    } else {
+      const isUlt = slotIdx === 3;
+      const aoeX = isUlt ? originX : this.player.x;
+      const aoeY = isUlt ? originY : this.player.y;
+      if (isUlt) this.shake = 7;
+      this.enemies.forEach((e) => {
+        if (e.dead) return;
+        const d = Math.hypot(e.x - aoeX, e.y - aoeY);
+        if (d <= skill.radius) {
+          if (skill.slow) e.slowTimer = Math.max(e.slowTimer, skill.slow);
+          this.damageEnemy(e, st.atk * skill.power * st.skillDmgMult, st, true);
+        }
+      });
+    }
+
+    addWeaponHit(this.profile, this.profile.weaponId);
+    this.onHudSync();
+  }
+
+  startBreakthrough() {
+    if (this.trial) { this.onAlert('Hãy hoàn tất hoặc rời phụ bản trước khi độ kiếp.'); return; }
+    const curRealm = REALMS[this.profile.realmIdx];
+    const nextRealm = REALMS[this.profile.realmIdx + 1];
+    if (!nextRealm) {
+      this.onAlert('Đạo hữu đã đạt đỉnh phong cảnh giới!');
+      return;
+    }
+    if (this.profile.xp < curRealm.xpCap) {
+      this.onAlert(`Cần thêm ${curRealm.xpCap - this.profile.xp} Tu Vi để đột phá!`);
+      return;
+    }
+    if (this.tribulation) return;
+
+    if (!curRealm.tribulation) {
+      this.completeBreakthrough();
+      return;
+    }
+
+    this.autoHunt = false;
+    this.player.meditating = false;
+
+    const hasPill = (this.profile.items.breakthroughPill || 0) > 0;
+    if (hasPill) this.profile.items.breakthroughPill -= 1;
+
+    this.tribulation = {
+      timer: 9.0,
+      spawnTimer: 0.4,
+      strikes: [],
+      shield: hasPill ? 0.55 : 1.0
+    };
+    sound.playThunder();
+    this.onAlert(
+      hasPill
+        ? 'ĐỘ KIẾP! Trúc Cơ Đan hộ thể — Né vòng sét trong 9 giây!'
+        : 'ĐỘ KIẾP! Hãy di chuyển & Đạp Vân né Thiên Lôi trong 9 giây!'
+    );
+  }
+
+  completeBreakthrough() {
+    const cur = REALMS[this.profile.realmIdx];
+    if (!REALMS[this.profile.realmIdx + 1]) return;
+    this.profile.xp = Math.max(0, this.profile.xp - cur.xpCap);
+    this.profile.realmIdx += 1;
+    const st = computeStats(this.profile);
+    this.player.hp = st.maxHp;
+    this.player.mp = st.maxMp;
+    sound.playBreakthrough();
+    this.spawnRing(this.player.x, this.player.y, '#ffe675', 95);
+    this.spawnText(this.player.x, this.player.y - 45, `ĐỘT PHÁ: ${st.realm.name}!`, '#ffe675', true);
+    this.onAlert(`Chúc mừng Đạo hữu đột phá thành công lên ${st.realm.name}!`);
+    saveProfile(this.profile);
+    this.onHudSync();
+  }
+
+  handleTapCanvas(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const wx = sx / (this.zoom||1) + this.camera.x;
+    const wy = sy / (this.zoom||1) + this.camera.y;
+
+    this.player.meditating = false;
+
+    if (this.zone.garden && handleGardenClick(this, wx, wy)) {
+      return;
+    }
+
+    if (this.zone.id === 'village' && Math.hypot(ARENA_ENTRY.x - wx, ARENA_ENTRY.y - wy) < 46) {
+      this.onOpenModal('arena');
+      return;
+    }
+
+    if (Array.isArray(this.otherPlayers)) {
+      for (const op of this.otherPlayers) {
+        if (Math.hypot((op.x || 0) - wx, (op.y || 0) - wy) < 38) {
+          this._inspectPlayer = op;
+          this.onOpenModal?.('inspectPlayer');
+          return;
+        }
+      }
+    }
+
+    for (const npc of this.zone.npcs) {
+      if (Math.hypot(npc.x - wx, npc.y - wy) < 36) {
+        if (this.zone.id === 'village') {
+          this._activeNpcId = npc.id;
+          this.onOpenModal('npc');
+        } else {
+          this.onOpenModal(npc.modal);
+        }
+        return;
+      }
+    }
+
+    for (const h of this.herbs) {
+      if (h.respawn <= 0 && Math.hypot(h.x - wx, h.y - wy) < 32) {
+        this.moveTarget = { x: h.x, y: h.y, herbId: h.id };
+        return;
+      }
+    }
+
+    for (const d of this.drops) {
+      if (Math.hypot(d.x - wx, d.y - wy) < 30) {
+        this.moveTarget = { x: d.x, y: d.y };
+        return;
+      }
+    }
+
+    for (const e of this.enemies) {
+      if (!e.dead && Math.hypot(e.x - wx, e.y - wy) < (e.boss ? 44 : 32)) {
+        this.targetEnemyId = e.id;
+        this.moveTarget = { x: e.x, y: e.y };
+        return;
+      }
+    }
+
+    this.targetEnemyId = null;
+    this.moveTarget = { x: wx, y: wy };
+    this.spawnRing(wx, wy, 'rgba(125,249,255,0.65)', 14);
+  }
+
+  findTarget(maxRange = 280, predicate = null) {
+    if (this.targetEnemyId) {
+      const e = this.enemies.find((x) => x.id === this.targetEnemyId && !x.dead);
+      if (e && (!predicate || predicate(e)) && Math.hypot(e.x - this.player.x, e.y - this.player.y) <= maxRange) {
+        return e;
+      }
+    }
+    let best = null;
+    let bestDist = maxRange;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (predicate && !predicate(e)) continue;
+      const d = Math.hypot(e.x - this.player.x, e.y - this.player.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  damageEnemy(e, rawDmg, st, isSkill = false) {
+    if (e.dead) return;
+    const isCrit = Math.random() * 100 < st.crit;
+    const comboBonus = 1 + Math.min(this.combo || 0, 10) * .025;
+    const penMult = 1 + (st.armorPen || 0) * 0.008;
+    const baseCritMult = st.critMult || 1.65;
+    const critMult = isCrit ? Math.max(1.15, baseCritMult - (e.critResist || 0) * (baseCritMult - 1)) : 1;
+    const defMit = Math.max(0, (e.def || 0) * (1 - (st.armorPen || 0) / 100)) * 0.25;
+    const bossMit = 1 - Math.min(0.65, e.dmgRed || 0);
+    const dmg = Math.max(8 * STAT_SCALE, Math.round(Math.max(1, rawDmg - defMit) * penMult * bossMit * comboBonus * critMult * (0.94 + Math.random() * 0.12)));
+    this.combo = Math.min(99, (this.combo || 0)+1);
+    this.comboTimer = 3.5;
+    this.effects.push({type:'impact',x:e.x,y:e.y-8,color:isCrit?'#ffe69c':st.weapon.color,radius:isCrit?35:23,life:.26,maxLife:.26});
+    if (isCrit) this.shake = Math.max(this.shake, 4);
+    e.hp -= dmg;
+    e.hitFlash = 0.16;
+    if (isSkill && st.lifesteal > 0) {
+      const leach = Math.max(4, Math.round(dmg * st.lifesteal));
+      this.player.hp = Math.min(st.maxHp, this.player.hp + leach);
+    }
+    sound.playHit(isCrit);
+    this.spawnText(
+      e.x + (Math.random() * 18 - 9),
+      e.y - 26,
+      isCrit ? `${formatNumber(dmg)}!` : `${formatNumber(dmg)}`,
+      isCrit ? '#ffd95e' : '#ffffff',
+      isCrit
+    );
+
+    if (e.hp <= 0) {
+      e.hp = 0;
+      e.dead = true;
+      e.deathAnim = .7;
+      e.cast = null;
+      e.respawn = this.trial ? 9999 : e.boss ? 14 : 3.2;
+      this.profile.kills += 1;
+      if(this.zone.frontier){this.profile.beastKills ||= {};this.profile.beastKills[e.kind]=(this.profile.beastKills[e.kind]||0)+1;}
+      trackDaily(this.profile, 'kills', 1);
+      if (this.profile.sect?.id) {
+        const sc = addSectContribution(this.profile, e.boss ? 8 : 1);
+        if (sc.leveled) this.onLootLog(`Tông Môn thăng lên Lv.${sc.level}!`);
+      }
+      this.profile.xp += e.xp;
+      sound.playPickup();
+      this.spawnBurstShards(e.x, e.y - 10, '#8bf7eb', 8, 0, Math.PI * 2);
+      this.spawnText(e.x, e.y - 42, `+${e.xp} Tu Vi`, '#8bf7eb');
+
+      // Spawn physical bouncing loot drops on the ground!
+      const dropBonus = (this.getCurrentWeather && this.getCurrentWeather().dropBonus) || 0;
+      if(e.jade>0) this.spawnDrop({ x: e.x, y: e.y, kind: 'jade', amount: e.jade });
+      if (this.zone.expansion && e.lootTableId) {
+        const firstKill = e.boss && this.profile.beastKills?.[e.kind] === 1;
+        const rolls = rollNextLoot(e.lootTableId, { firstKill, dropBonus });
+        let spread = 0;
+        for (const r of rolls) {
+          const ox = (spread % 3 - 1) * 18;
+          const oy = Math.floor(spread / 3) * 18;
+          spread++;
+          if (r.kind === 'gear') {
+            const gear = rollGear(Math.max(1, Math.floor(e.lv / 2)), r.rarity);
+            this.spawnDrop({ x: e.x + ox, y: e.y + oy, kind: 'gear', gear });
+          } else {
+            this.spawnDrop({ x: e.x + ox, y: e.y + oy, kind: 'item', itemId: r.itemId, amount: r.amount });
+          }
+        }
+        if (firstKill) this.onLootLog('Lần đầu chinh phục ' + e.name + ' · Bảo rương Tiên Lộ!');
+      } else {
+        if (e.boss || Math.random() < (0.45 + dropBonus)) {
+          const gear = rollGear(Math.max(1, Math.floor(e.lv / 2)), e.boss ? (this.zone.spirit?3:2) + Math.floor(Math.random() * 2) : null);
+          this.spawnDrop({ x: e.x, y: e.y, kind: 'gear', gear });
+        }
+        if(this.zone.spirit&&e.boss){
+          this.spawnDrop({x:e.x-18,y:e.y,kind:'item',itemId:'iron',amount:3});
+          this.spawnDrop({x:e.x+18,y:e.y,kind:'item',itemId:'sand',amount:2});
+          if(this.profile.beastKills[e.kind]===1){this.spawnDrop({x:e.x,y:e.y+22,kind:'item',itemId:'chest',amount:1});this.onLootLog('Lần đầu chinh phục '+e.name+' · Bảo rương Linh Giới!');}
+        }
+        if(e.boss&&!this.trial){
+          for(const [itemId,amount] of Object.entries(forgeBossRewards(this.zone)))this.spawnDrop({x:e.x,y:e.y,kind:'item',itemId,amount});
+        }
+        if (e.boss || Math.random() < 0.35) {
+          const itemId = e.boss ? 'feather' : Math.random() < 0.7 ? 'hpPot' : 'feather';
+          this.spawnDrop({ x: e.x, y: e.y, kind: 'item', itemId, amount: 1 });
+        }
+      }
+
+      const qKind = e.kind === 'bear' && e.boss ? 'bearBoss' : e.kind;
+      const qRes = this.trial ? null : advanceQuestProgress(this.profile, qKind,this.zone.id);
+      this.completeQuest(qRes);
+
+      // Check Trial Clear (Trấn Ma Tháp / Yêu Vương)
+      if (this.trial && this.enemies.every((x) => x.dead)) {
+        if (this.trial.mode === 'dungeon') {
+          const t = this.trial;
+          if (t.wave < DUNGEON.waves.length-1) {
+            t.wave++;
+            t.waveDelay = 1.8;
+            this.player.hp = Math.min(st.maxHp,this.player.hp+st.maxHp*.18);
+            this.player.mp = Math.min(st.maxMp,this.player.mp+st.maxMp*.24);
+            this.onAlert('Hoàn thành đợt! Chuẩn bị đợt '+(t.wave+1)+'/3.');
+          } else {
+            this.profile.jade += DUNGEON.reward.jade;
+            this.profile.items.iron = (this.profile.items.iron||0)+DUNGEON.reward.iron;
+            this.profile.items.sand = (this.profile.items.sand||0)+DUNGEON.reward.sand;
+            this.profile.dungeonClears = (this.profile.dungeonClears||0)+1;
+            this.autoHunt = false;
+            this.trial = null;
+            saveProfile(this.profile);
+            sound.playBreakthrough();
+            this.onAlert('Vượt Cổ Mộ Tàng Kiếm! +160 Ngọc, +3 Huyền Thiết, +2 Minh Vân Sa.');
+          }
+        } else if (this.trial.mode === 'tower') {
+          const cleared = this.trial.floor;
+          this.profile.towerFloor = cleared + 1;
+          this.profile.items.iron = (this.profile.items.iron || 0) + 1;
+          trackDaily(this.profile, 'tower', 1);
+          if (this.profile.sect?.id) {
+            const sc = addSectContribution(this.profile, 10);
+            if (sc.leveled) this.onLootLog(`Tông Môn thăng lên Lv.${sc.level}!`);
+          }
+          this.player.hp = Math.min(st.maxHp, this.player.hp + Math.round(st.maxHp * 0.3));
+          this.player.mp = Math.min(st.maxMp, this.player.mp + Math.round(st.maxMp * 0.3));
+          this.trial = null;
+          sound.playBreakthrough();
+          this.onAlert(`Vượt Trấn Ma Tháp Tầng ${cleared}! (+1 Huyền Thiết, hồi 30% Sinh/Linh Lực)`);
+        } else if (this.trial.mode === 'worldboss') {
+          this.profile.items.iron = (this.profile.items.iron || 0) + 3;
+          this.profile.items.sand = (this.profile.items.sand || 0) + 2;
+          this.trial = null;
+          sound.playBreakthrough();
+          this.onAlert('Hạ gục Yêu Vương Phụ Giang Huyền Ngoan! (+3 Huyền Thiết, +2 Minh Văn Sa)');
+        }
+      }
+      this.onHudSync();
+    }
+  }
+
+  spawnRing(x, y, color, radius) {
+    this.effects.push({ type: 'ring', x, y, color, radius, life: 0.34, maxLife: 0.34 });
+  }
+
+  spawnDrop({ x, y, kind, gear = null, itemId = null, amount = 1 }) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 45 + Math.random() * 55;
+    this.drops.push({
+      x,
+      y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      z: 6,
+      vz: 145 + Math.random() * 55,
+      age: 0,
+      kind,
+      gear,
+      itemId,
+      amount
+    });
+  }
+
+  collectDrop(d) {
+    sound.playPickup();
+    if (d.kind === 'jade') {
+      this.profile.jade += d.amount;
+      this.spawnText(this.player.x, this.player.y - 36, `+${d.amount} Linh Ngọc`, '#88fff0', false, 'loot');
+      this.onLootLog(`Nhặt: Linh Ngọc +${d.amount}`);
+    } else if (d.kind === 'gear' && d.gear) {
+      const cap = this.profile.bagCapacity || 60;
+      if (this.profile.bag.length < cap) {
+        this.profile.bag.push(d.gear);
+        this.spawnText(this.player.x, this.player.y - 40, d.gear.name, '#ffe280', d.gear.rarityIdx >= 2, 'loot');
+        this.onLootLog(`Nhặt trang bị: ${d.gear.name} [${d.gear.rarityName}]`);
+      } else {
+        this.profile.jade += 4;
+        this.onLootLog('Túi đầy, tự động hóa +4 Linh Ngọc');
+      }
+    } else if (d.kind === 'item') {
+      this.profile.items[d.itemId] = (this.profile.items[d.itemId] || 0) + d.amount;
+      const itemLabels = {
+        feather: 'Vũ Linh',
+        hpPot: 'Hồi Xuân Đan',
+        mpPot: 'Hồi Linh Đan',
+        iron: 'Huyền Thiết',
+        sand: 'Minh Văn Sa',
+        chest: 'Bảo Rương'
+      };
+      const label = FORGE_MATERIALS[d.itemId]?.name || itemLabels[d.itemId] || 'Vật Phẩm';
+      this.spawnText(this.player.x, this.player.y - 36, `+${d.amount} ${label}`, '#7effb0', false, 'loot');
+      this.onLootLog(`Nhặt: ${label} +${d.amount}`);
+    }
+    this.onHudSync();
+  }
+
+  spawnCrescent(x, y, angle, color, radius = 32) {
+    this.effects.push({ type: 'crescent', x, y, angle, color, radius, life: 0.24, maxLife: 0.24 });
+  }
+
+  spawnBurstShards(x, y, color, count, baseAngle = 0, spread = Math.PI * 2) {
+    for (let i = 0; i < count; i++) {
+      const a = baseAngle + (Math.random() - 0.5) * spread;
+      const spd = 110 + Math.random() * 140;
+      this.effects.push({
+        type: 'shard',
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        color,
+        size: 4 + Math.random() * 3,
+        life: 0.28 + Math.random() * 0.14,
+        maxLife: 0.42
+      });
+    }
+  }
+
+  spawnText(x, y, text, color = '#fff', big = false, kind = 'combat') {
+    this.texts.push({ x, y, text, color, big, kind, life: 0.85, vy: -34 });
+  }
+
+  feedbackPowerGain(ev){
+    const p=this.player,fmt=formatNumber;
+    this.spawnRing(p.x,p.y-8,'#ffe28e',72);this.spawnRing(p.x,p.y,'#91ffe2',45);
+    this.effects.push({type:'powerGain',x:p.x,y:p.y-8,color:'#ffdf83',life:1.35,maxLife:1.35});
+    for(let i=0;i<18;i++){const a=i*Math.PI*2/18;this.effects.push({type:'shard',x:p.x+Math.cos(a)*18,y:p.y+Math.sin(a)*12-8,vx:Math.cos(a)*(35+i%3*12),vy:-44-Math.random()*55,color:i%3?'#ffe5a3':'#73ffe1',size:3+i%2,life:1.05,maxLife:1.05});}
+    this.texts.push({x:p.x,y:p.y-55,text:`+${fmt(ev.delta)} Lực Chiến ▲`,color:'#ffe8a4',big:true,powerGain:true,life:1.85,vy:-22});
+    sound.playPowerGain();this.onPowerGain?.(ev);
+  }
+
+  getCurrentWeather() {
+    return WEATHER_CYCLE[this.weatherIdx] || WEATHER_CYCLE[0];
+  }
+
+  getNextWeather() {
+    return WEATHER_CYCLE[(this.weatherIdx + 1) % WEATHER_CYCLE.length];
+  }
+
+  update(dt) {
+    this.time += dt;
+    this._dualComboTimer = Math.max(0, (this._dualComboTimer || 0) - dt);
+    this._dualComboCd = Math.max(0, (this._dualComboCd || 0) - dt);
+    this._dualSynergyCd = Math.max(0, (this._dualSynergyCd || 0) - dt);
+    this._mountSkillCd = Math.max(0, (this._mountSkillCd || 0) - dt);
+    this._wingSkillCd = Math.max(0, (this._wingSkillCd || 0) - dt);
+    this._wingBuffTimer = Math.max(0, (this._wingBuffTimer || 0) - dt);
+    this.tickArenaMatch(dt);
+    this.syncMovementCollision();
+    this.weatherTimer -= dt;
+    if (this.weatherTimer <= 0) {
+      this.weatherTimer = 90;
+      this.weatherIdx = (this.weatherIdx + 1) % WEATHER_CYCLE.length;
+      if (this.weatherIdx === 0 || this.weatherIdx === 2) this.isNight = !this.isNight;
+      const wNow = this.getCurrentWeather();
+      this.onLootLog(`Thiên tượng chuyển sang: ${wNow.name} (${wNow.buffDesc})`);
+    }
+    const wNow = this.getCurrentWeather();
+    const st = computeStats(this.profile);
+    const powerEvent=this.powerTracker?.observe(st.cp,this.time);if(powerEvent)this.feedbackPowerGain(powerEvent);
+    this.gearPrompts?.scan(this.profile,this.time);
+    st.moveSpd = Math.round(st.moveSpd * wNow.spdMult * ((this._wingBuffTimer || 0) > 0 ? 1.35 : 1));
+    const comboMult = (this._dualComboTimer || 0) > 0 ? 1.18 : 1;
+    st.atk = Math.round(st.atk * wNow.atkMult * comboMult);
+    st.skillDmgMult *= wNow.skillMult * comboMult;
+    st.crit = Math.min(80, st.crit + wNow.critAdd);
+    tickSectCompanions(this, st, dt);
+
+    // Cooldowns
+    this.player.atkTimer = Math.max(0, this.player.atkTimer - dt);
+    this.player.atkAnim = Math.max(0, this.player.atkAnim - dt * 3.3);
+    this.player.dashCd = Math.max(0, this.player.dashCd - dt);
+    this.player.invuln = Math.max(0, this.player.invuln - dt);
+    this.player.hitTimer = Math.max(0, this.player.hitTimer - dt);
+    for(const id of Object.keys(this.skillCooldowns)){const remaining=this.skillCooldowns[id]-dt;if(remaining<=0)delete this.skillCooldowns[id];else this.skillCooldowns[id]=remaining;}
+    for(const timer of ['stunTimer','silenceTimer','freezeTimer'])if(this.player[timer]>0)this.player[timer]=Math.max(0,this.player[timer]-dt);
+    this.shake = Math.max(0, this.shake - dt * 20);
+    this.player.castLock = Math.max(0,(this.player.castLock||0)-dt);
+    if(this.testOptions&&isAdminTestMode()){
+      if(this.testOptions.god){this.player.hp=st.maxHp;this.player.invuln=.35;this.player.defeatTimer=0;}
+      if(this.testOptions.energy)this.player.mp=st.maxMp;
+      if(this.testOptions.cooldowns){this.clearSkillCooldowns();this.player.dashCd=0;}
+    }
+    this.comboTimer = Math.max(0,this.comboTimer-dt);
+    if (!this.comboTimer) this.combo=0;
+
+    if (this.player.defeatTimer > 0) {
+      this.player.defeatTimer = Math.max(0, this.player.defeatTimer - dt);
+      this.player.vx = 0;
+      this.player.vy = 0;
+      this.player.isMoving = false;
+      if (this.player.defeatTimer <= 0) {
+        this.player.hp = st.maxHp;
+        this.player.mp = st.maxMp;
+        this.returnToVillage();
+        this.onAlert('Trọng thương! Đã được truyền tống về Làng Thê Hà.');
+      }
+      return;
+    }
+
+    // Natural regen / Meditation (boosted by Spirit Rain weather)
+    const mpRegen = (this.player.meditating ? st.maxMp * 0.14 : 3.5) * wNow.mpRegenMult;
+    const hpRegen = (this.player.meditating ? st.maxHp * 0.09 : (this.zone.safe ? st.maxHp * 0.05 : 2)) * (st.hpRegenMult || 1);
+    this.player.mp = Math.min(st.maxMp, this.player.mp + mpRegen * dt);
+    this.player.hp = Math.min(st.maxHp, this.player.hp + hpRegen * dt);
+
+    if (this.player.meditating) {
+      this.player.meditateTick += dt;
+      if (this.player.meditateTick >= 1.2) {
+        this.player.meditateTick = 0;
+        const gain = 12 + this.profile.realmIdx * 8;
+        this.profile.xp += gain;
+        this.spawnText(this.player.x, this.player.y - 34, `+${gain} Tu Vi`, '#8bf7eb');
+      }
+    }
+
+    // Auto-potion (independent HP & MP thresholds, tiers, auto-buy & 3s cooldown)
+    this.lastStats = st;
+    tickAutoHeal(this, st, dt);
+
+    // Auto-hunt avoids charged boss attacks when dash is available; manual movement stays authoritative.
+    if(this.autoHunt && this.player.dashCd<=0 && this.player.dashActive<=0 && !this.keys.size && Math.hypot(this.joyVec.x,this.joyVec.y)<.1){
+      const threat=this.enemies.find(e=>e.boss&&!e.dead&&e.cast&&e.cast.left<.32&&threatHits(e.cast,this.player.x,this.player.y,8));
+      if(threat){
+        const area=threatAreas(threat.cast).sort((a,b)=>Math.hypot(this.player.x-a.x,this.player.y-a.y)-Math.hypot(this.player.x-b.x,this.player.y-b.y))[0];
+        const dx=this.player.x-area.x,dy=this.player.y-area.y;
+        const angle=Math.hypot(dx,dy)>4?Math.atan2(dy,dx):Math.atan2(this.player.y-threat.y,this.player.x-threat.x);
+        this.setPlayerOrientation(angle,true); this.triggerDash();
+      }
+    }
+    // Auto-Hunt & Auto-Quest AI
+    const manual = Math.hypot(this.joyVec.x,this.joyVec.y)>.08 || [...this.keys].some(k=>['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k));
+    if (this.autoHunt && !manual && !this.tribulation && this.player.dashActive<=0) {
+      const q = getActiveQuest(this.profile);
+      const hasLivingMobs = this.enemies.some((e) => !e.dead);
+      const routePending=this.autoQuestMode&&!this.trial&&(!q||q.targetZone!==this.zone.id);
+      // Chỉ tự động dịch chuyển sang map nhiệm vụ khi đang ở thôn an toàn hoặc map hiện tại không có quái (không thoát khỏi thí luyện)
+      if(routePending){
+        this.moveTarget=null;this.targetEnemyId=null;
+        if(this.time>=this.questTravelAt){
+          if(q)this.loadZone(q.targetZone,true);
+          else {this.toggleAutoHunt(false);this.onAlert('Hoàn thành toàn bộ Thiên Lộ Phi Thăng!');}
+        }
+      } else if (!this.trial && !this.zone.arena && q && q.targetZone !== this.zone.id && (this.zone.safe || !hasLivingMobs)) {
+        this.loadZone(q.targetZone, true);
+      } else {
+        let movingToHerb = false;
+        if (q && q.targetKind === 'herb' && q.targetZone === this.zone.id) {
+          let bestHerb = null;
+          let bestHDist = Infinity;
+          for (const h of this.herbs) {
+            if (h.respawn > 0 || (this.autoSkip.get(h.id)||0)>this.time) continue;
+            const hd = Math.hypot(h.x - this.player.x, h.y - this.player.y);
+            if (hd < bestHDist) {
+              bestHDist = hd;
+              bestHerb = h;
+            }
+          }
+          if (bestHerb) {
+            this.moveTarget = { x: bestHerb.x, y: bestHerb.y, herbId: bestHerb.id };
+            movingToHerb = true;
+            this.targetEnemyId = null;
+            this.autoTarget = bestHerb.id;
+          }
+        }
+
+        if (!movingToHerb) {
+          const matchQuest = (e) => q && q.targetZone === this.zone.id && (e.kind === q.targetKind || (q.targetKind === 'bearBoss' && e.kind==='bear' && e.boss));
+          const available = e => (this.autoSkip.get(e.id)||0)<=this.time;
+          const preferred = q && q.targetZone === this.zone.id ? this.findTarget(9999, e=>available(e)&&matchQuest(e)) : null;
+          const target = preferred || this.findTarget(9999, available);
+          if (target) {
+            this.targetEnemyId = target.id;
+            const dist = Math.hypot(target.x - this.player.x, target.y - this.player.y);
+            const sameTarget = this.autoTarget === target.id;
+            this.autoTarget = target.id;
+            const chaseRange = st.weapon.range * (sameTarget && this.autoFighting ? .98 : .82);
+            if (dist > chaseRange) {
+              this.autoFighting = false;
+              this.moveTarget = { x: target.x, y: target.y };
+            } else {
+              this.moveTarget = null;
+              this.autoFighting = true;
+              this.player.vx = 0; this.player.vy = 0;
+              this.setPlayerOrientation(Math.atan2(target.y - this.player.y, target.x - this.player.x), true);
+              const ordered=Array.from({length:SLOT_COUNT},(_,idx)=>idx).sort((a,b)=>st.weapon.skills.indexOf(skillAtSlot(this.profile,b))-st.weapon.skills.indexOf(skillAtSlot(this.profile,a)));
+              const readySkill = ordered.find((idx) => {
+                const sk = skillAtSlot(this.profile,idx);
+                if (!sk || !skillUnlocked(this.profile,sk)) return false;
+                if ((sk.type==="advanced" && sk.form==="guard" || sk.type === "heal") && this.player.hp >= st.maxHp * .85) return false;
+                if (sk.type === 'heal' && this.player.hp >= st.maxHp * 0.85) return false;
+                return this.getSkillCooldown(sk.id) <= 0 && this.player.mp >= sk.mp;
+              });
+              if (readySkill !== undefined) this.useSkill(readySkill);
+              else this.useBasicAttack();
+            }
+          } else {
+            this.moveTarget = null; this.autoTarget = null; this.targetEnemyId = null; this.autoFighting = false;
+          }
+        }
+      }
+    }
+
+    const movementField=this.syncMovementCollision();
+    // Smooth 8-Way Movement Physics
+    let ix = this.joyVec.x;
+    let iy = this.joyVec.y;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iy -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iy += 1;
+
+    if (Math.hypot(ix, iy) > 0.1) {
+      this.moveTarget = null;
+      this.player.meditating = false;
+    }
+
+    let desiredVx = 0;
+    let desiredVy = 0;
+
+    if (this.player.dashActive > 0) {
+      this.player.dashActive -= dt;
+      desiredVx = this.player.dashVx;
+      desiredVy = this.player.dashVy;
+      this.player.vx = desiredVx;
+      this.player.vy = desiredVy;
+
+      this.player.dashGhostTimer -= dt;
+      if (this.player.dashGhostTimer <= 0) {
+        this.player.dashGhostTimer = 0.045;
+        this.effects.push({
+          type: 'afterimage',
+          x: this.player.x,
+          y: this.player.y,
+          dirMode: this.player.dirMode,
+          facing: this.player.facing,
+          aimAngle: this.player.aimAngle,
+          life: 0.24,
+          maxLife: 0.24
+        });
+      }
+    } else {
+      if (Math.hypot(ix, iy) > 0.08) {
+        const m = Math.hypot(ix, iy);
+        desiredVx = (ix / m) * st.moveSpd;
+        desiredVy = (iy / m) * st.moveSpd;
+      } else if (this.moveTarget) {
+        const dx = this.moveTarget.x - this.player.x;
+        const dy = this.moveTarget.y - this.player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 10) {
+          if(!this.navigator || this.navigator.field!==movementField) this.navigator=new Navigator(this.zone,this.obstacles,movementField.mode,movementField);
+          const point=this.navigator.next(this.player,this.moveTarget,this.time);
+          if(point){
+            const px=point.x-this.player.x,py=point.y-this.player.y,pd=Math.hypot(px,py);
+            if(pd>1){
+              const speed=Math.min(st.moveSpd,pd/Math.max(dt,.08));
+              desiredVx=px/pd*speed;desiredVy=py/pd*speed;
+            }
+          }
+        } else {
+          this.moveTarget = null;
+        }
+      }
+
+      const accel = Math.min(1, dt * 16);
+      this.player.vx += (desiredVx - this.player.vx) * accel;
+      this.player.vy += (desiredVy - this.player.vy) * accel;
+    }
+
+    const prevX = this.player.x;
+    const prevY = this.player.y;
+    const currentField=this.terrainField();
+    const nextPosition=currentField.move(this.player,this.player.vx*dt,this.player.vy*dt);
+    this.player.x=nextPosition.x;this.player.y=nextPosition.y;
+
+    const movedRate = dt > 0 ? Math.hypot(this.player.x - prevX, this.player.y - prevY) / dt : 0;
+    // Detect no meaningful progress over time, including circling at an obstacle.
+    if(this.autoHunt && !manual && this.moveTarget && this.autoTarget!==null && this.player.dashActive<=0){
+      const d=Math.hypot(this.moveTarget.x-this.player.x,this.moveTarget.y-this.player.y);
+      const last=this.autoProgress;
+      if(!last||last.id!==this.autoTarget||d<last.best-18){
+        this.autoProgress={id:this.autoTarget,best:d,at:this.time};
+      } else if(this.time-last.at>4.5){
+        this.autoSkip.set(this.autoTarget,this.time+6);
+        this.autoProgress=null;this.autoTarget=null;this.targetEnemyId=null;this.moveTarget=null;
+        this.navigator?.reset();this.player.vx=0;this.player.vy=0;this.autoFighting=false;
+      }
+    } else this.autoProgress=null;
+
+    const speedNow = Math.hypot(this.player.vx, this.player.vy);
+    this.player.isMoving = speedNow > 22 && movedRate > 12;
+    if (this.player.isMoving) {
+      if(this.profile.wings?.equipped){
+        this.player.wingTrailTimer=(this.player.wingTrailTimer||0)-dt;
+        if(this.player.wingTrailTimer<=0){this.player.wingTrailTimer=.19;this.emitWingPulse('fly',Math.atan2(this.player.vy,this.player.vx));}
+      }
+      if (!(this.autoHunt && this.autoFighting && !manual)) this.setPlayerOrientation(Math.atan2(this.player.vy, this.player.vx));
+      this.player.walkPhase += dt * (speedNow / 14);
+      this.player.stepTimer -= dt;
+      const sword=this.profile.mounts?.mounted && this.profile.mounts.equipped;
+      if(sword){
+        this.player.flightTrailTimer=(this.player.flightTrailTimer||0)-dt;
+        if(this.player.flightTrailTimer<=0){this.player.flightTrailTimer=.08;this.emitMountedFlightTrail(Math.atan2(this.player.vy,this.player.vx),speedNow,this.player.dashActive>0);}
+      }
+      if (!sword && this.player.stepTimer <= 0 && this.player.dashActive <= 0) {
+        this.player.stepTimer = 0.19;
+        this.effects.push({
+          type: 'dust',
+          x: this.player.x + (Math.random() * 10 - 5),
+          y: this.player.y + 16,
+          vx: -this.player.vx * 0.12 + (Math.random() * 14 - 7),
+          vy: -this.player.vy * 0.12 - 6,
+          life: 0.34,
+          maxLife: 0.34
+        });
+      }
+    } else {
+      this.player.walkPhase += dt * 3;
+    }
+    this.player.wingUltimateTimer=Math.max(0,(this.player.wingUltimateTimer||0)-dt);
+
+    const weaponSideTarget = ['up','down'].includes(this.player.dirMode) ? 1 : -this.player.facing;
+    this.player.weaponSide += (weaponSideTarget-this.player.weaponSide)*(1-Math.exp(-dt*11));
+
+
+    if (!this.autoHunt) {
+      if(this._arrivalPortalLock&&Math.hypot(this.player.x-this._arrivalPortalLock.x,this.player.y-this._arrivalPortalLock.y)>=38)this._arrivalPortalLock=null;
+      for (const p of this.zone.portals) {
+        if(p===this._arrivalPortalLock)continue;
+        if (Math.hypot(this.player.x - p.x, this.player.y - p.y) < 28) {
+          this.loadZone(p.target, false, { x: p.tx, y: p.ty });
+          return;
+        }
+      }
+    }
+
+    // Herb gathering
+    this.herbs.forEach((h) => {
+      if (h.respawn > 0) {
+        h.respawn -= dt;
+        return;
+      }
+      if (Math.hypot(this.player.x - h.x, this.player.y - h.y) < 30) {
+        h.respawn = 18;
+        this.profile.items[h.herbId] = (this.profile.items[h.herbId] || 0) + 1;
+        this.profile.xp += 35;
+        trackDaily(this.profile, 'herbs', 1);
+        sound.playPickup();
+        this.spawnText(h.x, h.y - 24, '+1 Linh Thảo', '#7cffb4', false, 'loot');
+        this.onLootLog('Hái được Linh Thảo +1');
+        const qRes = this.trial ? null : advanceQuestProgress(this.profile, 'herb',this.zone.id);
+        this.completeQuest(qRes);
+        this.onHudSync();
+      }
+    });
+
+    // Projectiles + trail sparks
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      const target = this.enemies.find((e) => e.id === pr.targetId && !e.dead);
+      if (!target) {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+      const dx = target.x - pr.x;
+      const dy = target.y - 8 - pr.y;
+      const d = Math.hypot(dx, dy);
+      if (Math.random() < 0.65) {
+        this.effects.push({
+          type: 'shard',
+          x: pr.x,
+          y: pr.y,
+          vx: (Math.random() - 0.5) * 20,
+          vy: (Math.random() - 0.5) * 20,
+          color: pr.color,
+          size: 3,
+          life: 0.16,
+          maxLife: 0.16
+        });
+      }
+      if (d < Math.max(16, pr.speed*dt)) {
+        if (pr.slow) target.slowTimer = Math.max(target.slowTimer, pr.slow);
+        this.damageEnemy(target, pr.dmg, st, Boolean(pr.isSkill));
+        this.spawnRing(target.x, target.y - 8, pr.color, 20);
+        this.spawnBurstShards(target.x, target.y - 8, pr.color, 5, Math.atan2(dy, dx), 2.4);
+        this.projectiles.splice(i, 1);
+      } else {
+        pr.angle = Math.atan2(dy, dx);
+        pr.x += (dx / d) * pr.speed * dt;
+        pr.y += (dy / d) * pr.speed * dt;
+      }
+    }
+
+    // Arrival wards let new visitors inspect a high-level region. They end on combat,
+    // auto-hunt, or moving out of the entry radius, so they cannot be used for farming.
+    if(this._spiritArrival&&Math.hypot(this.player.x-this._spiritArrival.x,this.player.y-this._spiritArrival.y)>180){this._spiritArrival=null;this.onLootLog('Rời điểm vào an toàn · Cẩn thận yêu thú!');}
+    const spiritArrivalSafe=Boolean(this._spiritArrival&&!this.autoHunt);
+    // Telegraph-driven enemy combat with explicit animation states and boss enrage.
+    this.enemies.forEach((e) => {
+      if (e.dead) {
+        e.deathAnim = Math.max(0,(e.deathAnim||0)-dt);
+        e.respawn -= dt;
+        if (e.respawn <= 0) {
+          e.dead=false; e.hp=e.maxHp; e.x=e.homeX; e.y=e.homeY; e.phase=1; e.cast=null;
+          e.atkCd=.5; e.attackAnim=0; e.hitFlash=0;
+        }
+        return;
+      }
+      e.hitFlash=Math.max(0,e.hitFlash-dt);
+      e.atkCd=Math.max(0,e.atkCd-dt);
+      e.attackAnim=Math.max(0,(e.attackAnim||0)-dt);
+      e.slowTimer=Math.max(0,e.slowTimer-dt);
+      e.moving=false;
+      if(spiritArrivalSafe){e.cast=null;e.walkAnim=(e.walkAnim||0)+dt*.8;return;}
+      const role=ROLE_STATS[e.role];
+      const d=Math.hypot(this.player.x-e.x,this.player.y-e.y);
+      if(e.boss && e.hp/e.maxHp<=.5 && e.phase!==2){
+        e.phase=2;
+        this.spawnRing(e.x,e.y,'#ff9d55',70);
+        this.spawnText(e.x,e.y-75,'CUỒNG NỘ','#ffb16a',true);
+      }
+      if(e.cast){
+        e.cast.left-=dt;
+        if(e.cast.left<=0){
+          const a=e.cast;
+          e.cast=null;
+          e.attackAnim=.28;
+          e.atkCd=role?role.cd*(e.phase===2?.72:1):e.boss?(e.phase===2?1.15:1.65):1.05;
+          if(e.role==='ranged')this.effects.push({type:'monsterRay',x:e.x,y:e.y-10,tx:a.x,ty:a.y,color:'#ffbb7d',life:.34,maxLife:.34});
+          const color=a.color||(e.boss?'#ff9d55':'#ffcc8d');
+          for(const area of threatAreas(a)){
+            this.effects.push({type:'impact',x:area.x,y:area.y,color,radius:area.radius,life:.42,maxLife:.42});
+            this.spawnBurstShards(area.x,area.y,color,a.spiritStyle?7:e.boss?15:5);
+          }
+          if(threatHits(a,this.player.x,this.player.y)){
+            if(this.playerDamage(e.atk*a.power,st,e.boss?'BOSS ':'')) {
+              if(st.chillOnHit)e.slowTimer=Math.max(e.slowTimer,2);
+            }
+          }
+        }
+        return;
+      }
+      if(d<(role?.aggro||(e.boss?295:185))){
+        const castRange=role?.range||(e.boss?102:43);
+        const spd=(role?role.speed*(e.phase===2?1.22:1):e.boss?(e.phase===2?91:72):84)*(e.slowTimer>0?.45:1);
+        e.facing=this.player.x>=e.x?1:-1;
+        if(d>castRange){
+          e.x+=(this.player.x-e.x)/d*spd*dt;
+          e.y+=(this.player.y-e.y)/d*spd*dt;
+          e.moving=true;
+          this.resolveObstacleCollision(e,e.boss?22:14);
+        } else if(e.atkCd<=0 && this.player.defeatTimer<=0){
+          const total=role?role.windup*(e.phase===2?.72:1):e.boss?(e.phase===2?.75:1.05):.44;
+          const radius=role?role.radius*(e.phase===2?1.25:1):e.boss?(e.phase===2?86:66):33;
+          e.cast={x:this.player.x,y:this.player.y,total,left:total,radius,power:role?role.power*(e.phase===2?1.3:1):e.boss?(e.phase===2?1.6:1.25):1,role:e.role};
+          if(this.zone.spirit&&e.boss)e.cast=spiritBossCast(this.zone,e,this.player,e.cast);
+        }
+      } else {
+        const home=Math.hypot(e.homeX-e.x,e.homeY-e.y);
+        if(home>16){
+          e.facing=e.homeX>=e.x?1:-1;
+          e.x+=(e.homeX-e.x)/home*45*dt;
+          e.y+=(e.homeY-e.y)/home*45*dt;
+          e.moving=true;
+          this.resolveObstacleCollision(e,e.boss?22:14);
+        }
+      }
+      e.walkAnim=(e.walkAnim||0)+dt*(e.moving?2.5:.8);
+    });
+
+    // Update Tribulation Event (Độ Kiếp — Thiên Lôi giáng xuống tác động cả người chơi lẫn vạn vật xung quanh)
+    if (this.tribulation) {
+      const tr = this.tribulation;
+      tr.timer -= dt;
+      tr.spawnTimer -= dt;
+      tr.flash = Math.max(0, (tr.flash || 0) - dt * 2.6);
+      tr.scorch = (tr.scorch || []).filter((c) => { c.life -= dt; return c.life > 0; });
+      const fieldR = tr.fieldRadius || 210;
+      if (tr.spawnTimer <= 0) {
+        tr.spawnTimer = 0.62;
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.pow(Math.random(), 0.72) * fieldR * 0.78;
+        tr.strikes.push({
+          x: Math.max(40, Math.min(this.zone.w - 40, this.player.x + Math.cos(ang) * dist)),
+          y: Math.max(60, Math.min(this.zone.h - 40, this.player.y + Math.sin(ang) * dist)),
+          delay: 0.92,
+          totalDelay: 0.92,
+          radius: 56
+        });
+      }
+      for (let i = tr.strikes.length - 1; i >= 0; i--) {
+        const s = tr.strikes[i];
+        s.delay -= dt;
+        if (s.delay <= 0) {
+          sound.playThunder();
+          this.shake = 10;
+          tr.flash = 0.65;
+          tr.scorch.push({ x: s.x, y: s.y, r: s.radius * 0.85, life: 2.4, maxLife: 2.4 });
+          this.effects.push({ type: 'bolt', x: s.x, y: s.y, color: '#e0b3ff', life: 0.48, maxLife: 0.48 });
+          this.spawnRing(s.x, s.y, '#ffe675', s.radius * 1.15);
+          this.spawnRing(s.x, s.y, '#c98aff', s.radius * 0.75);
+          this.spawnBurstShards(s.x, s.y, '#ffe675', 14, 0, Math.PI * 2);
+          this.spawnBurstShards(s.x, s.y, '#b983ff', 10, 0, Math.PI * 2);
+
+          // 1) Strike Player if inside bolt radius and not dodging
+          if (this.player.invuln <= 0 && Math.hypot(this.player.x - s.x, this.player.y - s.y) < s.radius) {
+            const dmg = Math.round(st.maxHp * 0.22 * tr.shield);
+            this.player.hp -= dmg;
+            this.spawnText(this.player.x, this.player.y - 34, `Thiên Lôi -${dmg}`, '#ff6363');
+            if (this.player.hp <= 0) {
+              this.tribulation = null;
+              this.player.hp = st.maxHp;
+              this.returnToVillage();
+              this.onAlert('Độ Kiếp thất bại! Hãy rèn luyện thêm hoặc luyện Trúc Cơ Đan.');
+              break;
+            }
+          }
+
+          // 2) Strike ALL nearby enemies within bolt radius (damage + knockback + hit-flash)
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            const dx = e.x - s.x, dy = e.y - s.y;
+            const d = Math.hypot(dx, dy);
+            if (d < s.radius + (e.boss ? 26 : 16)) {
+              const boltDmg = Math.max(120, Math.round(Math.min(e.maxHp * (e.boss ? 0.08 : 0.35), st.atk * 2.8 + e.maxHp * 0.04)));
+              e.hitTimer = 0.22;
+              const nx = d > 1 ? dx / d : 1, ny = d > 1 ? dy / d : 0;
+              e.x = Math.max(40, Math.min(this.zone.w - 40, e.x + nx * 18));
+              e.y = Math.max(60, Math.min(this.zone.h - 40, e.y + ny * 18));
+              this.damageEnemy(e, boltDmg, true, '#ffe27a');
+              this.spawnText(e.x, e.y - 28, `⚡ Thiên Lôi -${boltDmg}`, '#d9b0ff');
+            }
+          }
+
+          // 3) Visual spark reaction on nearby props (herbs, lanterns, etc.)
+          for (const pr of this.zone.props || []) {
+            if (Math.hypot(pr.x - s.x, pr.y - s.y) < s.radius + 24) {
+              this.spawnBurstShards(pr.x, pr.y, '#9ef7ff', 6, 0, Math.PI * 2);
+            }
+          }
+          tr.strikes.splice(i, 1);
+        }
+      }
+      if (this.tribulation && tr.timer <= 0) {
+        this.tribulation = null;
+        this.completeBreakthrough();
+      }
+    }
+
+    // Update Trial Timer & World Boss Tidal Surge
+    if (this.trial) {
+      this.trial.timer -= dt;
+      if (this.trial.mode === 'dungeon' && this.trial.waveDelay > 0) {
+        this.trial.waveDelay -= dt;
+        if (this.trial.waveDelay <= 0) this.spawnDungeonWave();
+      }
+      if (this.trial.mode === 'worldboss') {
+        this.trial.tidalTimer -= dt;
+        if (this.trial.tidalTimer <= 0) {
+          this.trial.tidalTimer = 6.0;
+          this.trial.ring = { x: this.player.x, y: this.player.y, r: 78, delay: 1.1 };
+        }
+        if (this.trial.ring) {
+          this.trial.ring.delay -= dt;
+          if (this.trial.ring.delay <= 0) {
+            const rg = this.trial.ring;
+            this.spawnRing(rg.x, rg.y, '#5ce6ff', rg.r);
+            sound.playThunder();
+            if (this.player.invuln <= 0 && Math.hypot(this.player.x - rg.x, this.player.y - rg.y) < rg.r) {
+              const dmg = Math.round(st.maxHp * 0.24 * st.dmgTakenMult);
+              this.player.hp = Math.max(0,this.player.hp-dmg);
+              if (!this.player.hp) { this.player.defeatTimer=this.player.defeatDuration; this.player.invuln=this.player.defeatDuration+.5; }
+              this.spawnText(this.player.x, this.player.y - 32, `Thủy Triều -${dmg}`, '#ff6363');
+            }
+            this.trial.ring = null;
+          }
+        }
+      }
+      if (this.trial && this.trial.timer <= 0) {
+        this.trial = null;
+        this.returnToVillage();
+        this.onAlert('Hết giờ thí luyện! Đã trở về Làng Thê Hà.');
+      }
+    }
+
+    // Update Ground Drops (bounce physics + magnet pickup)
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const d = this.drops[i];
+      d.age += dt;
+      if (d.z > 0 || d.vz > 0) {
+        d.x = Math.max(36, Math.min(this.zone.w - 36, d.x + d.vx * dt));
+        d.y = Math.max(44, Math.min(this.zone.h - 44, d.y + d.vy * dt));
+        d.vz -= 460 * dt;
+        d.z += d.vz * dt;
+        if (d.z <= 0) {
+          d.z = 0;
+          if (Math.abs(d.vz) > 45) {
+            d.vz = -d.vz * 0.42;
+            d.vx *= 0.4;
+            d.vy *= 0.4;
+          } else {
+            d.vz = 0;
+            d.vx = 0;
+            d.vy = 0;
+          }
+        }
+      }
+
+      if (d.age > 0.65) {
+        // Endgame crafting loot is guaranteed and cannot be lost to a distant/ranged kill.
+        if(d.kind==='item'&&FORGE_MATERIALS[d.itemId]){
+          this.collectDrop(d);this.drops.splice(i,1);saveProfile(this.profile);continue;
+        }
+        const pf = this.profile.pickupFilter || 'all';
+        const skipGearPickup =
+          d.kind === 'gear' &&
+          d.gear &&
+          (pf === 'none' ||
+            (pf === 'fine' && d.gear.rarityIdx < 1) ||
+            (pf === 'rare' && d.gear.rarityIdx < 2));
+        if (!skipGearPickup) {
+          const dist = Math.hypot(this.player.x - d.x, this.player.y - d.y);
+          const magnetR = this.autoHunt ? 145 : 75;
+          if (dist < 28) {
+            this.collectDrop(d);
+            this.drops.splice(i, 1);
+            continue;
+          } else if (dist < magnetR) {
+            const pull = 280 * dt;
+            d.x += ((this.player.x - d.x) / dist) * pull;
+            d.y += ((this.player.y - d.y) / dist) * pull;
+          }
+        }
+      }
+      if (d.age > 35) this.drops.splice(i, 1);
+    }
+
+    tickLegendHits(this,dt);
+    // Update FX & floating text
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const fx = this.effects[i];
+      if (fx.delay && fx.delay > 0) {
+        fx.delay -= dt;
+        continue;
+      }
+      if (fx.type === 'shard' || fx.type === 'dust') {
+        fx.x += fx.vx * dt;
+        fx.y += fx.vy * dt;
+      }
+      fx.life -= dt;
+      if (fx.life <= 0) {
+        if (fx.type === 'rainShard') {
+          this.effects.push({ type: 'ring', x: fx.tx, y: fx.ty, color: fx.color, radius: 14, life: 0.22, maxLife: 0.22 });
+        }
+        this.effects.splice(i, 1);
+      }
+    }
+    for (let i = this.texts.length - 1; i >= 0; i--) {
+      const tx = this.texts[i];
+      tx.y += tx.vy * dt;
+      tx.life -= dt;
+      if (tx.life <= 0) this.texts.splice(i, 1);
+    }
+
+    if (this.zone.rain) {
+      this.rainDrops.forEach((r) => {
+        r.x -= 130 * dt;
+        r.y += 420 * dt;
+        if (r.y > (this.viewH || 800)) {
+          r.y = -20;
+          r.x = Math.random() * ((this.viewW || 450) + 120);
+        }
+      });
+    }
+
+    // Smooth Camera Follow with slight velocity lookahead
+    const vw = this.viewW || 400;
+    const vh = this.viewH || 760;
+    const targetCamX = Math.max(0, Math.min(this.zone.w - vw, this.player.x + this.player.vx * 0.12 - vw * 0.5));
+    const targetCamY = Math.max(0, Math.min(this.zone.h - vh, this.player.y + this.player.vy * 0.12 - vh * 0.46));
+    const camLerp = Math.min(1, dt * 9);
+    this.camera.x += (targetCamX - this.camera.x) * camLerp;
+    this.camera.y += (targetCamY - this.camera.y) * camLerp;
+
+    this.saveTimer += dt;
+    if (this.saveTimer >= 1.5) {
+      this.saveTimer = 0;
+      saveProfile(this.profile);
+      this.onHudSync();
+    }
+  }
+
+  render() {
+    const ctx = this.ctx;
+    const vw = this.viewW || 400;
+    const vh = this.viewH || 760;
+    const sx = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
+    const sy = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
+
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.fillStyle=this.zone.ground;ctx.fillRect(0,0,vw,vh);
+    ctx.save();
+    ctx.translate(-Math.round(this.camera.x + sx), -Math.round(this.camera.y + sy));
+
+    // Restore Gorgeous Gemini Pixel-Art Map Backgrounds (3x3 Upright Soft-Blended Tiling!)
+    // If the authored art finishes loading after a player enters, rebuild its collision mask too.
+    const frontierArtReady=this.zone.frontier?(gameAssets.frontierMaps[this.zone.id]||null):null;
+    if(this.zone.frontier&&frontierArtReady&&this.zoneBgArt!==frontierArtReady){
+      this.buildObstacles(this.zone);this.syncMovementCollision();
+      for(const e of this.enemies){this.resolveObstacleCollision(e,e.boss?22:14);e.homeX=e.x;e.homeY=e.y;}
+    }
+    if(isSettlement(this.zone)&&Boolean(gameAssets.ready&&gameAssets.maps[this.zone.id])!==this._settlementIllustrated){
+      this.buildObstacles(this.zone);this.syncMovementCollision();this.zoneBgCanvas=null;this.zoneBgKey=null;
+    }
+    if ((gameAssets.ready || this.zone.frontier || isSettlement(this.zone)) && (!this.zoneBgCanvas || this.zoneBgKey !== this.zone.id || (this.zone.frontier&&this.zoneBgArt!==frontierArtReady))) {
+      this.buildZoneBackground(this.zone);
+    }
+    if (this.zone.garden) {
+      const gImg = getGardenMapImage();
+      if (gImg) {
+        ctx.drawImage(gImg, 0, 0, this.zone.w, this.zone.h);
+      } else {
+        ctx.fillStyle = this.zone.ground;
+        ctx.fillRect(0, 0, this.zone.w, this.zone.h);
+      }
+      drawGardenMap(ctx, this);
+    } else if (this.zone.id === 'village') {
+      const vImg = getVillageMapImage();
+      if (vImg) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(vImg, 0, 0, this.zone.w, this.zone.h);
+      } else {
+        ctx.fillStyle = this.zone.ground;
+        ctx.fillRect(0, 0, this.zone.w, this.zone.h);
+      }
+    } else if (this.zone.arena) {
+      drawArenaBackground(ctx, this.zone, this.time);
+    } else if (this.zoneBgCanvas) {
+      ctx.drawImage(
+        this.zoneBgCanvas,
+        Math.round(this.camera.x),
+        Math.round(this.camera.y),
+        vw,
+        vh,
+        Math.round(this.camera.x),
+        Math.round(this.camera.y),
+        vw,
+        vh
+      );
+    } else {
+      ctx.fillStyle = this.zone.ground;
+      ctx.fillRect(0, 0, this.zone.w, this.zone.h);
+      ctx.fillStyle = this.zone.pathColor;
+      ctx.fillRect(this.zone.w * 0.5 - 52, 48, 104, this.zone.h - 96);
+      ctx.fillRect(48, this.zone.h * 0.5 - 48, this.zone.w - 96, 96);
+    }
+
+    if(isSettlement(this.zone))drawSettlementAmbient(ctx,this.zone,this.time,Boolean(gameAssets.ready&&gameAssets.maps[this.zone.id]));
+
+    if(this.zone.frontier)drawFrontierAmbience(ctx,this.zone,this.time,this.camera,vw,vh);
+
+    // Subtle outer boundary frame
+    ctx.strokeStyle = 'rgba(201, 157, 75, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(24, 30, this.zone.w - 48, this.zone.h - 60);
+
+    const wNowRender = this.getCurrentWeather();
+    const isNightNow = this.isNight || wNowRender.night || this.zone.id === 'valley' || this.zone.id === 'ink' || this.zone.id === 'dragon';
+    drawZoneAmbience(ctx, this.zone, this.time, this.camera, vw, vh, isNightNow);
+
+    // Ground AoE Array Rings (under entities like Vạn Binh Vấn Đạo)
+    this.effects.forEach((fx) => {
+      if ((fx.type==='advancedSkill'||fx.type==='signatureSkill') && fx.style){drawSkillVfx(ctx,fx,'ground');return;}
+      if (fx.type !== 'arrayRing') return;
+      const p = fx.life / fx.maxLife;
+      ctx.save();
+      ctx.translate(fx.x, fx.y);
+      ctx.globalAlpha = Math.min(0.85, p * 1.2);
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, fx.radius, fx.radius * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.scale(1, 0.62);
+      ctx.rotate(this.time * (fx.bagua ? 2.4 : 1.5));
+      ctx.strokeStyle = 'rgba(255, 240, 175, 0.72)';
+      ctx.strokeRect(-fx.radius * 0.55, -fx.radius * 0.55, fx.radius * 1.1, fx.radius * 1.1);
+      if (fx.bagua) {
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeRect(-fx.radius * 0.55, -fx.radius * 0.55, fx.radius * 1.1, fx.radius * 1.1);
+      }
+      ctx.restore();
+      ctx.restore();
+    });
+
+    // Portals (ground runes)
+    this.zone.portals.forEach((p) => {
+      drawProp(ctx, { kind: 'portal', x: p.x, y: p.y, label: p.label }, this.time);
+    });
+    this.zone.props.filter((p) => p.kind === 'portal').forEach((p) => drawProp(ctx, p, this.time));
+
+    // Move target marker
+    if (this.moveTarget && !this.autoHunt) {
+      ctx.strokeStyle = 'rgba(109, 255, 232, 0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(this.moveTarget.x, this.moveTarget.y, 11, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    this.enemies.forEach(e => { if (!e.dead) drawThreat(ctx,e,this.time); });
+
+    // Tribulation & World Boss warning rings
+    if (this.trial && this.trial.ring) {
+      const rg = this.trial.ring;
+      ctx.fillStyle = 'rgba(64, 198, 255, 0.22)';
+      ctx.strokeStyle = '#6cf4ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (this.tribulation) {
+      const tr = this.tribulation;
+      const fieldR = tr.fieldRadius || 210;
+      // Outer storm arena boundary ring
+      ctx.save();
+      ctx.strokeStyle = 'rgba(200, 145, 255, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y, fieldR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Dark crackling storm veil outside the player
+      const storm = ctx.createRadialGradient(this.player.x, this.player.y, fieldR * 0.35, this.player.x, this.player.y, fieldR * 1.4);
+      storm.addColorStop(0, 'rgba(30, 16, 48, 0)');
+      storm.addColorStop(1, 'rgba(18, 8, 34, 0.52)');
+      ctx.fillStyle = storm;
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y, fieldR * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      // Scorched crater marks left behind by lightning bolts
+      (tr.scorch || []).forEach((c) => {
+        const a = Math.max(0, c.life / c.maxLife);
+        const sg = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, c.r);
+        sg.addColorStop(0, `rgba(18, 12, 24, ${0.65 * a})`);
+        sg.addColorStop(0.55, `rgba(156, 98, 255, ${0.24 * a})`);
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      // Converging strike telegraphs
+      tr.strikes.forEach((s) => {
+        const prog = Math.max(0, Math.min(1, 1 - s.delay / (s.totalDelay || 0.92)));
+        ctx.fillStyle = `rgba(176, 86, 255, ${0.14 + prog * 0.24})`;
+        ctx.strokeStyle = '#ffdf6b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Inner converging countdown ring
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, Math.max(4, s.radius * (1 - prog)), 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      // Brief screen flash when lightning strikes
+      if (tr.flash > 0.02) {
+        ctx.fillStyle = `rgba(232, 210, 255, ${tr.flash * 0.26})`;
+        ctx.fillRect(this.player.x - 900, this.player.y - 900, 1800, 1800);
+      }
+      ctx.restore();
+    }
+
+    // Dash Afterimages & Step Dust (under entities)
+    this.effects.forEach((fx) => {
+      const p = fx.life / fx.maxLife;
+      if (fx.type === 'flightTrail') {
+        drawFlightTrail(ctx,fx);
+      } else if (fx.type === 'wingPulse') {
+        drawWingPulse(ctx,fx);
+      } else if (fx.type === 'dust') {
+        ctx.fillStyle = `rgba(218, 235, 225, ${p * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, 3 + (1 - p) * 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (fx.type === 'afterimage') {
+        drawCharacterSprite(ctx, fx.x, fx.y, {
+          dirMode: fx.dirMode,
+          facing: fx.facing,
+          aimAngle: fx.aimAngle,
+          alpha: p * 0.48,
+          tintOnly: 'brightness(1.8) hue-rotate(15deg) saturate(1.4)',
+          scale: 2.0
+        });
+      }
+    });
+
+    // Y-Sorted Upright World Drawables (Herbs, NPCs, Drops, Monsters, Player)
+    const drawList = [];
+    const fieldLabels = [];
+
+    this.herbs.forEach((h) => {
+      if (h.respawn <= 0) {
+        drawList.push({
+          y: h.y,
+          fn: () => drawProp(ctx, { kind: 'herb', x: h.x, y: h.y, label: 'Linh Thảo' }, this.time)
+        });
+      }
+    });
+
+    // Draw other online Firebase players standing in the same map
+    if (Array.isArray(this.otherPlayers) && this.otherPlayers.length) {
+      this.otherPlayers.forEach((op) => {
+        drawList.push({
+          y: op.y,
+          fn: () => {
+            drawCharacterSprite(ctx, op.x, op.y, {
+              gender: op.gender || 'female',
+              hat: op.hat || 'bamboo',
+              robe: op.robe || 'jade',
+              weapon: op.weaponId || 'sword',
+              showWeapon: true,
+              dirMode: op.dirMode || 'down',
+              aimAngle: (op.facing || 1) >= 0 ? 0 : Math.PI,
+              walkPhase: this.time * 1.6,
+              facing: op.facing || 1,
+              scale: 1.95
+            });
+            fieldLabels.push({ kind: 'npc', text: `👤 ${op.name}`, x: op.x, y: op.y - 40, color: '#7ef0ff', priority: 60 });
+          }
+        });
+      });
+    }
+
+    if (this.zone.id === 'village') {
+      drawArenaEntryProp(ctx, ARENA_ENTRY.x, ARENA_ENTRY.y, this.time);
+    }
+
+    this.zone.npcs.forEach((npc) => {
+      drawList.push({
+        y: npc.y,
+        fn: () => {
+          if (this.zone.id === 'village') {
+            drawVillageNpc(ctx, npc, this.time, getNpcBadge(this.profile, npc.id));
+          } else {
+            drawCharacterSprite(ctx, npc.x, npc.y, {
+              hat: npc.id === 'smith' ? 'topknot' : 'bamboo',
+              robe: npc.id === 'alchemist' ? 'crimson' : 'jade',
+              weapon: npc.id === 'elder' ? 'staff' : 'brush',
+              showWeapon: false,
+              dirMode: 'down',
+              aimAngle: Math.PI / 2,
+              walkPhase: this.time * 2,
+              facing: 1,
+              scale: 1.9
+            });
+            fieldLabels.push({kind:'npc',text:npc.name,x:npc.x,y:npc.y-36,color:'#ffe3a0',priority:45});
+          }
+        }
+      });
+    });
+
+    this.enemies.forEach((e) => {
+      if (e.dead && !(e.deathAnim > 0)) return;
+      if (e.isArenaRival && e.rivalMeta) {
+        drawList.push({
+          y: e.y,
+          fn: () => {
+            const rm = e.rivalMeta;
+            drawCharacterSprite(ctx, e.x, e.y, {
+              gender: rm.gender,
+              hat: rm.hat,
+              robe: rm.robe,
+              weapon: rm.weapon,
+              showWeapon: true,
+              dirMode: e.dirMode || 'left',
+              aimAngle: e.facing >= 0 ? 0 : Math.PI,
+              walkPhase: e.walkAnim || this.time * 2,
+              facing: e.facing || -1,
+              scale: 2.05
+            });
+            fieldLabels.push({kind:'boss',text:`${rm.name} (#${rm.rank})`,x:e.x,y:e.y-42,color:'#ffb48a',priority:70});
+          }
+        });
+        return;
+      }
+      if (Math.abs(e.x-this.camera.x-vw/2)>vw/2+110 || Math.abs(e.y-this.camera.y-vh/2)>vh/2+110) return;
+      drawList.push({
+        y: e.y,
+        fn: () => {
+          const sheetSpr = getLinhLoCocFrame(e, this.time) || getDawnSealFrame(e, this.time) || getGlassTideFrame(e, this.time) || getEmberBellFrame(e, this.time) || getVoidInkFrame(e, this.time) || getOriginPrismFrame(e, this.time);
+          const spr = sheetSpr || frontierSprite(e.kind,Math.floor((e.walkAnim||0)*4)%(this.zone.spirit?3:2)) || getMonsterSprite(e.kind);
+          const body=frontierBody(e.kind);
+          let hSize=body?body.size:e.boss?86:55;
+          const aspect=spr.width&&spr.height?spr.width/spr.height:1;
+          if(body&&aspect>1.45)hSize*=1.45/aspect;
+          const wSize=hSize*aspect;
+          const bob = Math.sin(this.time * 5 + e.id) * 1.5;
+          ctx.save();
+          ctx.translate(Math.round(e.x), Math.round(e.y));
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(0, hSize * 0.34, wSize * 0.3, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          if (body&&e.boss) drawFrontierBossAura(ctx,e,this.time,wSize,hSize);
+          else if (e.boss) {
+            ctx.strokeStyle = 'rgba(255, 208, 77, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, hSize * 0.34, wSize * 0.42, 9, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          if (this.targetEnemyId === e.id) {
+            ctx.strokeStyle = '#ff5e5e';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(0, hSize * 0.34, wSize * 0.46, 10, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          drawMonsterAnimated(ctx,spr,e,this.time,wSize,hSize,body);
+          ctx.restore();
+          if(e.dead) return;
+          const close = Math.hypot(e.x-this.player.x,e.y-this.player.y)<165;
+          const selected=this.targetEnemyId===e.id;
+          if(this.displayMode!=='near' && !e.boss && !selected && !close && e.hp===e.maxHp) return;
+
+          fieldLabels.push({kind:e.boss?'boss':'enemy',text:`${e.name} Lv.${e.lv}`,
+            x:e.x,y:e.y-hSize*.72,color:e.boss?'#ffd76b':'#f2e9db',
+            priority:selected?85:e.boss?80:50,
+            bar:{fraction:e.hp/e.maxHp,color:e.boss?(e.phase===2?'#ed5350':'#db9b48'):'#c6534b'}});
+        }
+      });
+    });
+
+    const rarBeamColors = ['#a6b8c9', '#56e896', '#5cb8ff', '#ca85ff', '#ffc44d'];
+    const rarTextColors = ['#e0e8f0', '#7affb0', '#78ccff', '#dba6ff', '#ffd56b'];
+    this.drops.forEach((d) => {
+      drawList.push({
+        y: d.y,
+        fn: () => {
+          const hover = Math.sin(this.time * 4 + d.x) * 2;
+          const dy = d.y - d.z + hover;
+          ctx.save();
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y + 4, 11, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (d.kind === 'gear' && d.gear) {
+            const col = rarBeamColors[d.gear.rarityIdx] || '#fff';
+            const beamH = 28 + d.gear.rarityIdx * 10;
+            const grad = ctx.createLinearGradient(d.x, d.y, d.x, d.y - beamH);
+            grad.addColorStop(0, col);
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.globalAlpha = 0.42;
+            ctx.fillStyle = grad;
+            ctx.fillRect(d.x - 9, d.y - beamH, 18, beamH);
+            ctx.globalAlpha = 1;
+
+            const gImg = gameAssets.ready && gameAssets.gear[`${d.gear.slot}_${d.gear.rarityIdx}`];
+            if (gImg) {
+              ctx.drawImage(gImg, d.x - 15, dy - 26, 30, 30);
+            } else {
+              ctx.fillStyle = col;
+              ctx.fillRect(d.x - 8, dy - 16, 16, 16);
+            }
+            fieldLabels.push({kind:'ground-loot',loot:true,text:d.gear.name,x:d.x,y:dy-29,
+              color:rarTextColors[d.gear.rarityIdx]||'#fff',priority:30+(d.gear.rarityIdx||0)});
+          } else {
+            const iconUrl = d.kind === 'jade' ? (gameAssets.icons && gameAssets.icons.jade) : getUiIconUrl(d.itemId);
+            if (iconUrl) {
+              if (!this._dropImgCache) this._dropImgCache = {};
+              if (!this._dropImgCache[iconUrl]) {
+                const im = new Image();
+                im.src = iconUrl;
+                this._dropImgCache[iconUrl] = im;
+              }
+              const cached = this._dropImgCache[iconUrl];
+              if (cached.complete) ctx.drawImage(cached, d.x - 10, dy - 18, 20, 20);
+            } else {
+              ctx.fillStyle = d.kind === 'jade' ? '#70fff0' : '#ff7b7b';
+              ctx.beginPath();
+              ctx.arc(d.x, dy - 8, 6, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+      });
+    });
+
+    const activeMount = this.profile.mounts && this.profile.mounts.mounted ? this.profile.mounts.equipped : null;
+    const activeWing = this.profile.wings ? this.profile.wings.equipped : null;
+    const activeWingLv = activeWing ? ((this.profile.wings.levels && this.profile.wings.levels[activeWing]) || 1) : 1;
+    drawList.push({
+      y: this.player.y,
+      fn: () => {
+        const defeatProg = this.player.defeatTimer > 0
+          ? 1 - (this.player.defeatTimer / (this.player.defeatDuration || 1.65))
+          : 0;
+        drawSectCompanions(ctx, this);
+        drawCharacterSprite(ctx, this.player.x, this.player.y, {
+          hat: this.profile.hat,
+          robe: this.profile.robe,
+          gender: this.profile.gender,
+          weapon: this.profile.weaponId,
+          weaponLevel: getActiveWeaponLevel(this.profile, this.profile.weaponId),
+          enhanceLv: this.profile.slotEnhance?.[this.profile.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon'] || 0,
+          weaponSide: this.player.weaponSide,
+          walkPhase: this.player.walkPhase,
+          facing: this.player.facing,
+          dirMode: this.player.dirMode,
+          aimAngle: this.player.aimAngle,
+          isMoving: this.player.isMoving,
+          meditating: this.player.meditating,
+          attacking: this.player.atkAnim,
+          hitFlash: this.player.hitTimer > 0,
+          defeatProgress: defeatProg,
+          mountId: activeMount,
+          mountLv: activeMount ? (this.profile.mounts.levels[activeMount]||1) : 1,
+          wingId: activeWing,
+          wingLv: activeWingLv,
+          wingAction: {dash:this.player.dashActive>0,ultimate:this.player.wingUltimateTimer>0},
+          scale: 2.0
+        });
+        fieldLabels.push({kind:'player',text:this.profile.name,x:this.player.x,
+          y:this.player.y+29+21/(this.zoom||1),fontPx:11,color:'#c2eed9',priority:100});
+      }
+    });
+
+    drawList.sort((a, b) => a.y - b.y);
+    drawList.forEach((item) => item.fn());
+
+    // Projectiles (with directional glow)
+    this.projectiles.forEach(pr=>drawStyledProjectile(ctx,pr));
+
+    // Foreground Combat VFX (Crescents, Rain Shards, Diamond Sparks, Lightning)
+    this.effects.forEach((fx) => {
+      if (fx.delay && fx.delay > 0) return;
+      const p = fx.life / fx.maxLife;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p * 1.15);
+
+      if(fx.type==='monsterRay'){
+        ctx.strokeStyle=fx.color;ctx.lineWidth=5*p+1;ctx.beginPath();ctx.moveTo(fx.x,fx.y);ctx.lineTo(fx.tx,fx.ty);ctx.stroke();
+        ctx.strokeStyle='#fff1bf';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(fx.x,fx.y);ctx.lineTo(fx.tx,fx.ty);ctx.stroke();
+      } else if (fx.type === 'advancedSkill'||fx.type==='signatureSkill') {
+        drawSkillVfx(ctx,fx,'front');
+      } else if (fx.type === 'powerGain') {
+        const q=1-p,x=this.player.x,y=this.player.y-10;
+        const halo=ctx.createRadialGradient(x,y,1,x,y,68);halo.addColorStop(0,'rgba(255,232,160,.34)');halo.addColorStop(1,'rgba(255,232,160,0)');ctx.fillStyle=halo;ctx.fillRect(x-68,y-68,136,136);
+        for(let j=0;j<8;j++){const a=j*Math.PI/4+q*1.7,rr=22+q*50,xx=x+Math.cos(a)*rr,yy=y+Math.sin(a)*rr*.58-q*38;ctx.fillStyle=j%2?'#ffe6a2':'#9affdf';ctx.beginPath();ctx.moveTo(xx,yy-6);ctx.lineTo(xx+3,yy);ctx.lineTo(xx,yy+6);ctx.lineTo(xx-3,yy);ctx.closePath();ctx.fill();}
+      } else if (fx.type === 'ring') {
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, fx.radius * (1.2 - p * 0.45), 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (fx.type === 'impact') {
+        ctx.globalAlpha=1;
+        drawImpact(ctx,fx);
+      } else if (fx.type === 'crescent') {
+        ctx.translate(fx.x, fx.y);
+        ctx.rotate(fx.angle);
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 6 * p + 2;
+        ctx.beginPath();
+        ctx.arc(-8, 0, fx.radius, -1.0, 1.0);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5 * p;
+        ctx.beginPath();
+        ctx.arc(-6, 0, fx.radius * 0.96, -0.8, 0.8);
+        ctx.stroke();
+      } else if (fx.type === 'shard') {
+        ctx.translate(fx.x, fx.y);
+        ctx.rotate(Math.atan2(fx.vy, fx.vx));
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.moveTo(fx.size * 1.6, 0);
+        ctx.lineTo(0, -fx.size * 0.65);
+        ctx.lineTo(-fx.size, 0);
+        ctx.lineTo(0, fx.size * 0.65);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-1, -1, 3, 2);
+      } else if (fx.type === 'rainShard') {
+        const prog = 1 - p;
+        const cx = fx.x + (fx.tx - fx.x) * prog;
+        const cy = fx.y + (fx.ty - fx.y) * prog;
+        const ang = Math.atan2(fx.ty - fx.y, fx.tx - fx.x);
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        // Trail
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-22, 0);
+        ctx.lineTo(4, 0);
+        ctx.stroke();
+        // Glowing blade/diamond tip
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-2, -3.5);
+        ctx.lineTo(-6, 0);
+        ctx.lineTo(-2, 3.5);
+        ctx.closePath();
+        ctx.fill();
+      } else if (fx.type === 'bolt') {
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(fx.x - 14, fx.y - 190);
+        ctx.lineTo(fx.x + 12, fx.y - 125);
+        ctx.lineTo(fx.x - 10, fx.y - 70);
+        ctx.lineTo(fx.x + 8, fx.y - 32);
+        ctx.lineTo(fx.x, fx.y);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    // Reserve the character/wing silhouette and stack visible field labels in Y.
+    // Ground gear labels and collected loot share a single four-label budget.
+    this.texts.forEach((tx,i)=>{
+      if(tx.kind==='loot')fieldLabels.push({kind:'pickup',loot:true,text:tx.text,
+        x:tx.x,y:tx.y,fontPx:tx.big?12:10,color:tx.color,alpha:Math.min(1,tx.life*1.4),
+        priority:65+Math.min(5,i*.001)});
+    });
+    const placedLabels=layoutFieldLabels(ctx,fieldLabels,{camera:this.camera,width:vw,height:vh,
+      zoom:this.zoom||1,player:this.player,wing:!!activeWing,mount:!!activeMount,insets:this.fieldLabelInsets});
+    drawFieldLabels(ctx,placedLabels,this.zoom||1);
+    // Combat feedback remains uncapped and separate from the loot display budget.
+    this.texts.forEach((tx) => {
+      if(tx.kind==='loot')return;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, tx.life * 1.4);
+      ctx.font = 'bold '+((tx.big?17:12)/(this.zoom||1))+'px sans-serif';
+      ctx.textAlign = 'center';
+      if(tx.powerGain){const lines=tx.text.split(': '),ww=Math.min(vw*.47,ctx.measureText(lines[1]||'').width*.5+8),xx=Math.min(this.camera.x+vw-ww,Math.max(this.camera.x+ww,tx.x)),yy=Math.max(this.camera.y+75/(this.zoom||1),tx.y);ctx.strokeStyle='#152326';ctx.lineWidth=3/(this.zoom||1);ctx.fillStyle=tx.color;ctx.strokeText(lines[0],xx,yy);ctx.fillText(lines[0],xx,yy);ctx.strokeText(lines[1]||'',xx,yy+21/(this.zoom||1));ctx.fillText(lines[1]||'',xx,yy+21/(this.zoom||1));ctx.restore();return;}
+      ctx.strokeStyle = '#0a0c10';
+      ctx.lineWidth = 3/(this.zoom||1);
+      ctx.lineJoin='round';
+      ctx.strokeText(tx.text,tx.x,tx.y);
+      ctx.fillStyle = tx.color;
+      ctx.fillText(tx.text, tx.x, tx.y);
+      ctx.restore();
+    });
+
+    ctx.restore();
+
+    if (isNightNow) {
+      ctx.fillStyle = 'rgba(10, 20, 46, 0.24)';
+      ctx.fillRect(0, 0, vw, vh);
+    }
+    if (wNowRender.rain) {
+      ctx.strokeStyle = 'rgba(154, 224, 255, 0.38)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      this.rainDrops.forEach((r) => {
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x - 4, r.y + r.len);
+      });
+      ctx.stroke();
+    }
+
+    // Subtle cinematic vignette without obscuring the map.
+    const v=ctx.createRadialGradient(vw/2,vh*.48,vw*.20,vw/2,vh*.48,Math.max(vw,vh)*.66);
+    v.addColorStop(0,'rgba(4,12,25,0)'); v.addColorStop(1,'rgba(3,9,18,.34)');
+    ctx.fillStyle=v; ctx.fillRect(0,0,vw,vh);
+    this.drawZoneAtmosphere(ctx,vw,vh);
+    this.renderMinimap();
+  }
+
+  drawZoneAtmosphere(ctx,w,h) {
+    const id=this.zone.id;
+    if(this.zone.frontier){ctx.save();for(let i=0;i<28;i++){const x=((i*173+Math.sin(this.time*.6+i)*34)%w+w)%w,y=((i*131-this.time*(7+i%5))%h+h)%h;ctx.fillStyle=this.zone.accent;ctx.globalAlpha=.18+.22*(.5+.5*Math.sin(i+this.time*2));ctx.fillRect(x,y,i%7===0?3:2,i%7===0?3:2);}ctx.restore();return;}
+    if(id!=='frost'&&id!=='ember'&&id!=='swordTomb'){
+      if(this.displayMode==='near')return;
+      ctx.save();
+      for(let i=0;i<18;i++){const x=((i*167+Math.sin(this.time*.55+i)*24)%w+w)%w,y=((i*131-this.time*(6+i%5))%h+h)%h;ctx.globalAlpha=.22+.13*Math.sin(i+this.time);ctx.fillStyle=i%3?'#b5ecc9':'#ffdba0';ctx.fillRect(x,y,2,2);}
+      ctx.restore();return;
+    }
+    const cold=id==='frost', tomb=id==='swordTomb';
+    ctx.save();
+    for(let i=0;i<(tomb?18:34);i++){
+      const pace=8+(i%7)*5;
+      const y0=(i*97+(cold?this.time*pace:-this.time*pace))%(h+30);
+      const y=(y0+h+30)%(h+30)-15;
+      const x=((i*139+Math.sin(this.time*.7+i)*22+(cold?this.time*10:0))%w+w)%w;
+      ctx.globalAlpha=(.35+.3*Math.sin(this.time*1.1+i))*(tomb?.7:1);
+      ctx.fillStyle=cold?'#e4f5ff':tomb?'#b8a5f2':'#ffb269';
+      const size=i%9===0?3:1.75;
+      ctx.fillRect(Math.round(x),Math.round(y),size,size);
+      if(!cold&&!tomb){ctx.fillStyle='#ffe4b1';ctx.fillRect(x,y-3,1,3);}
+    }
+    ctx.restore();
+  }
+
+  renderMinimap() {
+    const mc = this.mctx;
+    const w = this.miniCanvas.width;
+    const h = this.miniCanvas.height;
+    mc.save();
+    mc.beginPath();
+    mc.rect(0,0,w,h);
+    mc.clip();
+    mc.imageSmoothingEnabled=false;
+    if (this.zone.garden) {
+      const gImg = getGardenMapImage();
+      if (gImg) {
+        mc.drawImage(gImg, 0, 0, w, h);
+      } else {
+        mc.fillStyle = this.zone.ground || '#0c1f2e';
+        mc.fillRect(0, 0, w, h);
+      }
+      mc.fillStyle = 'rgba(5, 16, 26, 0.25)';
+      mc.fillRect(0, 0, w, h);
+    } else if (this.zone.id === 'village') {
+      const vImg = getVillageMapImage();
+      if (vImg) {
+        mc.drawImage(vImg, 0, 0, w, h);
+      } else {
+        mc.fillStyle = this.zone.ground || '#0c1f2e';
+        mc.fillRect(0, 0, w, h);
+      }
+      mc.fillStyle = 'rgba(5, 16, 26, 0.16)';
+      mc.fillRect(0, 0, w, h);
+    } else if (this.zone.arena) {
+      mc.fillStyle = '#3d3e3a';
+      mc.fillRect(0, 0, w, h);
+      mc.strokeStyle = '#c89e54';
+      mc.lineWidth = 2;
+      mc.strokeRect(4, 4, w - 8, h - 8);
+    } else if (this.zoneBgCanvas) {
+      mc.drawImage(this.zoneBgCanvas, 0, 0, w, h);
+      mc.fillStyle = 'rgba(5, 16, 26, 0.32)';
+      mc.fillRect(0, 0, w, h);
+    } else {
+      mc.fillStyle = this.zone.ground || '#0c1f2e';
+      mc.fillRect(0, 0, w, h);
+    }
+
+    const sx = w / this.zone.w;
+    const sy = h / this.zone.h;
+
+    mc.fillStyle = '#4ef7e6';
+    this.zone.portals.forEach((p) => mc.fillRect(p.x * sx - 2, p.y * sy - 2, 4, 4));
+
+    mc.fillStyle = '#5cff96';
+    this.herbs.forEach((hb) => {
+      if (hb.respawn <= 0) mc.fillRect(hb.x * sx - 1, hb.y * sy - 1, 2, 2);
+    });
+
+    this.enemies.forEach((e) => {
+      if (e.dead) return;
+      mc.fillStyle = e.boss ? '#ffd04d' : '#ff5959';
+      const r = e.boss ? 3 : 2;
+      mc.fillRect(e.x * sx - r / 2, e.y * sy - r / 2, r, r);
+    });
+
+    mc.fillStyle = '#ffffff';
+    mc.fillRect(this.player.x * sx - 2, this.player.y * sy - 2, 4, 4);
+
+    // Camera viewport rectangle on vast minimap
+    const vw = this.viewW || 400;
+    const vh = this.viewH || 760;
+    mc.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    mc.lineWidth = 1;
+    mc.strokeRect(this.camera.x * sx, this.camera.y * sy, vw * sx, vh * sy);
+    mc.restore();
+  }
+}

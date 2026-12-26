@@ -1,0 +1,443 @@
+import { FRONTIER_IMAGE_MAPS, FRONTIER_IMAGE_BEASTS } from './frontierAssetManifest.js';
+// Asset Loader + Chroma-Key / Sprite Sheet Slicer for Gemini-generated Pixel Art
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.src = src;
+  });
+}
+
+function sliceAndKey({ img, cols = 1, rows = 1, col = 0, row = 0, mode = 'green', padFrac = 0.02 }) {
+  const cw = Math.floor(img.width / cols);
+  const ch = Math.floor(img.height / rows);
+  const padX = Math.floor(cw * padFrac);
+  const padY = Math.floor(ch * padFrac);
+  const sx = col * cw + padX;
+  const sy = row * ch + padY;
+  const sw = cw - padX * 2;
+  const sh = ch - padY * 2;
+
+  const c = document.createElement('canvas');
+  c.width = sw;
+  c.height = sh;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+  const imgData = ctx.getImageData(0, 0, sw, sh);
+  const d = imgData.data;
+
+  // Sample corner background color for dark-bg icons
+  const bgR = d[0];
+  const bgG = d[1];
+  const bgB = d[2];
+
+  let minX = sw, minY = sh, maxX = 0, maxY = 0;
+
+  for (let y = 0; y < sh; y++) {
+    for (let x = 0; x < sw; x++) {
+      const idx = (y * sw + x) * 4;
+      let r = d[idx];
+      let g = d[idx + 1];
+      let b = d[idx + 2];
+
+      let alpha = 255;
+      if (mode === 'green') {
+        const greenExcess = g - Math.max(r, b);
+        if (g > 110 && greenExcess > 38) {
+          alpha = 0;
+        } else if (g > 90 && greenExcess > 14) {
+          // Despill green fringe
+          alpha = Math.max(0, Math.round(255 * (1 - (greenExcess - 14) / 24)));
+          d[idx + 1] = Math.min(g, Math.max(r, b));
+        }
+      } else if (mode === 'darkbg') {
+        const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+        if (dist < 28) {
+          alpha = 0;
+        } else if (dist < 46) {
+          alpha = Math.round(255 * ((dist - 28) / 18));
+        }
+      }
+
+      d[idx + 3] = alpha;
+      if (alpha > 20) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  if (maxX <= minX || maxY <= minY) return c;
+
+  const tw = maxX - minX + 1;
+  const th = maxY - minY + 1;
+  const trimmed = document.createElement('canvas');
+  trimmed.width = tw;
+  trimmed.height = th;
+  trimmed.getContext('2d').drawImage(c, minX, minY, tw, th, 0, 0, tw, th);
+  return trimmed;
+}
+
+function sliceGridCell({ img, cols, rows, col, row }) {
+  const cw = Math.floor(img.width / cols);
+  const ch = Math.floor(img.height / rows);
+  const c = document.createElement('canvas');
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
+  return c;
+}
+
+function makeBossVariant(baseCanvas) {
+  const c = document.createElement('canvas');
+  c.width = baseCanvas.width;
+  c.height = baseCanvas.height;
+  const ctx = c.getContext('2d');
+  ctx.filter = 'brightness(1.22) saturate(1.35) hue-rotate(-14deg)';
+  ctx.drawImage(baseCanvas, 0, 0);
+  return c;
+}
+
+function sliceDarkGrid({ img, cols = 1, rows = 1, col = 0, row = 0, targetSize = 64, padFrac = 0.03 }) {
+  const cw = Math.floor(img.width / cols);
+  const ch = Math.floor(img.height / rows);
+  const padX = Math.floor(cw * padFrac);
+  const padY = Math.floor(ch * padFrac);
+  const sx = col * cw + padX;
+  const sy = row * ch + padY;
+  const sw = Math.max(8, cw - padX * 2);
+  const sh = Math.max(8, ch - padY * 2);
+
+  const c = document.createElement('canvas');
+  c.width = sw;
+  c.height = sh;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+  const imgData = ctx.getImageData(0, 0, sw, sh);
+  const d = imgData.data;
+  const bgR = d[0];
+  const bgG = d[1];
+  const bgB = d[2];
+
+  const total = sw * sh;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  const isBg = (pIdx, tol = 32) => {
+    const i = pIdx * 4;
+    return Math.hypot(d[i] - bgR, d[i + 1] - bgG, d[i + 2] - bgB) < tol;
+  };
+
+  const pushIfBg = (x, y) => {
+    const pIdx = y * sw + x;
+    if (!visited[pIdx] && isBg(pIdx, 34)) {
+      visited[pIdx] = 1;
+      queue[tail++] = pIdx;
+    }
+  };
+
+  for (let x = 0; x < sw; x++) {
+    pushIfBg(x, 0);
+    pushIfBg(x, sh - 1);
+  }
+  for (let y = 1; y < sh - 1; y++) {
+    pushIfBg(0, y);
+    pushIfBg(sw - 1, y);
+  }
+
+  while (head < tail) {
+    const cur = queue[head++];
+    const cx = cur % sw;
+    const cy = (cur - cx) / sw;
+    if (cx > 0) pushIfBg(cx - 1, cy);
+    if (cx < sw - 1) pushIfBg(cx + 1, cy);
+    if (cy > 0) pushIfBg(cx, cy - 1);
+    if (cy < sh - 1) pushIfBg(cx, cy + 1);
+  }
+
+  let minX = sw, minY = sh, maxX = -1, maxY = -1;
+  for (let y = 0; y < sh; y++) {
+    for (let x = 0; x < sw; x++) {
+      const pIdx = y * sw + x;
+      const i = pIdx * 4;
+      if (visited[pIdx]) {
+        d[i + 3] = 0;
+      } else {
+        // Feather single outer rim pixel near dark background
+        const touchesBg =
+          (x > 0 && visited[pIdx - 1]) ||
+          (x < sw - 1 && visited[pIdx + 1]) ||
+          (y > 0 && visited[pIdx - sw]) ||
+          (y < sh - 1 && visited[pIdx + sw]);
+        if (touchesBg) {
+          const dist = Math.hypot(d[i] - bgR, d[i + 1] - bgG, d[i + 2] - bgB);
+          if (dist < 48) {
+            d[i + 3] = Math.max(0, Math.round(255 * ((dist - 24) / 24)));
+          }
+        }
+        if (d[i + 3] > 24) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  const out = document.createElement('canvas');
+  out.width = targetSize;
+  out.height = targetSize;
+  const octx = out.getContext('2d');
+  if (maxX > minX && maxY > minY) {
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    const inner = targetSize * 0.88;
+    const scale = Math.min(inner / bw, inner / bh);
+    const dw = Math.round(bw * scale);
+    const dh = Math.round(bh * scale);
+    const dx = Math.round((targetSize - dw) / 2);
+    const dy = Math.round((targetSize - dh) / 2);
+    octx.drawImage(c, minX, minY, bw, bh, dx, dy, dw, dh);
+  }
+  return out;
+}
+
+export const gameAssets = {
+  ready: false,
+  maps: {},
+  frontierMaps: {},
+  frontierBeasts: {},
+  props: {},
+  terrain: {},
+  hero: null,
+  heroDirs: null,
+  playerSide: null,
+  mounts: null,
+  mountIcons: null,
+  wings: {},
+  gear: {},
+  gearIcons: {},
+  itemIcons: {},
+  weaponIcons: {},
+  weaponSprites: {},
+  uiTabIcons: {},
+  monsters: {},
+  icons: {}
+};
+
+export async function preloadGameAssets() {
+  if (gameAssets.ready) return gameAssets;
+  const frontierLoads=Promise.all([
+    ...FRONTIER_IMAGE_MAPS.map(id=>loadImage('assets/frontier/'+id+'.png').then(img=>gameAssets.frontierMaps[id]=img).catch(()=>null)),
+    ...FRONTIER_IMAGE_BEASTS.map(id=>loadImage('assets/frontier/beasts/'+id+'.png').then(img=>gameAssets.frontierBeasts[id]=img).catch(()=>null))
+  ]);
+  const wingIds = ['feather', 'frost', 'thunder', 'flame', 'void', 'celestial'];
+  const gearSlots = ['head', 'body', 'boots', 'back', 'weapon', 'treasure'];
+  const propIds = ['pine', 'plum', 'rock', 'log', 'shrine', 'crystal', 'pavilion'];
+  const terrainIds = ['village', 'pine', 'peak'];
+
+  const [
+    mapVillage, mapPine, mapPeak, mapCity, mapTown,
+    heroImg, heroSheetImg, nuSideImg, namSideImg, nuFrontImg, namFrontImg, defeatBothImg,
+    mountSheetImg, monSheet, iconSheet, gearSheetImg, itemsSheetImg, weaponsUiSheetImg, ...restImgs
+  ] = await Promise.all([
+    loadImage('assets/map-village.jpg'),
+    loadImage('assets/map-pine.jpg'),
+    loadImage('assets/map-peak.jpg'),
+    loadImage('assets/map-city.png').catch(()=>null),
+    loadImage('assets/map-town.png').catch(()=>null),
+    loadImage('assets/hero-sprite.jpg'),
+    loadImage('assets/hero-sheet.jpg'),
+    loadImage('assets/player_nu_side_4x3.png'),
+    loadImage('assets/player_nam_side_4x3.png'),
+    loadImage('assets/player_nu_front_4x3.png'),
+    loadImage('assets/player_nam_front_4x3.png'),
+    loadImage('assets/player_defeat_both_6x2.png'),
+    loadImage('assets/mounts-sheet.jpg'),
+    loadImage('assets/monsters-sheet.jpg'),
+    loadImage('assets/icons-sheet.jpg'),
+    loadImage('assets/gear-sheet.jpg'),
+    loadImage('assets/items-sheet.jpg'),
+    loadImage('assets/weapons-ui-sheet.jpg'),
+    ...wingIds.map((id) => loadImage(`assets/wings/${id}.png`)),
+    ...propIds.map((id) => loadImage(`assets/props/${id}.png`)),
+    ...terrainIds.map((id) => loadImage(`assets/terrain/${id}.png`))
+  ]);
+
+  let idx = 0;
+  wingIds.forEach((id) => {
+    gameAssets.wings[id] = restImgs[idx++];
+  });
+  propIds.forEach((id) => {
+    gameAssets.props[id] = restImgs[idx++];
+  });
+  terrainIds.forEach((id) => {
+    gameAssets.terrain[id] = restImgs[idx++];
+  });
+
+  // Slice 30 Gemini-generated equipment icons (6 columns x 5 rarity tiers)
+  gearSlots.forEach((sl, col) => {
+    for (let r = 0; r < 5; r++) {
+      const cv = sliceDarkGrid({ img: gearSheetImg, cols: 6, rows: 5, col, row: r, targetSize: 64, padFrac: 0.03 });
+      gameAssets.gear[`${sl}_${r}`] = cv;
+      gameAssets.gearIcons[`${sl}_${r}`] = cv.toDataURL('image/png');
+    }
+  });
+
+  // Slice 12 Gemini-generated consumables, herbs & materials (4x3)
+  const itemEntries = [
+    ['hpPot', 0, 0],
+    ['mpPot', 1, 0],
+    ['cultivatePill', 2, 0],
+    ['breakthroughPill', 3, 0],
+    ['herb1', 0, 1],
+    ['herb2', 1, 1],
+    ['herb3', 2, 1],
+    ['jade', 3, 1],
+    ['iron', 0, 2],
+    ['sand', 1, 2],
+    ['feather', 2, 2],
+    ['chest', 3, 2]
+  ];
+  itemEntries.forEach(([key, col, row]) => {
+    const cv = sliceDarkGrid({ img: itemsSheetImg, cols: 4, rows: 3, col, row, targetSize: 64, padFrac: 0.03 });
+    gameAssets.itemIcons[key] = cv.toDataURL('image/png');
+  });
+
+  // Slice 13 Gemini weapon icons + 3 UI category icons (4x4)
+  const weaponEntries = [
+    ['sword', 0, 0], ['blade', 1, 0], ['staff', 2, 0], ['bow', 3, 0],
+    ['spear', 0, 1], ['umbrella', 1, 1], ['brush', 2, 1], ['scythe', 3, 1],
+    ['fist', 0, 2], ['fan', 1, 2], ['zither', 2, 2], ['banner', 3, 2],
+    ['claw', 0, 3]
+  ];
+  weaponEntries.forEach(([key, col, row]) => {
+    const cv = sliceDarkGrid({ img: weaponsUiSheetImg, cols: 4, rows: 4, col, row, targetSize: 64, padFrac: 0.03 });
+    gameAssets.weaponSprites[key] = cv;
+    gameAssets.weaponIcons[key] = cv.toDataURL('image/png');
+  });
+  [
+    ['tab_all', 1, 3],
+    ['tab_talisman', 2, 3],
+    ['tab_equip', 3, 3]
+  ].forEach(([key, col, row]) => {
+    const cv = sliceDarkGrid({ img: weaponsUiSheetImg, cols: 4, rows: 4, col, row, targetSize: 48, padFrac: 0.03 });
+    gameAssets.uiTabIcons[key] = cv.toDataURL('image/png');
+  });
+
+  gameAssets.maps = {
+    village: mapVillage,
+    city: mapCity,
+    town: mapTown,
+    pine: mapPine,
+    valley: mapPine,
+    peak: mapPeak
+  };
+
+  gameAssets.hero = sliceAndKey({ img: heroImg, cols: 1, rows: 1, mode: 'green', padFrac: 0.01 });
+  gameAssets.heroDirs = {
+    down: sliceAndKey({ img: heroSheetImg, cols: 2, rows: 2, col: 0, row: 0, mode: 'green', padFrac: 0.02 }),
+    up: sliceAndKey({ img: heroSheetImg, cols: 2, rows: 2, col: 1, row: 0, mode: 'green', padFrac: 0.02 }),
+    rightA: sliceAndKey({ img: heroSheetImg, cols: 2, rows: 2, col: 0, row: 1, mode: 'green', padFrac: 0.02 }),
+    rightB: sliceAndKey({ img: heroSheetImg, cols: 2, rows: 2, col: 1, row: 1, mode: 'green', padFrac: 0.02 })
+  };
+
+  const buildSidePack = (sideImg, frontImg, defeatRow) => {
+    const idle = [0, 1, 2, 3].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 0 }));
+    const move = [0, 1, 2, 3].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 1 }));
+    // Skip Row 2 Col 3 (bottom-right blank cell)
+    const attack = [0, 1, 2].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 2 }));
+    const idleDown = [0, 1, 2, 3].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 0 }));
+    const moveDown = [0, 1, 2, 3].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 1 }));
+    const attackDown = [0, 1, 2].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 2 }));
+    const defeat = [0, 1, 2, 3, 4, 5].map((c) => sliceGridCell({ img: defeatBothImg, cols: 6, rows: 2, col: c, row: defeatRow }));
+    return { idle, move, attack, idleDown, moveDown, attackDown, hit: defeat[0], defeat };
+  };
+
+  gameAssets.playerSide = {
+    female: buildSidePack(nuSideImg, nuFrontImg, 0),
+    male: buildSidePack(namSideImg, namFrontImg, 1)
+  };
+
+  gameAssets.mounts = {
+    fox: sliceAndKey({ img: mountSheetImg, cols: 2, rows: 2, col: 0, row: 0, mode: 'green', padFrac: 0.02 }),
+    wolf: sliceAndKey({ img: mountSheetImg, cols: 2, rows: 2, col: 1, row: 0, mode: 'green', padFrac: 0.02 }),
+    qilin: sliceAndKey({ img: mountSheetImg, cols: 2, rows: 2, col: 0, row: 1, mode: 'green', padFrac: 0.02 }),
+    dragon: sliceAndKey({ img: mountSheetImg, cols: 2, rows: 2, col: 1, row: 1, mode: 'green', padFrac: 0.02 })
+  };
+  gameAssets.mountIcons = {
+    fox: gameAssets.mounts.fox.toDataURL('image/png'),
+    wolf: gameAssets.mounts.wolf.toDataURL('image/png'),
+    qilin: gameAssets.mounts.qilin.toDataURL('image/png'),
+    dragon: gameAssets.mounts.dragon.toDataURL('image/png')
+  };
+
+  const monKeys = [
+    ['wolf', 0, 0],
+    ['ape', 1, 0],
+    ['spider', 2, 0],
+    ['bear', 0, 1],
+    ['skeleton', 1, 1],
+    ['tortoiseBoss', 2, 1]
+  ];
+  monKeys.forEach(([key, col, row]) => {
+    gameAssets.monsters[key] = sliceAndKey({
+      img: monSheet,
+      cols: 3,
+      rows: 2,
+      col,
+      row,
+      mode: 'green',
+      padFrac: 0.02
+    });
+  });
+  gameAssets.monsters.wolfBoss = makeBossVariant(gameAssets.monsters.wolf);
+
+  const iconKeys = [
+    ['sword', 0, 0],
+    ['bag', 1, 0],
+    ['cultivate', 2, 0],
+    ['cauldron', 3, 0],
+    ['scroll', 0, 1],
+    ['map', 1, 1],
+    ['fire', 2, 1],
+    ['frost', 3, 1],
+    ['lightning', 0, 2],
+    ['swordstorm', 1, 2],
+    ['potion', 2, 2],
+    ['jade', 3, 2]
+  ];
+  iconKeys.forEach(([key, col, row]) => {
+    const ic = sliceAndKey({
+      img: iconSheet,
+      cols: 4,
+      rows: 3,
+      col,
+      row,
+      mode: 'darkbg',
+      padFrac: 0.03
+    });
+    gameAssets.icons[key] = ic.toDataURL('image/png');
+  });
+
+  if (gameAssets.itemIcons.jade) gameAssets.icons.jade = gameAssets.itemIcons.jade;
+  if (gameAssets.itemIcons.hpPot) gameAssets.icons.potion = gameAssets.itemIcons.hpPot;
+  if (gameAssets.uiTabIcons.tab_all) gameAssets.icons.bag = gameAssets.uiTabIcons.tab_all;
+
+  await frontierLoads;
+  gameAssets.ready = true;
+  return gameAssets;
+}

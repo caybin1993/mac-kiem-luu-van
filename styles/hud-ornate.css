@@ -1,0 +1,831 @@
+/* 3.9.2 — cohesive carved bronze-and-jade top frame and illustrated action tiles.
+   Keeps the 3.9.1 combat, navigation and modal styles intact. */
+#game-screen {
+  --hud-utility-h:clamp(54px,12cqw,72px);
+  --top-engraving:#c4a56b;
+  --top-recess:#191b20;
+  --top-jade:#8cc4aa;
+  --top-label:clamp(8px,2.05cqw,12px);
+}
+#game-screen .hud-top-row {
+  position:relative;display:grid;
+  grid-template-columns:minmax(0,1.52fr) minmax(0,.96fr) minmax(0,1fr);
+  gap:4px;align-items:stretch;
+  height:clamp(100px,23cqw,139px);padding:5px;
+  border:1px solid var(--top-engraving);border-radius:3px;
+  background:rgba(18,22,28,.94);
+  box-shadow:inset 0 0 0 1px #5c4833,inset 0 0 0 3px #201c21,0 2px 0 #080a0e99;
+  pointer-events:none;
+}
+/* Small square jade inlays, rather than copied ornamental silhouettes. */
+#game-screen .hud-top-row::before,#game-screen .hud-top-row::after {
+  content:"";position:absolute;top:-2px;width:5px;height:5px;z-index:2;
+  background:#c6dfb6;border:1px solid #79613c;box-shadow:0 0 0 1px #382d24;
+  transform:rotate(45deg);pointer-events:none;
+}
+#game-screen .hud-top-row::before{left:-1px}
+#game-screen .hud-top-row::after{right:-1px}
+#game-screen .hud-top-left-cluster {display:flex;min-width:0;min-height:0}
+#game-screen .char-hud-card {
+  display:grid;grid-template-columns:clamp(34px,10.1cqw,65px) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto;column-gap:4px;row-gap:3px;
+  width:100%;height:100%;padding:3px;
+  background:#1c2024;border:1px solid #7e6949;border-radius:2px;
+  box-shadow:inset 0 0 0 1px #322c24;
+}
+#phone-shell #game-screen .char-hud-card .profile-mini {
+  display:flex;justify-content:center;align-items:center;align-self:stretch;
+  margin:0;min-width:0;min-height:0;
+}
+#game-screen #hud-avatar-canvas{
+  width:100%;height:auto;aspect-ratio:1;max-height:100%;object-fit:contain;
+  border:1px solid #bb9f67;box-shadow:0 0 0 1px #30291f;
+  border-radius:2px;background:#29312d;image-rendering:pixelated;
+}
+#game-screen .hud-vitals {
+  display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;gap:2px;
+}
+#game-screen #hud-player-name {
+  display:block;color:#f3e3be;font-size:clamp(9px,2.5cqw,16px);line-height:1.12;
+  flex:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;
+}
+#game-screen .cp-badge {line-height:1.05;color:#f5cd75;font-size:clamp(10px,2.65cqw,17px);gap:2px;flex:none}
+#game-screen .cp-badge .px-icon {width:clamp(11px,3cqw,17px);height:clamp(11px,3cqw,17px)}
+#game-screen .hud-vitals .bar-wrap {
+  flex:none;height:clamp(10px,2.6cqw,17px);margin:0;border-color:#69513a;background:#10171a;
+}
+#game-screen .hud-vitals .bar-wrap.xp-bar{height:clamp(10px,2.6cqw,17px)}
+#game-screen .hud-vitals .bar-label {font-size:clamp(8px,2.02cqw,12.5px);letter-spacing:-.1px;text-shadow:0 1px #0b0d10,1px 0 #0b0d10,-1px 0 #0b0d10}
+#game-screen .hud-vitals .hp-bar .bar-fill {background:#b84e47;box-shadow:inset 0 2px #e37b67,inset 0 -2px #6c302f}
+#game-screen .hud-vitals .mp-bar .bar-fill {background:#3e85ab;box-shadow:inset 0 2px #7cc3dc,inset 0 -2px #235068}
+#game-screen .hud-vitals .xp-bar .bar-fill {background:#b19042;box-shadow:inset 0 2px #d4b766,inset 0 -2px #6d542d}
+#game-screen .char-hud-card .realm-badge {
+  grid-column:1/-1;display:block;padding:2px 3px;
+  text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:#332b22;color:#efcf80;border-top:1px solid #816441;
+  font-size:var(--top-label);line-height:1.1;letter-spacing:0;
+}
+#game-screen .hud-utility-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr));gap:3px;
+  min-width:0;min-height:0;pointer-events:auto;
+}
+#game-screen .hud-utility-grid .hud-talisman {
+  width:100%;height:100%;min-width:0;min-height:0;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  padding:1px 2px;background:#25262a;border:1px solid #9a7c51;border-radius:2px;
+  color:#f0dfb7;font-size:var(--top-label);line-height:1.05;
+  box-shadow:inset 0 0 0 1px #383128,inset 0 1px #ffffff12;
+  cursor:pointer;pointer-events:auto;flex:none;white-space:nowrap;
+  text-shadow:0 1px #0a0d11;
+}
+#game-screen .hud-utility-grid :is(#btn-hud-audio,#btn-display-mode,#btn-hud-auto-pot,#btn-hud-bag) {
+  width:100%;height:100%;display:flex;padding:1px 2px;flex:none;font-size:var(--top-label);
+  justify-content:center;align-items:center;gap:1px;min-width:0;
+}
+#game-screen .hud-utility-grid .hud-talisman img{
+  display:block;width:clamp(21px,6cqw,38px);height:clamp(21px,6cqw,38px);
+  max-height:70%;max-width:88%;object-fit:contain;image-rendering:pixelated;
+}
+#game-screen .hud-utility-grid .hud-talisman span{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#game-screen .hud-utility-grid #btn-hud-auto-pot.active {
+  background:#284039;border-color:#9dc2a0;color:#d8f4d9;box-shadow:inset 0 0 0 1px #172f28;
+}
+#game-screen .hud-utility-grid .hud-talisman:hover{border-color:#e3c88a;background:#3b362d}
+#game-screen .hud-utility-grid .hud-talisman:active{background:#181c20}
+#game-screen .hud-top-right {display:flex;min-width:0;min-height:0;width:100%;height:100%;margin:0}
+#game-screen .hud-top-right .minimap-frame {
+  width:100%;height:100%;min-height:0;display:grid;
+  grid-template-rows:minmax(0,1fr) auto;gap:1px;
+  border:1px solid #a88b57;border-radius:2px;background:#18221d;padding:2px;
+  box-shadow:inset 0 0 0 1px #2b3029;overflow:hidden;clip-path:inset(0 round 2px);
+}
+#game-screen .hud-top-right #mini-canvas {
+  min-height:0;height:100%;width:100%;max-width:100%;aspect-ratio:auto;
+  object-fit:contain;image-rendering:pixelated;background:#252923;
+}
+#game-screen .hud-top-right .minimap-frame .zone-strip {
+  padding:2px 1px;color:#f0e7c7;font-size:var(--top-label);line-height:1.05;
+  background:#2d2c22;border-top:1px solid #695940;
+}
+#game-screen .hud-meta-row {
+  display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:3px 0 0 auto;
+  min-width:0;max-width:100%;width:max-content;pointer-events:none;
+}
+#game-screen .hud-meta-row :is(#hud-jade-pill,#hud-weather-badge,#btn-admin-hud){
+  background:rgba(18,22,28,.91);border:1px solid #765d3b;border-radius:2px;
+  min-height:clamp(19px,5cqw,25px);padding:2px 5px;line-height:1;
+  color:#d8dec4;font-size:clamp(9px,2.15cqw,13px);
+  box-shadow:inset 0 0 0 1px #322c23;
+}
+#game-screen .hud-meta-row #hud-jade-pill{display:inline-flex;flex:none;gap:3px;color:#a7e3c6}
+#game-screen .hud-meta-row #hud-weather-badge{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:grid;place-items:center}
+#game-screen .hud-meta-row #btn-admin-hud{height:clamp(19px,5cqw,25px);width:clamp(23px,5.8cqw,30px);padding:1px;pointer-events:auto}
+#game-screen .hud-meta-row #btn-admin-hud img{width:100%;height:100%;object-fit:contain}
+#game-screen .hud-meta-row #btn-admin-hud.admin-active{border-color:#bd9859;background:#352c20}
+#game-screen .quest-banner-row{margin-top:4px}
+
+/* Use bold standalone action art, not tiny inventory shortcuts. */
+#game-screen .left-mini-row {gap:3px}
+#game-screen .left-mini-row .util-pill {
+  padding:2px 1px 3px;gap:2px;height:var(--hud-utility-h);
+  background:#25282a;border-color:#9c8053;border-radius:2px;
+  box-shadow:inset 0 0 0 1px #392e24,inset 0 1px #ffffff12,0 2px 0 #0a0d1080;
+  font-size:clamp(9px,2.3cqw,13px);line-height:1.05;color:#f5e4c2;
+}
+#game-screen .left-mini-row .util-pill .action-icon {
+  display:block;width:clamp(34px,10.2cqw,48px);height:clamp(34px,10.2cqw,48px);
+  max-width:96%;object-fit:contain;image-rendering:pixelated;flex:none;
+}
+#game-screen .left-mini-row .util-pill.active,#game-screen .left-mini-row #btn-toggle-mount.active {
+  background:#28443b;border-color:#91c0a7;box-shadow:inset 0 0 0 1px #1b302a;color:#def2db;
+}
+#game-screen .left-mini-row .util-pill:hover{border-color:#e3ce97}
+
+@container (max-width:355px) {
+  #game-screen .hud-top-row {padding:4px;gap:3px;grid-template-columns:minmax(0,1.54fr) minmax(0,.94fr) minmax(0,1fr)}
+  #game-screen .char-hud-card {grid-template-columns:30px minmax(0,1fr);gap:2px;padding:2px}
+  #game-screen .hud-vitals .bar-label {font-size:8px}
+  #game-screen .hud-utility-grid {gap:2px}
+  #game-screen .hud-utility-grid .hud-talisman {font-size:8px;padding:1px}
+  #game-screen .left-mini-row .util-pill {font-size:8px}
+}
+@media (max-width:719px) {
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-row {
+    height:66px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);
+    max-width:350px;padding:3px;gap:3px;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .char-hud-card {grid-template-columns:28px minmax(0,1fr);padding:2px;gap:2px}
+  #phone-shell[data-display="landscape"] #game-screen .hud-vitals{gap:1px}
+  #phone-shell[data-display="landscape"] #game-screen .hud-vitals .bar-wrap{height:8px}
+  #phone-shell[data-display="landscape"] #game-screen .hud-vitals .bar-label{font-size:7px}
+  #phone-shell[data-display="landscape"] #game-screen .hud-utility-grid .hud-talisman img{width:14px;height:14px}
+  #phone-shell[data-display="landscape"] #game-screen .hud-utility-grid .hud-talisman{font-size:7px;gap:0}
+  #phone-shell[data-display="landscape"] #game-screen .hud-meta-row {margin:2px 0 0}
+  #phone-shell[data-display="landscape"] #game-screen .hud-meta-row>* {min-height:14px;padding:1px 3px;font-size:7px}
+  #phone-shell[data-display="landscape"] #game-screen .left-mini-row .util-pill .action-icon{width:15px;height:15px}
+  #phone-shell[data-display="landscape"] #game-screen .left-mini-row .util-pill{font-size:7px;gap:1px;padding:1px}
+}
+
+#game-screen .hud-utility-grid .hud-display-short{display:none}
+@container(max-width:400px){
+ #game-screen #hud-display-label{display:none}
+ #game-screen .hud-utility-grid .hud-display-short{display:block}
+}
+
+/* ========================================================================
+   HUD 4.0 Reorganization — Compact, map-spacious, zero text clipping
+   ======================================================================== */
+#game-screen {
+  --hud-radius: 8px;
+  --hud-gap: 6px;
+  --hud-utility-h: clamp(40px, 9.6cqw, 52px);
+}
+
+/* Top HUD: 2-column layout (Character Card + Minimap) */
+#game-screen .hud-top-row.hud-top-v4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(108px, 0.92fr);
+  gap: 6px;
+  align-items: stretch;
+  height: auto;
+  min-height: clamp(92px, 22cqw, 120px);
+  padding: 5px;
+  border-radius: 8px;
+}
+
+#game-screen .hud-top-v4 .char-hud-card {
+  display: grid;
+  grid-template-columns: clamp(40px, 11cqw, 58px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: 6px;
+  row-gap: 3px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  pointer-events: auto;
+  text-align: left;
+}
+#game-screen .hud-top-v4 .char-hud-card:hover {
+  border-color: #ebd08c;
+}
+#game-screen .hud-top-v4 #hud-avatar-canvas {
+  border-radius: 6px;
+}
+#game-screen .hud-top-v4 .hud-vitals {
+  gap: 2.5px;
+  justify-content: space-between;
+}
+
+#game-screen .hud-name-row,
+#game-screen .hud-cp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+#game-screen .hud-name-row #hud-player-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: clamp(11px, 2.9cqw, 15px);
+}
+#game-screen .hud-name-row #hud-jade-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 42, 36, 0.9);
+  border: 1px solid rgba(114, 214, 172, 0.45);
+  color: #a8f0cf;
+  font-size: clamp(10px, 2.4cqw, 12.5px);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+#game-screen .hud-name-row #hud-jade-pill .px-icon {
+  width: 12px;
+  height: 12px;
+}
+
+#game-screen .hud-cp-row .cp-badge {
+  font-size: clamp(10.5px, 2.5cqw, 13.5px);
+  color: #ffd578;
+}
+#game-screen .char-auto-pot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(130, 145, 155, 0.45);
+  background: rgba(24, 30, 36, 0.92);
+  color: #b8c6cc;
+  font-size: clamp(9px, 2.15cqw, 11px);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+#game-screen .char-auto-pot-btn img {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#game-screen .char-auto-pot-btn .auto-pot-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6b7280;
+  flex: none;
+}
+#game-screen .char-auto-pot-btn.active {
+  border-color: rgba(74, 222, 128, 0.72);
+  background: rgba(18, 52, 34, 0.94);
+  color: #d6fce2;
+}
+#game-screen .char-auto-pot-btn.active .auto-pot-dot {
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80;
+}
+#game-screen .hud-top-v4 .char-hud-card .realm-badge {
+  border-radius: 4px;
+  padding: 2px 4px;
+  font-size: clamp(9px, 2.15cqw, 11.5px);
+}
+
+/* Minimap + Weather Icon */
+#game-screen .hud-top-v4 .minimap-frame {
+  position: relative;
+  border-radius: 8px;
+  clip-path: inset(0 round 8px);
+}
+#game-screen .minimap-weather-icon {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(10, 16, 22, 0.78);
+  border: 1px solid rgba(226, 192, 120, 0.55);
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+
+/* Quest + Action Row */
+#game-screen .quest-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+}
+#game-screen .quest-wrap {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 0;
+}
+#game-screen .quest-collapse-btn {
+  flex: 0 0 26px;
+  min-height: 36px;
+  border: 1px solid var(--hud-bronze-dark);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: rgba(18, 22, 28, 0.88);
+  color: #ebd08c;
+  font-size: 13px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#game-screen .quest-wrap .quest-pill {
+  border-radius: 0 8px 8px 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#game-screen .quest-banner-row.is-collapsed .quest-wrap {
+  flex: 0 0 auto;
+}
+#game-screen .quest-banner-row.is-collapsed .quest-pill {
+  max-width: 44px;
+  padding: 4px 6px;
+  justify-content: center;
+}
+#game-screen .quest-banner-row.is-collapsed .quest-text {
+  display: none;
+}
+
+#game-screen .hud-action-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+#game-screen .hud-action-group > button {
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: clamp(10.5px, 2.4cqw, 12.5px);
+  font-weight: 700;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#game-screen .hud-settings-btn {
+  min-width: 36px;
+  background: linear-gradient(180deg, #322c20 0%, #1d1b18 100%);
+  border: 1.5px solid #e2be72;
+  color: #ffebc2;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 168, 0.25), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+#game-screen .hud-settings-btn:hover {
+  background: linear-gradient(180deg, #433a28 0%, #27231d 100%);
+  border-color: #ffe399;
+}
+#game-screen .hud-settings-btn .settings-gear {
+  font-size: 14px;
+  line-height: 1;
+  color: #ffd87d;
+}
+#game-screen .breakthrough-cta {
+  position: relative;
+}
+#game-screen .breakthrough-cta.is-ready {
+  border-color: #ffd666;
+  box-shadow: 0 0 10px rgba(255, 214, 102, 0.55), inset 0 0 8px rgba(255, 214, 102, 0.22);
+  animation: bt-pulse 1.35s ease-in-out infinite;
+}
+#game-screen .breakthrough-cta .cta-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  border: 1.5px solid #161412;
+  box-shadow: 0 0 6px #ff4d4f;
+}
+@keyframes bt-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+
+/* Bottom HUD uniform border-radius: 8px, gap: 6px */
+#game-screen #hud-bottom {
+  gap: 6px;
+  padding: 0 6px max(6px, env(safe-area-inset-bottom));
+}
+#game-screen .bottom-action-strip {
+  gap: 6px;
+}
+#game-screen .left-thumb-utils {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#game-screen .dual-hud-tray {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+#game-screen .dual-hud-btn {
+  border-radius: 8px;
+  min-width: 0;
+  gap: 4px;
+  padding: 4px 5px;
+}
+#game-screen .left-mini-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+#game-screen .left-mini-row .util-pill {
+  height: var(--hud-utility-h);
+  padding: 3px 2px 4px;
+  gap: 2px;
+  border-radius: 8px;
+  font-size: clamp(9px, 2.2cqw, 11.5px);
+}
+#game-screen .left-mini-row .util-pill .action-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Right combat cluster: 4-col grid, unclipped Tuyệt kỹ + fixed gear button */
+#game-screen .combat-cluster {
+  gap: 6px;
+  width: calc(4 * var(--hud-slot) + 3 * 6px);
+}
+#game-screen .skill-arc-row {
+  gap: 6px;
+}
+#game-screen .advanced-row .legend-split-wrap {
+  grid-column: span 2;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+#game-screen .advanced-row .legend-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  height: var(--hud-slot);
+  padding: 0 3px;
+  border-radius: 8px;
+  white-space: nowrap;
+  justify-content: center;
+  gap: 1px;
+  letter-spacing: -0.25px;
+  font-size: clamp(8.5px, 2.2cqw, 10px);
+}
+#game-screen .advanced-row .skill-edit-btn {
+  flex: 0 0 28px;
+  width: 28px;
+  height: var(--hud-slot);
+  border-radius: 8px;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#game-screen .skill-btn {
+  border-radius: 8px;
+}
+#game-screen .combat-sub-row {
+  gap: 6px;
+}
+#game-screen :is(.dash-btn, .atk-main-btn) {
+  border-radius: 8px;
+  position: relative;
+  overflow: hidden;
+}
+#game-screen #btn-dash.is-cooling .dash-label {
+  opacity: 0;
+}
+#game-screen #btn-dash #dash-cd-mask.cooling {
+  border-radius: 8px;
+}
+
+/* Bottom 7-tab dock: full labels, safe-area padding */
+#game-screen .loot-feed {
+  bottom: calc(var(--hud-nav-h) + var(--hud-utility-h) + 64px + env(safe-area-inset-bottom, 0px));
+}
+#game-screen .bottom-nav-dock {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  height: auto;
+  min-height: clamp(48px, 11.8cqw, 62px);
+  padding: 4px 4px max(6px, env(safe-area-inset-bottom));
+  gap: 4px;
+  border-radius: 8px;
+}
+#game-screen .nav-tab-btn {
+  border-radius: 8px;
+  padding: 4px 1px;
+  gap: 2px;
+  min-height: 42px;
+}
+#game-screen .nav-tab-btn .px-icon {
+  width: clamp(18px, 4.9cqw, 26px);
+  height: clamp(18px, 4.9cqw, 26px);
+}
+#game-screen .nav-tab-btn b {
+  font-size: clamp(8.5px, 2.1cqw, 11px);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+@container (max-width: 400px) {
+  #game-screen .hud-settings-btn span:not(.settings-gear) {
+    font-size: 10px;
+  }
+  #game-screen .hud-action-group > button {
+    padding: 0 7px;
+  }
+  #game-screen .advanced-row .legend-toggle {
+    font-size: 8.5px;
+    padding: 0 2px;
+  }
+  #game-screen .advanced-row .skill-edit-btn {
+    flex: 0 0 28px;
+    width: 28px;
+  }
+}
+@container (max-width: 355px) {
+  #game-screen .hud-top-row.hud-top-v4 {
+    grid-template-columns: minmax(0, 1.85fr) minmax(94px, 0.9fr);
+  }
+  #game-screen .hud-settings-btn span:not(.settings-gear) {
+    display: none;
+  }
+  #game-screen .hud-settings-btn {
+    padding: 0 9px;
+  }
+  #game-screen .nav-tab-btn b {
+    font-size: 8px;
+  }
+}
+
+/* === Settings & Character Info Modals === */
+.settings-modal-stack,
+.char-info-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.settings-card,
+.char-info-card {
+  background: rgba(14, 24, 34, 0.92);
+  border: 1px solid rgba(206, 170, 98, 0.42);
+  border-radius: 10px;
+  padding: 12px;
+}
+.settings-card-head {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f3d692;
+  margin-bottom: 10px;
+}
+.settings-cam-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.settings-cam-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(154, 174, 190, 0.35);
+  background: rgba(20, 32, 44, 0.85);
+  color: #d6e4ee;
+  cursor: pointer;
+}
+.settings-cam-btn b { font-size: 12px; }
+.settings-cam-btn small { font-size: 10px; color: #8fa6b8; }
+.settings-cam-btn.active {
+  border-color: #f3c86c;
+  background: rgba(58, 44, 20, 0.85);
+  color: #ffedc2;
+}
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: #dfebf2;
+  padding: 4px 0 10px;
+  cursor: pointer;
+}
+.settings-sys-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.settings-action-btn {
+  min-height: 38px;
+  border-radius: 8px;
+  border: 1px solid rgba(130, 182, 161, 0.5);
+  background: rgba(24, 48, 44, 0.85);
+  color: #dcf7ea;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.settings-action-btn.is-gold {
+  border-color: rgba(235, 194, 108, 0.72);
+  background: rgba(62, 44, 18, 0.88);
+  color: #ffe9b8;
+}
+.char-info-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#char-modal-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 1.5px solid #d4af68;
+  background: #1b282c;
+  image-rendering: pixelated;
+  flex: none;
+}
+.char-info-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.char-info-meta h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  color: #ffefc8;
+}
+.char-info-realm {
+  font-size: 11.5px;
+  color: #bcd2df;
+}
+.char-info-realm b { color: #ffd473; }
+.char-info-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #a6e6c8;
+}
+.char-open-cult-btn {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #d4af68;
+  background: rgba(54, 40, 18, 0.9);
+  color: #ffebc2;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.char-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.char-stat-grid > div {
+  background: rgba(9, 17, 24, 0.72);
+  border: 1px solid rgba(130, 160, 180, 0.2);
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+}
+.char-stat-grid small { color: #8da6b8; }
+.char-stat-grid b { color: #f6e7c2; }
+
+/* === Laptop / Landscape Desktop Compact HUD (fixes giant cqw stretching) === */
+@media (min-width: 720px) {
+  #phone-shell[data-display="landscape"] #game-screen {
+    --hud-slot: 46px;
+    --hud-gap: 6px;
+    --hud-utility-h: 44px;
+    --hud-weapon-h: 34px;
+    --hud-nav-h: 52px;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-row.hud-top-v4 {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-row.hud-top-v4::before,
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-row.hud-top-v4::after {
+    display: none !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-left-cluster {
+    flex: 0 0 auto !important;
+    width: 292px !important;
+    max-width: 292px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .char-hud-card {
+    grid-template-columns: 48px minmax(0, 1fr) !important;
+    height: auto !important;
+    padding: 6px 8px !important;
+    background: rgba(14, 22, 30, 0.92) !important;
+    border: 1.5px solid #c8a253 !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen #hud-avatar-canvas {
+    width: 46px !important;
+    height: 46px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-name-row #hud-player-name {
+    font-size: 13px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-name-row #hud-jade-pill {
+    font-size: 11px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-vitals .bar-wrap {
+    height: 13px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-vitals .bar-label {
+    font-size: 10px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .char-hud-card .realm-badge {
+    font-size: 10px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-right {
+    flex: 0 0 176px !important;
+    width: 176px !important;
+    height: 108px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .minimap-frame {
+    height: 108px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-right #mini-canvas {
+    height: 86px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .quest-banner-row {
+    max-width: 560px !important;
+    margin-top: 6px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .bottom-action-strip {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: flex-end !important;
+    width: 100% !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .left-thumb-utils {
+    flex: 0 0 auto !important;
+    width: 286px !important;
+    max-width: 286px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .dual-hud-btn {
+    height: 36px !important;
+    font-size: 11px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .left-mini-row .util-pill {
+    height: 46px !important;
+    font-size: 10.5px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .combat-cluster {
+    width: 202px !important;
+    flex: 0 0 202px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .bottom-nav-dock {
+    width: 540px !important;
+    max-width: 92% !important;
+    margin: 0 auto !important;
+    min-height: 50px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .nav-tab-btn b {
+    font-size: 10.5px !important;
+  }
+}

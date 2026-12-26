@@ -1,0 +1,1847 @@
+import { spiritAtlasMarkup } from './spiritAtlas.js';
+import { sectMarkup, joinSect, donateSect, equipFormation } from './sect.js';
+import { wardrobeMarkup, drawWardrobeAvatar } from './wardrobe.js';
+import { skillPreviewMarkup, bindSkillPreview } from './skillPreview.js';
+import { skillLoadoutMarkup, bindSkillLoadout, dualLoadoutMarkup, bindDualLoadout, replaceDualWeapon } from './skillLoadout.js';
+import { hasWeaponLevels, getUnlockedWeaponLevel, getActiveWeaponLevel, setActiveWeaponLevel, getWeaponLevelIconUrl, getWeaponLevelInfo, MAX_WEAPON_VISUAL_LEVEL, FORGE_MATERIALS, getForgeStatus, forgeWeaponLevel } from './weaponLevels.js';
+import { resolveWeaponElement } from './weaponVfx.js';
+import { renderAutoHealPanel } from './autoHeal.js';
+import { renderAdminPanel } from './adminTest.js';
+import { renderGardenModal } from './garden.js';
+import { renderArenaModal, getVillageMapImage } from './arena.js';
+import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal } from './npcSideQuests.js';
+import { renderSetBonusMarkup } from './gameplayDepth.js';
+import { renderFriendsModal } from './firebaseService.js';
+import { renderWorldChatModal, renderPlayerInspectModal } from './social.js';
+import { GEAR_STAT_DEFS, STAT_SCALE, isScaledFlatStat, formatGearStats, calcGearItemScore } from './gearStats.js';
+import { formatNumber } from './progressionFeedback.js';
+import { mortalAtlasMarkup, atlasDetail, atlasNeighbors } from './atlas.js';
+import { frontierSprite, frontierPreview } from './frontierArt.js';
+import {
+  WEAPONS,
+  skillUnlocked, skillRequirement,
+  REALMS,
+  WUXING_ORBS,
+  GEAR_SLOTS,
+  ALCHEMY_RECIPES,
+  QUEST_CHAIN,
+  ZONES,
+  MOUNTS,
+  WINGS,
+  CONG_PHAP,
+  DAO_FOUNDATION_PERKS,
+  DAILY_TASKS,
+  CHECKIN_REWARDS,
+  WEATHER_CYCLE
+} from './data.js';
+import { drawHudPortrait } from './sprites.js';
+import {
+  computeStats,
+  canUseAdminTest,
+  isAdminTestMode,
+  temperStat,
+  upgradeOrb,
+  equipFromBag,
+  unequipToBag,
+  isWeaponSlot,
+  resolveWeaponSlotForItem,
+  switchActiveWeaponSlot,
+  enhanceEquipped,
+  reforgeGear,
+  inscribeGear,
+  salvageItem,
+  salvageAllLow,
+  toggleGearLock,
+  expandBagCapacity,
+  calcGearCompare,
+  useBagConsumable,
+  brewAlchemy,
+  redeemGiftCode,
+  unlockOrEquipMount,
+  upgradeMount,
+  unlockOrEquipWing,
+  upgradeWing,
+  claimDailyTask,
+  claimCheckin,
+  getOfflineCultivationGain,
+  claimOfflineCultivation,
+  applyLoadoutPreset,
+  saveCurrentToPreset,
+  getActiveQuest,
+  saveProfile
+} from './state.js';
+import { getGearIconUrl, getMountIconUrl, getWingIconUrl, getWeaponArtUrl, getOrbIconUrl, getUiIconUrl } from './itemArt.js';
+import { getSkillIconUrl } from './skillIcons.js';
+import { sound, audioSettingsMarkup, bindAudioSettings } from './audio.js';
+import { MAX_ENHANCE_LEVEL, getEnhanceConfig, getEffectiveEnhanceRate, getEnhanceVisualTier } from './enhanceSystem.js';
+
+const MODAL_TITLES = {
+  weapons: 'Vạn Binh Các · Chuyển Đổi Binh Khí',
+  cultivation: 'Tu Hành · Cảnh Giới & Ngũ Hành',
+  bag: 'Trang Bị & Hành Trang',
+  mounts: 'Ngự Kiếm & Vũ Dực',
+  workshop: 'Bách Công Phường · Đan Phòng & Lễ Bao',
+  quests: 'Nhiệm Vụ Chính Tuyến',
+  map: 'DƯ ĐỒ',
+  settings: 'Cài Đặt Hệ Thống',
+  character: 'Thông Tin Nhân Vật & Tự Hồi',
+  arena: 'Lôi Đài Luận Kiếm',
+  arenaResult: 'Kết Quả Lôi Đài',
+  npc: 'Đối Thoại',
+  friends: 'Tài Khoản & Bạn Bè',
+  chat: 'Kênh Chat Thế Giới',
+  inspectPlayer: 'Hồ Sơ Đạo Hữu'
+};
+
+function pxImg(url, cls = 'xs') {
+  return `<img class="px-icon ${cls}" src="${url}" alt="" />`;
+}
+
+function fmtStats(stats) {
+  return formatGearStats(stats);
+}
+
+export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, onRefreshHud }) {
+  const p = world.profile;
+  const st = computeStats(p);
+  bodyEl.classList.toggle("atlas-body",type==="map");
+  bodyEl.classList.toggle("wardrobe-body",type==="bag");
+  bodyEl.closest(".modal-sheet")?.classList.toggle("wardrobe-sheet",type==="bag");
+  titleEl.closest(".modal-header")?.classList.toggle("dudo-header",type==="map");
+  bodyEl.closest(".modal-sheet")?.classList.toggle("atlas-sheet",type==="map");
+  titleEl.textContent = MODAL_TITLES[type] || 'Thông Tin';
+  if(type==='autoHeal'){renderAutoHealPanel({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
+  if(type==='admin'){renderAdminPanel({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
+  if(type==='garden'){renderGardenModal({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
+  if(type==='arena'){renderArenaModal({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
+  if(type==='friends'){renderFriendsModal({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
+  if(type==='chat'){renderWorldChatModal({world,bodyEl,titleEl});return;}
+  if(type==='inspectPlayer'){renderPlayerInspectModal({world,target:world._inspectPlayer,bodyEl,titleEl,closeModal,onRefreshHud});return;}
+  if(type==='npc'){
+    renderNpcDialogModal({
+      world,
+      npcId: world._activeNpcId || 'elder',
+      bodyEl,
+      titleEl,
+      closeModal,
+      onRefreshHud,
+      openModalType: (nextType) => renderModalContent({ type: nextType, world, bodyEl, titleEl, closeModal, onRefreshHud })
+    });
+    return;
+  }
+  if(type==='arenaResult'){
+    const res=world.arenaMatch?.result||{win:false,oldRank:100,newRank:100,rewardPts:0,rewardJade:0,rivalName:'Đối thủ'};
+    titleEl.textContent=res.win?'🏆 CHIẾN THẮNG!':'💀 THẤT BẠI';
+    bodyEl.innerHTML=`
+      <div class="arena-result-card ${res.win?'is-win':'is-lose'}">
+        <div class="arena-res-badge">${res.win?'CHIẾN THẮNG LÔI ĐÀI':'THẤT BẠI ĐÁNG TIẾC'}</div>
+        <p class="arena-res-sub">Đối thủ: <b>${res.rivalName}</b></p>
+        <div class="arena-res-grid">
+          <div><small>Thứ hạng</small><b>#${res.oldRank} → #${res.newRank}</b></div>
+          <div><small>Điểm Lôi Đài</small><b class="gold">+${res.rewardPts}</b></div>
+          <div><small>Linh Ngọc</small><b class="jade">+${res.rewardJade}</b></div>
+        </div>
+        <button type="button" class="arena-exit-btn" id="btn-arena-exit">Rời Lôi Đài (Về Làng Thê Hà)</button>
+      </div>
+    `;
+    bodyEl.querySelector('#btn-arena-exit')?.addEventListener('click',()=>{
+      world.exitArenaMatch();
+      closeModal();
+      onRefreshHud?.();
+    });
+    return;
+  }
+  if(type==='audio'){
+    titleEl.textContent='Cài Đặt Âm Thanh · BGM & SFX';
+    bodyEl.innerHTML=audioSettingsMarkup();
+    bindAudioSettings(bodyEl,p.weaponId,()=>{
+      onRefreshHud?.();
+      const master=bodyEl.querySelector('#audio-toggle-master');
+      if(master){
+        master.textContent=sound.enabled?'Đang bật':'Đang tắt';
+        master.classList.toggle('gold',sound.enabled);
+        master.classList.toggle('red',!sound.enabled);
+      }
+    });
+    return;
+  }
+
+  if(type==='settings'){
+    titleEl.textContent='Cài Đặt Hệ Thống';
+    const curMode=document.querySelector('#phone-shell')?.dataset?.display||'wide';
+    const autoPrompt=p.equipPromptAutoDismiss!==false;
+    const modes=[
+      {id:'wide',label:'Toàn cảnh',desc:'Góc rộng dọc'},
+      {id:'landscape',label:'Màn ngang',desc:'16:9 desktop'},
+      {id:'near',label:'Cận cảnh',desc:'Zoom sát nhân vật'}
+    ];
+    bodyEl.innerHTML=`
+      <div class="settings-modal-stack">
+        <section class="settings-card">
+          <div class="settings-card-head">🎥 Chế Độ Camera</div>
+          <div class="settings-cam-grid">
+            ${modes.map(m=>`<button type="button" class="settings-cam-btn ${curMode===m.id?'active':''}" data-set-cam="${m.id}"><b>${m.label}</b><small>${m.desc}</small></button>`).join('')}
+          </div>
+        </section>
+        <section class="settings-card">
+          <div class="settings-card-head">🎵 Âm Thanh &amp; Nhạc Nền</div>
+          ${audioSettingsMarkup()}
+        </section>
+        <section class="settings-card">
+          <div class="settings-card-head">⚙️ Tùy Chọn Hệ Thống</div>
+          <label class="settings-toggle-row">
+            <span>Tự đóng gợi ý mặc trang bị sau 5 giây</span>
+            <input type="checkbox" id="settings-auto-prompt" ${autoPrompt?'checked':''} />
+          </label>
+          <div class="settings-sys-actions">
+            <button type="button" class="settings-action-btn" id="settings-open-autoheal">💊 Cài đặt Tự Hồi</button>
+            <button type="button" class="settings-action-btn is-gold" id="settings-open-friends">👥 Tài Khoản &amp; Bạn Bè</button>
+            ${(()=>{try{return sessionStorage.getItem('mklv_is_admin')==='1'||isAdminTestMode();}catch{return isAdminTestMode();}})()?`<button type="button" class="settings-action-btn is-gold" id="settings-open-admin">🛠 Bảng Admin</button>`:''}
+          </div>
+        </section>
+      </div>
+    `;
+    bodyEl.querySelectorAll('[data-set-cam]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const mode=btn.dataset.setCam;
+        world._onChangeDisplayMode?.(mode);
+        bodyEl.querySelectorAll('[data-set-cam]').forEach(b=>b.classList.toggle('active',b.dataset.setCam===mode));
+      });
+    });
+    bindAudioSettings(bodyEl,p.weaponId,()=>{
+      onRefreshHud?.();
+      const master=bodyEl.querySelector('#audio-toggle-master');
+      if(master){
+        master.textContent=sound.enabled?'Đang bật':'Đang tắt';
+        master.classList.toggle('gold',sound.enabled);
+        master.classList.toggle('red',!sound.enabled);
+      }
+    });
+    bodyEl.querySelector('#settings-auto-prompt')?.addEventListener('change',(e)=>{
+      p.equipPromptAutoDismiss=e.target.checked;
+      saveProfile(p);
+      onRefreshHud?.();
+    });
+    bodyEl.querySelector('#settings-open-autoheal')?.addEventListener('click',()=>{
+      renderModalContent({type:'character',world,bodyEl,titleEl,closeModal,onRefreshHud});
+    });
+    bodyEl.querySelector('#settings-open-friends')?.addEventListener('click',()=>{
+      renderModalContent({type:'friends',world,bodyEl,titleEl,closeModal,onRefreshHud});
+    });
+    bodyEl.querySelector('#settings-open-admin')?.addEventListener('click',()=>{
+      renderModalContent({type:'admin',world,bodyEl,titleEl,closeModal,onRefreshHud});
+    });
+    return;
+  }
+
+  if(type==='character'){
+    titleEl.textContent='Thông Tin Nhân Vật & Tự Hồi';
+    const wMain=WEAPONS[p.weaponId];
+    const critPct=Number(st.crit||0).toFixed(1);
+    bodyEl.innerHTML=`
+      <div class="char-info-modal">
+        <section class="char-info-card">
+          <div class="char-info-top">
+            <canvas id="char-modal-avatar" width="56" height="56" aria-hidden="true"></canvas>
+            <div class="char-info-meta">
+              <h3>${p.name}</h3>
+              <div class="char-info-realm">${st.realm.name} · Lực Chiến <b>${formatNumber(st.cp)}</b></div>
+              <div class="char-info-tags">
+                <span>💎 ${formatNumber(p.jade)} Ngọc</span>
+                <span>⚔️ ${wMain?.name||p.weaponId}</span>
+              </div>
+            </div>
+            <button type="button" class="char-open-cult-btn" id="char-open-cult">Tu Hành ▸</button>
+          </div>
+          <div class="char-stat-grid">
+            <div><small>Công kích</small><b>${formatNumber(st.atk)}</b></div>
+            <div><small>Phòng thủ</small><b>${formatNumber(st.def)}</b></div>
+            <div><small>Sinh lực</small><b>${formatNumber(st.maxHp)}</b></div>
+            <div><small>Linh lực</small><b>${formatNumber(st.maxMp)}</b></div>
+            <div><small>Bạo kích</small><b>${critPct}%</b></div>
+            <div><small>Tốc chạy</small><b>${Math.round(st.moveSpd||0)}</b></div>
+          </div>
+          ${renderSetBonusMarkup(p)}
+        </section>
+        <div id="char-auto-heal-mount"></div>
+      </div>
+    `;
+    const av=bodyEl.querySelector('#char-modal-avatar');
+    if(av) drawHudPortrait(av.getContext('2d'),{gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId});
+    bodyEl.querySelector('#char-open-cult')?.addEventListener('click',()=>{
+      renderModalContent({type:'cultivation',world,bodyEl,titleEl,closeModal,onRefreshHud});
+    });
+    const mount=bodyEl.querySelector('#char-auto-heal-mount');
+    if(mount){
+      const dummyTitle={textContent:''};
+      renderAutoHealPanel({world,bodyEl:mount,titleEl:dummyTitle,closeModal,onRefreshHud});
+    }
+    return;
+  }
+
+  const rerender = () => {
+    const listScroll = type==='bag' ? bodyEl.querySelector('.bag-grid-frame')?.scrollTop || 0 : 0;
+    saveProfile(p);
+    onRefreshHud();
+    renderModalContent({ type, world, bodyEl, titleEl, closeModal, onRefreshHud });
+    const list = type==='bag' ? bodyEl.querySelector('.bag-grid-frame') : null;
+    if (list) list.scrollTop=listScroll;
+  };
+
+  if (type === 'weapons') {
+    bodyEl.innerHTML = `
+      ${dualLoadoutMarkup(p, (sk) => getSkillIconUrl(sk), bodyEl._dualFilterMode || 'all', getWeaponArtUrl)}
+      ${skillPreviewMarkup(p.weaponId)}
+      <details class="dual-codex-details">
+        <summary>Kho 13 Binh Khí · Tiến hóa Lv.1–10 &amp; Chọn vào Bộ Song Binh</summary>
+        ${Object.values(WEAPONS)
+        .map((w) => {
+          const active = w.id === p.weaponId;
+          const m = p.mastery[w.id] || { hits: 0, level: 1 };
+          const need = m.level * 25;
+          const leveled = hasWeaponLevels(w.id);
+          const unlockedLv = leveled ? getUnlockedWeaponLevel(p, w.id) : 1;
+          const chosenLv = leveled ? getActiveWeaponLevel(p, w.id) : 1;
+          const forge=leveled?getForgeStatus(p,w.id):null;
+          const lvInfo = leveled ? getWeaponLevelInfo(chosenLv) : null;
+          const elemPal = resolveWeaponElement(w.elem);
+          const vfxStyle = `--vfx-col:${elemPal.main};--vfx-core:${elemPal.core}`;
+          const headerVfxClass = leveled && chosenLv >= 6 ? `weapon-vfx-host vfx-lv-${chosenLv}` : '';
+          const headerIcon = (leveled && getWeaponLevelIconUrl(w.id, chosenLv)) || getWeaponArtUrl(w.id);
+          const levelStrip = leveled ? `
+            <div class="weapon-level-strip" aria-label="Tiến hóa ${w.name} Lv.1 đến Lv.10">
+              <div class="weapon-level-head">
+                <span>Tiến Hóa Binh Khí (Lv.1–Lv.10)</span>
+                <small style="color:${lvInfo.color}">Đang chọn: Lv.${chosenLv} · ${lvInfo.name} (${unlockedLv}/10 mở)</small>
+              </div>
+              <div class="weapon-level-grid">
+                ${Array.from({ length: MAX_WEAPON_VISUAL_LEVEL }, (_, idx) => {
+                  const lv = idx + 1;
+                  const unlocked = lv <= unlockedLv;
+                  const selected = lv === chosenLv;
+                  const info = getWeaponLevelInfo(lv);
+                  const vfxCls = unlocked && lv >= 6 ? `weapon-vfx-host vfx-lv-${lv}` : '';
+                  return `<button type="button" class="weapon-lv-cell ${selected ? 'is-selected' : ''} ${unlocked ? '' : 'is-locked'} ${vfxCls}" style="${unlocked && lv >= 6 ? vfxStyle : ''}" data-wlv-weapon="${w.id}" data-wlv="${lv}" ${unlocked ? '' : 'disabled'} title="Lv.${lv} · ${info.name}${unlocked ? '' : ' (Cần Thuần Thục Tầng ' + lv + (lv>=6?' và rèn tiến hóa':'') + ')'}">
+                    <img src="${getWeaponLevelIconUrl(w.id, lv)}" alt="${w.name} Lv.${lv}" />
+                    <span style="color:${unlocked ? info.color : '#6d8290'}">Lv.${lv}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+              ${forge?`<details class="forge-panel" ${active?'open':''}>
+                <summary>Rèn Lv.${forge.level} · ${getWeaponLevelInfo(forge.level).name}</summary>
+                <div class="forge-requirements"><span class="${forge.mastery>=forge.level?'forge-ok':'forge-missing'}">Thuần thục ${forge.mastery}/${forge.level}</span><span class="${forge.haveJade>=forge.jade?'forge-ok':'forge-missing'}">${pxImg(getUiIconUrl('jade'),'xs')} ${forge.haveJade.toLocaleString('vi-VN')}/${forge.jade.toLocaleString('vi-VN')}</span></div>
+                ${forge.materials.map(m=>`<div class="forge-mat"><div>${pxImg(getUiIconUrl(m.id),'xs')} <b>${m.name}</b><small>${m.source}</small></div><span class="${m.have>=m.need?'forge-ok':'forge-missing'}">${m.have}/${m.need}</span></div>`).join('')}
+                <button class="ui-btn-sm red forge-action" data-forge-weapon="${w.id}" ${forge.ready?'':'disabled'}>${forge.ready?'Rèn tiến hóa':'Chưa đủ điều kiện'}</button>
+              </details>`:'<div class="forge-ok" style="margin-top:4px">Đã rèn hoàn chỉnh Thần Khí</div>'}
+            </div>` : '';
+          return `
+            <div class="ui-card ${active ? 'equipped' : ''}">
+              <div class="ui-row">
+                <div class="item-visual-row">
+                  <div class="item-icon-frame rar-border-${active ? 2 : 0} ${headerVfxClass}" style="${headerVfxClass ? vfxStyle : ''}">
+                    <img src="${headerIcon}" alt="${w.name}" />
+                  </div>
+                  <div>
+                    <b style="color:${w.color}">${w.name}</b>
+                    <span class="tag-elem">${w.elem}</span>
+                    ${lvInfo ? `<span class="tag-elem" style="color:${lvInfo.color};border-color:${lvInfo.color}66">Lv.${chosenLv} · ${lvInfo.name}</span>` : ''}
+                    <div style="font-size:10px;color:#ffe29a;margin-top:2px">Thuần Thục: Tầng ${m.level} (${m.hits}/${need}) · Tầm ${w.range}</div>
+                  </div>
+                </div>
+                <button class="ui-btn-sm ${active ? '' : 'red'}" data-equip-w="${w.id}" ${active ? 'disabled' : ''}>
+                  ${active ? 'Đang Dùng' : 'Trang Bị'}
+                </button>
+              </div>
+              <div style="margin-top:4px;color:#b8d2e0">${w.desc}</div>
+              ${levelStrip}
+              <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px">
+                ${w.skills.map((s) => `<span class="tag-elem ${skillUnlocked(p,s,w.id)?'':'locked-technique'}" title="${s.desc||''} · ${s.cd}s · ${s.mp} MP ${skillRequirement(s)}">${pxImg(getUiIconUrl(s.pxIcon || 'sword'), 'xs')} ${s.name}${s.minRealm&&!skillUnlocked(p,s,w.id)?' 🔒':''}</span>`).join('')}
+              </div>
+              <details class="advanced-techniques">
+                <summary>Xem bí kíp 5–10</summary>
+                ${w.skills.slice(4).map((s,i)=>`<div class="technique-detail ${s.legend?'legend-detail':''}">${s.rank?`<span class="legend-rank-label rank-${s.legend}">${s.rank}</span>`:''}<b style="color:${w.color}">${i+5}. ${s.name}</b> · ${s.mp} MP · ${s.cd}s<div>${s.desc}</div><small>${skillUnlocked(p,s,w.id)?'Đã mở':'Khóa: '+skillRequirement(s)}</small></div>`).join('')}
+              </details>
+            </div>
+          `;
+        })
+        .join('')}
+      </details>
+    `;
+    bindSkillPreview(bodyEl,p);
+    bindDualLoadout(bodyEl, p, {
+      icon: (sk) => getUiIconUrl(sk.pxIcon || 'sword'),
+      weaponArt: getWeaponArtUrl,
+      save: saveProfile,
+      onChange: onRefreshHud,
+      onAlert: (m) => world.onAlert?.(m)
+    });
+    bodyEl.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyLoadoutPreset(p, Number(btn.dataset.preset));
+        sound.playSkill(WEAPONS[p.weaponId].elem);
+        world.onLootLog(`Chuyển sang Bộ ${Number(btn.dataset.preset) + 1}`);
+        rerender();
+      });
+    });
+    bodyEl.querySelector('#m-save-preset')?.addEventListener('click', () => {
+      saveCurrentToPreset(p, activePreset);
+      world.onLootLog(`Đã lưu trang bị vào Bộ ${activePreset + 1}`);
+      rerender();
+    });
+    bodyEl.querySelectorAll('[data-equip-w]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        world.switchWeapon(btn.dataset.equipW);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-wlv-weapon]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const wid = btn.dataset.wlvWeapon, lv = Number(btn.dataset.wlv);
+        if (setActiveWeaponLevel(p, wid, lv)) {
+          saveProfile(p);
+          const info = getWeaponLevelInfo(lv);
+          world.onLootLog(`Chọn ngoại hình ${WEAPONS[wid].name} Lv.${lv} · ${info.name}`);
+          onRefreshHud?.();
+          rerender();
+        }
+      });
+    });
+    bodyEl.querySelectorAll('[data-forge-weapon]').forEach(btn=>btn.addEventListener('click',()=>{
+      const result=forgeWeaponLevel(p,btn.dataset.forgeWeapon);
+      world.onLootLog(result.msg);
+      if(result.ok){saveProfile(p);sound.playBreakthrough();world.onAlert(result.msg);onRefreshHud?.();}
+      rerender();
+    }));
+    return;
+  }
+
+  if (type === 'cultivation') {
+    const cultTab = world._cultSubTab || 'realm';
+    const tabBar = `<div class="ui-row" style="gap:6px;margin-bottom:8px">
+      <button class="ui-btn-sm ${cultTab === 'realm' ? 'red' : ''}" data-ctab="realm" style="flex:1">Tu Luyện & Ngũ Hành</button>
+      <button class="ui-btn-sm ${cultTab === 'sect' ? 'red' : ''}" data-ctab="sect" style="flex:1">Tông Môn & Pháp Trận</button>
+    </div>`;
+    if (cultTab === 'sect') {
+      bodyEl.innerHTML = `${tabBar}${sectMarkup(p)}`;
+      bodyEl.querySelectorAll('[data-ctab]').forEach((b) => b.addEventListener('click', () => {
+        world._cultSubTab = b.dataset.ctab;
+        rerender();
+      }));
+      bodyEl.querySelectorAll('[data-sect-join]').forEach((b) => b.addEventListener('click', () => {
+        const res = joinSect(p, b.dataset.sectJoin);
+        if (res.ok) { saveProfile(p); sound.playBreakthrough(); onRefreshHud?.(); }
+        world.onLootLog(res.msg);
+        rerender();
+      }));
+      bodyEl.querySelector('[data-sect-donate]')?.addEventListener('click', () => {
+        const res = donateSect(p);
+        if (res.ok) { saveProfile(p); sound.playPickup(); if (res.leveled) world.onAlert(res.msg); onRefreshHud?.(); }
+        world.onLootLog(res.msg);
+        rerender();
+      });
+      bodyEl.querySelectorAll('[data-sect-form]').forEach((b) => b.addEventListener('click', () => {
+        const res = equipFormation(p, b.dataset.sectForm);
+        if (res.ok) { saveProfile(p); sound.playPickup(); onRefreshHud?.(); }
+        world.onLootLog(res.msg);
+        rerender();
+      }));
+      return;
+    }
+    const nextRealm = REALMS[p.realmIdx + 1];
+    const ready = p.xp >= st.realm.xpCap && Boolean(nextRealm);
+    bodyEl.innerHTML = `${tabBar}
+      <div class="ui-card equipped">
+        <div class="ui-row">
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#ffe58f">${st.realm.name}</div>
+            <div style="color:#9cf7ea;margin-top:2px">Lực Chiến: ${st.cp} · Tu Vi: ${Math.floor(p.xp)} / ${st.realm.xpCap}</div>
+          </div>
+          <button id="m-breakthrough" class="ui-btn-sm red" ${ready ? '' : 'disabled'}>
+            ${st.realm.tribulation ? `${pxImg(getUiIconUrl('lightning'), 'xs')} Độ Kiếp` : 'Đột Phá'}
+          </button>
+        </div>
+        <div style="margin-top:6px;display:grid;grid-template-columns:repeat(2,1fr);gap:4px;color:#d6e9f2">
+          <span>Sinh Lực: <b>${st.maxHp}</b></span>
+          <span>Linh Lực: <b>${st.maxMp}</b></span>
+          <span>Công Kích: <b>${st.atk}</b></span>
+          <span>Phòng Thủ: <b>${st.def}</b> · Bạo: <b>${st.crit}%</b></span>
+        </div>
+        <div class="ui-row" style="margin-top:8px">
+          <span class="item-visual-row">${pxImg(getUiIconUrl('cultivatePill'), 'sm')} Tụ Khí Đan: <b>${p.items.cultivatePill || 0}</b></span>
+          <button id="m-use-cult-pill" class="ui-btn-sm" ${(p.items.cultivatePill || 0) > 0 ? '' : 'disabled'}>Uống (+450 Tu Vi)</button>
+        </div>
+      </div>
+
+      <div class="ui-card">
+        <div class="ui-row">
+          <div>
+            <div style="font-weight:700;color:#f4d382">Hình Tượng Tu Sĩ (Side-View)</div>
+            <div style="font-size:11px;color:#9cf7ea">Hiện tại: <b>${p.gender === 'male' ? 'Nam Tu Sĩ' : 'Nữ Tu Sĩ'}</b></div>
+          </div>
+          <div style="display:flex;gap:5px">
+            <button class="ui-btn-sm ${p.gender !== 'male' ? 'red' : ''}" data-switch-gender="female">Nữ Tu</button>
+            <button class="ui-btn-sm ${p.gender === 'male' ? 'red' : ''}" data-switch-gender="male">Nam Tu</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Tôi Luyện Cốt Cách (Linh Ngọc: ${pxImg(getUiIconUrl('jade'), 'xs')} ${p.jade})</div>
+        ${[
+          { key: 'swordBone', name: 'Kiếm Cốt (+9 Công/cấp)' },
+          { key: 'qiSea', name: 'Khí Hải (+90 Máu, +4 Thủ/cấp)' },
+          { key: 'spiritSense', name: 'Linh Thức (+1.4% Bạo/cấp)' }
+        ]
+          .map((t) => {
+            const lv = p.temper[t.key] || 0;
+            const cost = 10 + lv * 6;
+            return `
+              <div class="ui-row" style="margin-bottom:5px">
+                <span>${t.name} <b style="color:#7ef9ff">Lv.${lv}</b></span>
+                <button class="ui-btn-sm" data-temper="${t.key}">Tôi Luyện (${pxImg(getUiIconUrl('jade'), 'xs')} ${cost})</button>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Công Pháp Tu Trì (1 Chính · 2 Phụ)</div>
+        ${CONG_PHAP.map((art) => {
+          const isMain = p.congPhap.main === art.id;
+          const isSub1 = p.congPhap.sub1 === art.id;
+          const isSub2 = p.congPhap.sub2 === art.id;
+          return `
+            <div class="ui-card ${isMain || isSub1 || isSub2 ? 'equipped' : ''}" style="margin-bottom:5px">
+              <div class="ui-row">
+                <div>
+                  <b style="color:#ffe58f">${art.name}</b>
+                  <div style="font-size:10px;color:#9cf7ea">Chính: ${art.mainDesc}</div>
+                  <div style="font-size:10px;color:#98b2c4">Phụ: ${art.subDesc}</div>
+                </div>
+                <div style="display:flex;gap:3px;flex-shrink:0">
+                  <button class="ui-btn-sm ${isMain ? 'red' : ''}" data-art-slot="main" data-art-id="${art.id}">Chính</button>
+                  <button class="ui-btn-sm ${isSub1 ? 'red' : ''}" data-art-slot="sub1" data-art-id="${art.id}">Phụ 1</button>
+                  <button class="ui-btn-sm ${isSub2 ? 'red' : ''}" data-art-slot="sub2" data-art-id="${art.id}">Phụ 2</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Cảnh Giới Đạo Cơ</div>
+        ${DAO_FOUNDATION_PERKS.map((pk) => {
+          const active = p.realmIdx >= pk.realmReq;
+          return `
+            <div style="padding:3px 0;opacity:${active ? 1 : 0.5};display:flex;justify-content:space-between;gap:6px">
+              <b style="color:${active ? '#7cffad' : '#98b2c4'}">${pk.name}</b>
+              <span style="font-size:10.5px;color:#cbe0eb">${pk.desc}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Ngũ Hành Linh Châu</div>
+        ${WUXING_ORBS.map((o) => {
+          const lv = p.orbs[o.id] || 1;
+          const cost = 12 + lv * 8;
+          return `
+            <div class="ui-row" style="margin-bottom:5px">
+              <span class="item-visual-row">${pxImg(getOrbIconUrl(o.id), 'sm')} <b style="color:${o.color}">${o.name}</b> Lv.${lv} (+${o.perLv * lv})</span>
+              <button class="ui-btn-sm" data-orb="${o.id}">Thăng Cấp (${pxImg(getUiIconUrl('jade'), 'xs')} ${cost})</button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    bodyEl.querySelectorAll('[data-switch-gender]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        p.gender = btn.dataset.switchGender === 'male' ? 'male' : 'female';
+        saveProfile(p);
+        world.onLootLog(`Đổi hình tượng: ${p.gender === 'male' ? 'Nam Tu Sĩ' : 'Nữ Tu Sĩ'}`);
+        rerender();
+      });
+    });
+
+    bodyEl.querySelector('#m-breakthrough')?.addEventListener('click', () => {
+      closeModal();
+      world.startBreakthrough();
+    });
+    bodyEl.querySelector('#m-use-cult-pill')?.addEventListener('click', () => {
+      if ((p.items.cultivatePill || 0) <= 0) return;
+      p.items.cultivatePill -= 1;
+      p.xp += 450;
+      sound.playPotion();
+      world.onLootLog('Uống Tụ Khí Đan: +450 Tu Vi');
+      rerender();
+    });
+    bodyEl.querySelectorAll('[data-temper]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = temperStat(p, b.dataset.temper);
+        if (res.ok) sound.playPickup();
+        world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-orb]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = upgradeOrb(p, b.dataset.orb);
+        if (res.ok) sound.playPickup();
+        world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-art-slot]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const slot = b.dataset.artSlot;
+        const id = b.dataset.artId;
+        ['main', 'sub1', 'sub2'].forEach((k) => {
+          if (p.congPhap[k] === id) p.congPhap[k] = null;
+        });
+        p.congPhap[slot] = id;
+        sound.playPickup();
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-ctab]').forEach((b) => b.addEventListener('click', () => {
+      world._cultSubTab = b.dataset.ctab;
+      rerender();
+    }));
+    return;
+  }
+
+  if (type === 'bag') {
+    const cap = p.bagCapacity || 60;
+    const cat = world._bagCat || 'all';
+    const sortBy = world._bagSort || 'rarity';
+    const search = (world._bagSearch || '').trim().toLowerCase();
+    const pf = p.pickupFilter || 'all';
+    const slotFilter = world._bagSlotFilter || null;
+    const ITEM_META = {
+      hpPot: { cat: 'pill', name: 'Hồi Xuân Đan', sub: 'Đan Dược · Hồi Sinh Lực', rar: 1, cls: 'rarity-fine', desc: 'Hồi phục ngay 35% Sinh Lực tối đa khi chiến đấu.', usable: true, useLbl: 'Dùng Đan' },
+      mpPot: { cat: 'pill', name: 'Hồi Linh Đan', sub: 'Đan Dược · Hồi Linh Lực', rar: 2, cls: 'rarity-rare', desc: 'Hồi phục ngay 45% Linh Lực tối đa.', usable: true, useLbl: 'Dùng Đan' },
+      cultivatePill: { cat: 'pill', name: 'Tụ Khí Đan', sub: 'Đan Dược · Tăng Tu Vi', rar: 2, cls: 'rarity-rare', desc: 'Hấp thụ tăng ngay +450 Tu Vi đột phá cảnh giới.', usable: true, useLbl: 'Nuốt Đan' },
+      breakthroughPill: { cat: 'pill', name: 'Trúc Cơ Đan', sub: 'Đan Dược · Hộ Kiếp', rar: 4, cls: 'rarity-earth', desc: 'Tự động kích hoạt khi Độ Kiếp: +40% Công & Thủ.', usable: false, jump: 'cultivation', jumpLbl: 'Tới Độ Kiếp' },
+      herb1: { cat: 'mat', name: 'Thanh Lộ Thảo', sub: 'Linh Thảo · Nhất Giai', rar: 1, cls: 'rarity-fine', desc: 'Dược liệu sơ cấp dùng luyện Hồi Xuân Đan / Hồi Linh Đan.', usable: false, jump: 'workshop', jumpLbl: 'Lò Luyện Đan' },
+      herb2: { cat: 'mat', name: 'Băng Tâm Liên', sub: 'Linh Thảo · Nhị Giai', rar: 2, cls: 'rarity-rare', desc: 'Sen hàn băng dùng luyện chế Tụ Khí Đan.', usable: false, jump: 'workshop', jumpLbl: 'Lò Luyện Đan' },
+      herb3: { cat: 'mat', name: 'Tử Vân Chi', sub: 'Linh Chi · Cực Phẩm', rar: 3, cls: 'rarity-mystic', desc: 'Linh chi ngàn năm dùng luyện Trúc Cơ Đan.', usable: false, jump: 'workshop', jumpLbl: 'Lò Luyện Đan' },
+      iron: { cat: 'mat', name: 'Huyền Thiết', sub: 'Khoáng Thạch · Tẩy Luyện', rar: 2, cls: 'rarity-rare', desc: 'Khoáng thạch tinh luyện dùng Tẩy Luyện phẩm chất trang bị.', usable: false },
+      sand: { cat: 'mat', name: 'Minh Văn Sa', sub: 'Vật Liệu · Khắc Phong Ấn', rar: 3, cls: 'rarity-mystic', desc: 'Bụi sao khắc Phong Ấn (+8 Công, +60 Máu mỗi ấn).', usable: false },
+      feather: { cat: 'mat', name: 'Vũ Linh', sub: 'Tiên Vũ · Nâng Cánh', rar: 4, cls: 'rarity-earth', desc: 'Lông vũ thần điểu dùng thăng cấp Vũ Dực.', usable: false, jump: 'mounts', jumpLbl: 'Mở Vũ Dực' },
+      chest: { cat: 'misc', name: 'Bảo Rương Tiên Phủ', sub: 'Rương Báu · Khai Mở', rar: 4, cls: 'rarity-earth', desc: 'Mở nhận Linh Ngọc, Huyền Thiết, Minh Văn Sa và Trang Bị Hiếm+.', usable: true, useLbl: 'Mở Rương' },
+      ...Object.fromEntries(Object.entries(FORGE_MATERIALS).map(([id,m])=>[id,{cat:'mat',name:m.name,sub:'Nguyên liệu · Rèn Binh Khí',rar:m.rar,cls:m.rar===4?'rarity-earth':m.rar===3?'rarity-mystic':'rarity-rare',desc:`Dùng để mở hình thái binh khí Lv.6–10. Nguồn: ${m.source}.`,usable:false,jump:'weapons',jumpLbl:'Vạn Binh Các'}]))
+    };
+
+    const entries = [];
+    // Equipped slots first (like 裝 in Vạn Binh Vấn Đạo)
+    GEAR_SLOTS.forEach((sl) => {
+      const it = p.equipment[sl.id];
+      if (!it) return;
+      entries.push({
+        key: `eq:${sl.id}`,
+        kind: 'gear',
+        equipped: true,
+        slotId: sl.id,
+        cat: 'equip',
+        name: it.name,
+        rar: it.rarityIdx,
+        cls: it.rarityCls,
+        lv: it.level || 1,
+        icon: getGearIconUrl(sl.id, it.rarityIdx),
+        item: it
+      });
+    });
+
+    // Unequipped bag gear with real power comparison against equipped item in the same slot
+    p.bag.forEach((it) => {
+      const cmp = calcGearCompare(p, it);
+      const cmpDir = !p.equipment[it.slot] || (cmp && cmp.cpDiff > 0) ? 'up' : (cmp && cmp.cpDiff < 0 ? 'down' : null);
+      entries.push({
+        key: `bag:${it.uid}`,
+        kind: 'gear',
+        equipped: false,
+        cmpDir,
+        cat: 'equip',
+        name: it.name,
+        rar: it.rarityIdx,
+        cls: it.rarityCls,
+        lv: it.level || 1,
+        icon: getGearIconUrl(it.slot, it.rarityIdx),
+        item: it
+      });
+    });
+
+    // Stackable consumables, herbs, materials, chests
+    Object.entries(ITEM_META).forEach(([itemId, meta]) => {
+      const qty = (p.items && p.items[itemId]) || 0;
+      if (qty <= 0) return;
+      entries.push({
+        key: `mat:${itemId}`,
+        kind: 'stack',
+        itemId,
+        qty,
+        cat: meta.cat,
+        name: meta.name,
+        rar: meta.rar,
+        cls: meta.cls,
+        lv: 1,
+        icon: getUiIconUrl(itemId),
+        meta
+      });
+    });
+
+    const filtered = entries.filter((e) => {
+      if (e.equipped) return false;
+      if (slotFilter && (e.kind !== 'gear' || e.item.slot !== slotFilter)) return false;
+      if (cat !== 'all' && e.cat !== cat) return false;
+      if (search && !e.name.toLowerCase().includes(search)) return false;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (sortBy === 'rarity') {
+        if (b.rar !== a.rar) return b.rar - a.rar;
+        if (a.equipped !== b.equipped) return a.equipped ? -1 : 1;
+        return b.lv - a.lv;
+      }
+      if (sortBy === 'level') {
+        if (b.lv !== a.lv) return b.lv - a.lv;
+        return b.rar - a.rar;
+      }
+      return 0;
+    });
+
+    const selKey = world._bagSelectedKey;
+    const sel = entries.find(e => e.key === selKey && (e.equipped || filtered.includes(e))) || null;
+    if (!sel) world._bagSelectedKey = null;
+    const stackCount = entries.filter(e=>e.kind==='stack').length;
+    const totalUsed = p.bag.length;
+    const minCells = cat==='all'&&!search&&!slotFilter ? cap+stackCount : 20;
+    const emptyCellsCount = Math.max(0, minCells-filtered.length);
+
+    const statQualityHtml = (it) => {
+      const tiers = [
+        ['hoàng', 'Hoàng Giai', 'huang'],
+        ['huyền', 'Huyền Giai', 'xuan'],
+        ['địa', 'Địa Giai', 'di']
+      ];
+      const seed = (it.uid || it.name || '').split('').reduce((s, ch) => s + ch.charCodeAt(0), 0);
+      const mkChip = (label, offset) => {
+        const pct = Math.min(125, 86 + ((seed + offset * 17 + it.rarityIdx * 7) % 34));
+        const t = pct >= 110 ? tiers[2] : pct >= 98 ? tiers[1] : tiers[0];
+        return `<span class="bag-tier-chip">${label} ${pct}% <span class="bag-tier-tag ${t[2]}">${t[1]}</span></span>`;
+      };
+      const chips = [];
+      let off = 1;
+      for (const def of GEAR_STAT_DEFS) {
+        if (it.stats && it.stats[def.key] && chips.length < 4) {
+          chips.push(mkChip(def.short, off++));
+        }
+      }
+      return chips.join('');
+    };
+
+    const fmtDiffVal = (val, suffix = '') => {
+      if (!val) return `<span class="diff-eq">±0${suffix}</span>`;
+      return val > 0
+        ? `<span class="diff-up">+${val}${suffix}</span>`
+        : `<span class="diff-dn">${val}${suffix}</span>`;
+    };
+
+    let detailHtml = '<div class="wardrobe-hint">Chọn một ô trang bị hoặc vật phẩm để xem chi tiết.</div>';
+    const calcGearScore = calcGearItemScore;
+    const renderStatRows = (curStats, candStats, isNewSide) => {
+      const rows = [];
+      for (const def of GEAR_STAT_DEFS) {
+        const k = def.key;
+        const label = def.label;
+        const unit = def.unit;
+        const mult = isScaledFlatStat(k) ? STAT_SCALE : 1;
+        const cVal = Math.round(Number(curStats?.[k] || 0) * mult * 10) / 10;
+        const nVal = Math.round(Number(candStats?.[k] || 0) * mult * 10) / 10;
+        const fmtV = (v) => unit === '%' ? v : formatNumber(v);
+        if (!isNewSide) {
+          if (cVal > 0) rows.push(`<div class="cmp-stat-row"><span>${label}</span><b>+${fmtV(cVal)}${unit}</b></div>`);
+        } else {
+          if (nVal <= 0 && cVal <= 0) continue;
+          const diff = Math.round((nVal - cVal) * 10) / 10;
+          let badge = '';
+          if (cVal <= 0 && nVal > 0) badge = '<em class="diff-up">(Mới)</em>';
+          else if (diff > 0) badge = `<em class="diff-up">(+${fmtV(diff)}${unit} ▲)</em>`;
+          else if (diff < 0) badge = `<em class="diff-dn">(${fmtV(diff)}${unit} ▼)</em>`;
+          rows.push(`<div class="cmp-stat-row"><span>${label}</span><b>+${fmtV(nVal)}${unit} ${badge}</b></div>`);
+        }
+      }
+      return rows.length ? rows.join('') : '<div class="cmp-stat-empty">Không có chỉ số</div>';
+    };
+
+    let popupHtml = '';
+    if (sel && sel.kind === 'gear') {
+      const it = sel.item;
+      const slotKey = sel.slotId || it.slot;
+      const isWep = isWeaponSlot(slotKey);
+      const isHeldWep = isWep && (p.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon') === slotKey;
+      const matchSlot = !sel.equipped && isWeaponSlot(it.slot) ? resolveWeaponSlotForItem(p, it) : slotKey;
+      const wrongSchoolWep = !sel.equipped && isWeaponSlot(it.slot) && matchSlot === null;
+      const effSlotKey = matchSlot || slotKey;
+      const slotLv = Math.max(0, Math.floor(Number(p.slotEnhance?.[effSlotKey]) || 0));
+      const slotLuck = Math.max(0, Math.floor(Number(p.slotEnhanceLuck?.[effSlotKey]) || 0));
+      const cmp = sel.equipped ? null : calcGearCompare(p, it);
+      const enhCfg = sel.equipped ? getEnhanceConfig(slotLv) : null;
+      const enhRate = enhCfg ? getEffectiveEnhanceRate(slotLv, slotLuck, enhCfg) : 0;
+      const enhTier = getEnhanceVisualTier(slotLv);
+      const protectOn = Boolean(world._enhProtect);
+      const enhCost = enhCfg ? enhCfg.jadeCost + (protectOn && enhCfg.canDowngrade ? enhCfg.protectExtraJade : 0) : 0;
+      const salGain = 2 + (it.rarityIdx || 0) * 3;
+      const curEq = p.equipment[effSlotKey];
+
+      if (!sel.equipped && cmp) {
+        const oldScore = curEq ? calcGearItemScore(curEq, slotLv) : 0;
+        const newScore = calcGearItemScore(it, slotLv);
+        const scoreBadge = cmp.cpDiff > 0
+          ? `<span class="diff-up">(+${formatNumber(cmp.cpDiff)} ▲)</span>`
+          : cmp.cpDiff < 0
+            ? `<span class="diff-dn">(${formatNumber(cmp.cpDiff)} ▼)</span>`
+            : '<span style="color:#a9bcc8">(±0)</span>';
+        popupHtml = `
+          <div class="gear-cmp-backdrop" id="gear-cmp-backdrop">
+            <div class="gear-cmp-popup ${curEq ? '' : 'is-single'}" role="dialog" aria-label="${curEq ? 'So sánh trang bị' : 'Trang bị'}">
+              <button type="button" class="gear-cmp-close" id="b-close-detail" aria-label="Đóng">×</button>
+              <div class="gear-cmp-title">${curEq ? `SO SÁNH TRANG BỊ · ${it.slotName.toUpperCase()}` : `${it.slotName.toUpperCase()}`}</div>
+              ${curEq ? `
+                <div class="gear-cmp-cols">
+                  <div class="gear-cmp-col rar-col-${curEq.rarityIdx}">
+                    <div class="gear-cmp-col-head">ĐANG MẶC</div>
+                    <div class="gear-cmp-item-head">
+                      <div class="bag-detail-icon rar-border-${curEq.rarityIdx} ${enhTier?.cls || ''}"><img src="${getGearIconUrl(curEq.slot, curEq.rarityIdx)}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
+                      <div class="gear-cmp-meta">
+                        <div class="${curEq.rarityCls} gear-cmp-name">${curEq.name}</div>
+                        <small>${curEq.rarityName} · Bậc ${curEq.level || 1}</small>
+                      </div>
+                    </div>
+                    <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(oldScore)}</b></div>
+                    <div class="gear-cmp-stats">${renderStatRows(curEq.stats, curEq.stats, false)}</div>
+                  </div>
+                  <div class="gear-cmp-col is-new rar-col-${it.rarityIdx}">
+                    <div class="gear-cmp-col-head">TRANG BỊ MỚI</div>
+                    <div class="gear-cmp-item-head">
+                      <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
+                      <div class="gear-cmp-meta">
+                        <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
+                        <small>${it.rarityName} · Bậc ${it.level || 1}</small>
+                      </div>
+                    </div>
+                    <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(newScore)}</b> ${scoreBadge}</div>
+                    <div class="gear-cmp-stats">${renderStatRows(curEq.stats, it.stats, true)}</div>
+                  </div>
+                </div>
+                <div style="text-align:center;font-size:10px;color:#8ee6d2;margin-top:6px;font-style:italic">Cấp cường hóa gắn theo Ô trang bị, tự động giữ nguyên khi thay đồ mới.</div>
+              ` : `
+                <div class="gear-cmp-col is-new rar-col-${it.rarityIdx}">
+                  <div class="gear-cmp-item-head">
+                    <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
+                    <div class="gear-cmp-meta">
+                      <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
+                      <small>${it.rarityName} · Bậc ${it.level || 1}</small>
+                    </div>
+                  </div>
+                  <div class="gear-cmp-score">Lực chiến: <b>${newScore.toLocaleString('en-US')}</b> ${scoreBadge}</div>
+                  <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false)}</div>
+                </div>
+              `}
+              <div class="gear-cmp-actions">
+                <button class="ui-btn-sm red" id="b-eq-sel">${curEq ? 'Thay thế' : 'Trang bị'}</button>
+                <button class="ui-btn-sm" id="b-lock-sel">${it.locked ? 'Mở khóa' : 'Khóa'}</button>
+                <button class="ui-btn-sm" id="b-sal-sel" ${it.locked ? 'disabled' : ''}>Phân giải (+${salGain} Ngọc)</button>
+              </div>
+            </div>
+          </div>`;
+      } else if (wrongSchoolWep) {
+        const wTypeName = (it.weaponType && WEAPONS[it.weaponType]?.name) || 'Khác hệ';
+        popupHtml = `
+          <div class="gear-cmp-backdrop" id="gear-cmp-backdrop">
+            <div class="gear-cmp-popup is-single" role="dialog" aria-label="Binh khí khác hệ">
+              <button type="button" class="gear-cmp-close" id="b-close-detail" aria-label="Đóng">×</button>
+              <div class="gear-cmp-title">BINH KHÍ KHÁC HỆ · ${wTypeName.toUpperCase()}</div>
+              <div class="gear-cmp-col rar-col-${it.rarityIdx}">
+                <div class="gear-cmp-item-head">
+                  <div class="bag-detail-icon rar-border-${it.rarityIdx}"><img src="${sel.icon}" alt="" /></div>
+                  <div class="gear-cmp-meta">
+                    <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
+                    <small>${it.rarityName} · Bậc ${it.level || 1} · <b style="color:#ff9b8a">Khác hệ Song Binh</b></small>
+                  </div>
+                </div>
+                <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false)}</div>
+                <small style="display:block;margin-top:8px;color:#ffb4a2;font-style:italic">Vũ khí này không thuộc 2 hệ Song Binh hiện tại. Có thể giữ lại hoặc phân giải lấy Linh Ngọc.</small>
+              </div>
+              <div class="gear-cmp-actions">
+                <button class="ui-btn-sm" id="b-lock-sel">${it.locked ? 'Mở Khóa' : 'Khóa'}</button>
+                <button class="ui-btn-sm red" id="b-sal-sel" ${it.locked ? 'disabled' : ''}>Phân giải (+${salGain} Ngọc)</button>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        const eqScore = calcGearItemScore(it, slotLv);
+        popupHtml = `
+          <div class="gear-cmp-backdrop" id="gear-cmp-backdrop">
+            <div class="gear-cmp-popup is-single" role="dialog" aria-label="Trang bị đang mặc">
+              <button type="button" class="gear-cmp-close" id="b-close-detail" aria-label="Đóng">×</button>
+              <div class="gear-cmp-title">ĐANG MẶC · ${it.slotName.toUpperCase()}</div>
+              <div class="gear-cmp-col is-new">
+                <div class="gear-cmp-item-head">
+                  <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
+                  <div class="gear-cmp-meta">
+                    <div class="${it.rarityCls} gear-cmp-name">${it.name}${slotLv > 0 ? ` +${slotLv}` : ''}</div>
+                    <small>${it.rarityName} · Bậc ${it.level || 1} · Phong Ấn ${it.seals || 0}/2${enhTier ? ` · <b style="color:${enhTier.color}">${enhTier.name}</b>` : ''}</small>
+                  </div>
+                </div>
+                <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(eqScore)}</b>${isWep ? ` · <b style="color:${isHeldWep ? '#fbbf24' : '#7ee6ff'}">${isHeldWep ? 'Vũ khí chính: 100%' : 'Cộng hưởng Song Binh: +30%'}</b>` : ''}${it.locked ? ' · <span style="color:#ffd966">Đã khóa</span>' : ''}</div>
+                <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false)}</div>
+                <div class="bag-quality-row" style="margin-top:6px">${statQualityHtml(it)}</div>
+                ${enhCfg ? `<div style="margin-top:6px;padding:6px 8px;border:1px solid #35516d;border-radius:4px;background:rgba(12,22,36,0.72);font-size:10.5px;color:#cde0ee">
+                  <div style="display:flex;justify-content:space-between">
+                    <span>Cường hóa Ô <b>+${slotLv} → +${enhCfg.nextLevel}</b>/${MAX_ENHANCE_LEVEL}</span>
+                    <span>Tỷ lệ: <b style="color:${enhRate >= 50 ? '#7effb0' : enhRate >= 20 ? '#ffe28a' : '#ff8c7a'}">${enhRate}%</b></span>
+                  </div>
+                  <div style="margin-top:3px;color:#9db9cc">
+                    Cần: <b style="color:#ffe494">${formatNumber(enhCost)} Ngọc</b>${enhCfg.ironCost ? ` · <b>${enhCfg.ironCost}</b> Thiết` : ''}${enhCfg.sandCost ? ` · <b>${enhCfg.sandCost}</b> Sa` : ''}${enhCfg.bonusItem ? ` · <b>${enhCfg.bonusCount}</b> ${enhCfg.bonusItem === 'frontierSeal' ? 'Linh Ấn' : 'Tinh Hoa'}` : ''}
+                    ${enhCfg.safeFloor > 0 ? ` · Mốc an toàn <b>+${enhCfg.safeFloor}</b>` : ''}
+                  </div>
+                  <div style="margin-top:4px;display:flex;align-items:center;gap:6px">
+                    <span style="min-width:68px">Chúc Phúc ${slotLuck}%</span>
+                    <div style="flex:1;height:5px;border-radius:3px;background:#0d1726;overflow:hidden"><div style="height:100%;width:${Math.min(100, slotLuck)}%;background:linear-gradient(90deg,#ffd45e,#7effb0)"></div></div>
+                  </div>
+                  ${enhCfg.canDowngrade ? `<label style="display:flex;align-items:center;gap:5px;margin-top:4px;color:#ffd98f;cursor:pointer"><input type="checkbox" id="b-enh-protect" ${protectOn ? 'checked' : ''} /> Giữ cấp khi thất bại (+${formatNumber(enhCfg.protectExtraJade)} Ngọc)</label>` : ''}
+                  <small style="display:block;margin-top:4px;color:#8ee6d2;font-style:italic">Cấp cường hóa gắn theo Ô trang bị, tự động giữ nguyên khi thay đồ mới.</small>
+                </div>` : `<div style="margin-top:6px;font-size:11px;color:#ffe98f;font-weight:700">✦ Đã đạt cường hóa tối đa +${MAX_ENHANCE_LEVEL} · Thần Khí Chí Tôn!</div>`}
+                <div style="font-size:10px;color:#829eb0;margin-top:6px">
+                  Tài nguyên: ${pxImg(getUiIconUrl('jade'), 'xs')} <b style="color:#ffe494">${formatNumber(p.jade)}</b> ·
+                  Thiết <b style="color:#9ce8ff">${p.items.iron || 0}</b> ·
+                  Sa <b style="color:#dda8ff">${p.items.sand || 0}</b> ·
+                  Ấn: +${(it.seals || 0) * 8} Công, +${(it.seals || 0) * 60} Máu
+                </div>
+              </div>
+              <div class="gear-cmp-actions" style="flex-wrap:wrap">
+                ${isWep && !isHeldWep ? `<button class="ui-btn-sm gold" id="b-hold-wep">Cầm lên tay</button>` : ''}
+                ${isWep ? `<button class="ui-btn-sm" id="b-open-wep-hall">Vạn Binh Các</button>` : ''}
+                <button class="ui-btn-sm red" id="b-enh-sel" ${enhCfg ? '' : 'disabled'}>${enhCfg ? `+Cấp (${formatNumber(enhCost)})` : 'Max +50'}</button>
+                <button class="ui-btn-sm gold" id="b-enh-x5" ${enhCfg ? '' : 'disabled'}>Đập ×5</button>
+                <button class="ui-btn-sm" id="b-ref-sel">Tẩy (Thiết/25)</button>
+                <button class="ui-btn-sm" id="b-ins-sel">Khắc Ấn (1 Sa)</button>
+                <button class="ui-btn-sm" id="b-lock-sel">${it.locked ? 'Mở Khóa' : 'Khóa'}</button>
+                <button class="ui-btn-sm" id="b-unequip-sel">Tháo</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      detailHtml = `<div class="wardrobe-hint">Đang mở thông tin ${it.name}.</div>`;
+    } else if (sel && sel.kind === 'stack') {
+      const m = sel.meta;
+      popupHtml = `
+        <div class="gear-cmp-backdrop" id="gear-cmp-backdrop">
+          <div class="gear-cmp-popup is-single" role="dialog" aria-label="Thông tin vật phẩm">
+            <button type="button" class="gear-cmp-close" id="b-close-detail" aria-label="Đóng">×</button>
+            <div class="gear-cmp-title">THÔNG TIN VẬT PHẨM</div>
+            <div class="gear-cmp-col is-new">
+              <div class="gear-cmp-item-head">
+                <div class="bag-detail-icon rar-border-${sel.rar}">
+                  <img src="${sel.icon}" alt="${sel.name}" />
+                  <span class="enh-badge">×${sel.qty}</span>
+                </div>
+                <div class="gear-cmp-meta">
+                  <div class="${sel.cls} gear-cmp-name">${sel.name}</div>
+                  <small>${m.sub} · Đang có: <b style="color:#ffe494">${sel.qty}</b></small>
+                </div>
+              </div>
+              <div style="font-size:11.5px;color:#d6edf5;line-height:1.5;margin-top:8px">${m.desc}</div>
+            </div>
+            ${(m.usable || m.jump) ? `
+              <div class="gear-cmp-actions">
+                ${m.usable ? `<button class="ui-btn-sm red" id="b-use-stack">${m.useLbl || 'Sử Dụng'}</button>` : ''}
+                ${m.jump ? `<button class="ui-btn-sm" id="b-jump-modal">${m.jumpLbl}</button>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        </div>`;
+      detailHtml = `<div class="wardrobe-hint">Đang mở thông tin ${sel.name}.</div>`;
+    }
+
+    bodyEl.innerHTML = wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,search:world._bagSearch||'',filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf}) + popupHtml;
+    drawWardrobeAvatar(bodyEl.querySelector('.wardrobe-avatar'),p);
+    bodyEl.querySelector('#gear-cmp-backdrop')?.addEventListener('click', (ev) => {
+      if (ev.target.id === 'gear-cmp-backdrop') {
+        world._bagSelectedKey = null;
+        rerender();
+      }
+    });
+    const selectBagEntry = key => {
+      world._bagSelectedKey = key;
+      rerender();
+    };
+    bodyEl.querySelectorAll('[data-empty-slot]').forEach(b=>b.addEventListener('click',()=>{
+      world._bagSlotFilter=b.dataset.emptySlot;world._bagCat='equip';world._bagSearch='';world._bagSelectedKey=null;rerender();
+    }));
+    bodyEl.querySelector('#b-clear-slot')?.addEventListener('click',()=>{world._bagSlotFilter=null;rerender();});
+    bodyEl.querySelectorAll('#b-close-detail').forEach(btn=>btn.addEventListener('click',()=>{world._bagSelectedKey=null;rerender();bodyEl.scrollTop=0;}));
+    bodyEl.querySelectorAll('[data-bag-jump]').forEach(b=>b.addEventListener('click',()=>{
+      if (world.onOpenModal) world.onOpenModal(b.dataset.bagJump); else renderModalContent({type:b.dataset.bagJump,world,bodyEl,titleEl,closeModal,onRefreshHud});
+    }));
+
+    bodyEl.querySelectorAll('[data-bcat]').forEach((b) => {
+      b.addEventListener('click', () => {
+        world._bagCat = b.dataset.bcat;
+        world._bagSlotFilter = null;
+        world._bagSelectedKey = null;
+        rerender();
+      });
+    });
+    bodyEl.querySelector('#bag-search')?.addEventListener('input', (ev) => {
+      world._bagSearch = ev.target.value;
+      rerender();
+      const inp = bodyEl.querySelector('#bag-search');
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
+    });
+    bodyEl.querySelector('#bag-sort')?.addEventListener('change', (ev) => {
+      world._bagSort = ev.target.value;
+      rerender();
+    });
+    bodyEl.querySelectorAll('[data-bkey]').forEach((b) => {
+      b.addEventListener('click', () => {
+        selectBagEntry(b.dataset.bkey);
+      });
+    });
+    bodyEl.querySelector('#b-expand-bag')?.addEventListener('click', () => {
+      const res = expandBagCapacity(p);
+      if (res.ok) sound.playBreakthrough();
+      world.onLootLog(res.msg);
+      rerender();
+    });
+    bodyEl.querySelector('#m-salvage-low')?.addEventListener('click', () => {
+      const res = salvageAllLow(p, 1);
+      if (res.gain > 0) sound.playPickup();
+      world.onLootLog(
+        res.gain > 0
+          ? `Phân giải nhanh nhận +${res.gain} Linh Ngọc${res.skippedLocked ? ` (giữ ${res.skippedLocked} đồ khóa)` : ''}`
+          : 'Không có trang bị Phàm/Tinh Lương chưa khóa'
+      );
+      rerender();
+    });
+    bodyEl.querySelector('#b-eq-sel')?.addEventListener('click', () => {
+      if (sel && sel.kind === 'gear') {
+        if (!equipFromBag(p, sel.item.uid)) {world.onAlert('Trang bị không hợp lệ hoặc chưa đạt yêu cầu.');return;}
+        world._bagSlotFilter = null;
+        world._bagSelectedKey = null;
+        sound.playPickup();
+        world.onLootLog(`Đã mặc ${sel.item.name}`);
+        rerender();
+        bodyEl.scrollTop=0;
+      }
+    });
+    bodyEl.querySelector('#b-unequip-sel')?.addEventListener('click',()=>{
+      if (!sel?.equipped) return;
+      const res=unequipToBag(p,sel.slotId);
+      world.onLootLog(res.msg);
+      if (res.ok) {world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';world._bagSearch='';sound.playPickup();}
+      rerender();
+      if (res.ok) bodyEl.scrollTop=0;
+    });
+    bodyEl.querySelector('#b-lock-sel')?.addEventListener('click', () => {
+      if (sel && sel.kind === 'gear') {
+        const locked = toggleGearLock(p, sel.equipped ? sel.slotId : sel.item.uid, sel.equipped);
+        world.onLootLog(locked ? `Đã khóa ${sel.name}` : `Đã mở khóa ${sel.name}`);
+        rerender();
+      }
+    });
+    bodyEl.querySelector('#b-sal-sel')?.addEventListener('click', () => {
+      if (sel && sel.kind === 'gear' && !sel.equipped) {
+        const gain = salvageItem(p, sel.item.uid);
+        if (gain > 0) {
+          sound.playPickup();
+          world.onLootLog(`Phân giải nhận +${gain} Linh Ngọc`);
+          world._bagSelectedKey = null;
+          rerender();
+        }
+      }
+    });
+    bodyEl.querySelector('#b-hold-wep')?.addEventListener('click', () => {
+      if (sel && sel.equipped && isWeaponSlot(sel.slotId)) {
+        world.switchDualSlot(sel.slotId);
+        saveProfile(p);
+        onRefreshHud?.();
+        rerender();
+      }
+    });
+    bodyEl.querySelector('#b-open-wep-hall')?.addEventListener('click', () => {
+      world._openModalOverride?.('weapons');
+    });
+    bodyEl.querySelector('#b-enh-protect')?.addEventListener('change', (e) => {
+      world._enhProtect = Boolean(e.target.checked);
+      rerender();
+    });
+    bodyEl.querySelector('#b-enh-sel')?.addEventListener('click', () => {
+      if (sel && sel.equipped) {
+        const res = enhanceEquipped(p, sel.slotId, { protect: Boolean(world._enhProtect) });
+        if (res.ok && res.success) {
+          sound.playBreakthrough();
+          world.spawnRing(world.player.x, world.player.y, res.newLevel >= 50 ? '#fff3a1' : '#7effd2', 64);
+        } else if (res.ok) {
+          sound.playHit(false);
+        }
+        if (res.ok) { saveProfile(p); onRefreshHud?.(); }
+        world.onLootLog(res.msg);
+        rerender();
+      }
+    });
+    bodyEl.querySelector('#b-enh-x5')?.addEventListener('click', () => {
+      if (sel && sel.equipped) {
+        let last = null;
+        let wins = 0;
+        for (let k = 0; k < 5; k++) {
+          const r = enhanceEquipped(p, sel.slotId, { protect: Boolean(world._enhProtect) });
+          last = r;
+          if (!r.ok) break;
+          if (r.success) {
+            wins++;
+            if (r.newLevel % 10 === 0 || r.newLevel >= MAX_ENHANCE_LEVEL) break;
+          }
+        }
+        if (wins > 0) {
+          sound.playBreakthrough();
+          world.spawnRing(world.player.x, world.player.y, '#ffd966', 72);
+        } else if (last?.ok) {
+          sound.playHit(false);
+        }
+        saveProfile(p);
+        onRefreshHud?.();
+        if (last) world.onLootLog(last.msg);
+        rerender();
+      }
+    });
+    bodyEl.querySelector('#b-ref-sel')?.addEventListener('click', () => {
+      if (sel && sel.equipped) {
+        const res = reforgeGear(p, sel.slotId);
+        if (res.ok) { sound.playBreakthrough(); world.spawnRing(world.player.x,world.player.y,'#a1f9e4',54); }
+        world.onLootLog(res.msg);
+        rerender();
+      }
+    });
+    bodyEl.querySelector('#b-ins-sel')?.addEventListener('click', () => {
+      if (sel && sel.equipped) {
+        const res = inscribeGear(p, sel.slotId);
+        if (res.ok) sound.playBreakthrough();
+        world.onLootLog(res.msg);
+        rerender();
+      }
+    });
+    bodyEl.querySelector('#b-use-stack')?.addEventListener('click', () => {
+      if (sel && sel.kind === 'stack') {
+        const res = useBagConsumable(p, sel.itemId, world);
+        if (res.ok) sound.playBreakthrough();
+        world.onLootLog(res.msg);
+        rerender();
+      }
+    });
+    bodyEl.querySelector('#b-jump-modal')?.addEventListener('click', () => {
+      if (sel && sel.kind === 'stack' && sel.meta.jump) {
+        renderModalContent({ type: sel.meta.jump, world, bodyEl, titleEl, closeModal, onRefreshHud });
+      }
+    });
+    bodyEl.querySelectorAll('[data-pf]').forEach((b) => {
+      b.addEventListener('click', () => {
+        p.pickupFilter = b.dataset.pf;
+        world.onLootLog(`Lọc nhặt đồ: ${b.textContent}`);
+        rerender();
+      });
+    });
+    return;
+  }
+
+  if (type === 'mounts') {
+    const mState = p.mounts || { unlocked: [], equipped: null, mounted: true, levels: {} };
+    const wState = p.wings || { unlocked: [], equipped: null, levels: {} };
+    const subTab = world._mwSubTab || 'mounts';
+
+    bodyEl.innerHTML = `
+      <div class="ui-card equipped">
+        <div class="ui-row" style="margin-bottom:7px">
+          <div>
+            <b style="color:#ffe58f">Linh Ngọc: ${pxImg(getUiIconUrl('jade'), 'xs')} ${p.jade} · Vũ Linh: ${pxImg(getUiIconUrl('feather'), 'xs')} ${p.items.feather || 0}</b>
+            <div style="font-size:10.5px;color:#9cf7ea">${MOUNTS.length} phi kiếm · ${WINGS.length} vũ dực · tăng lực chiến và tốc độ</div>
+          </div>
+          ${
+            mState.equipped
+              ? `<button id="m-ride-toggle" class="ui-btn-sm red">${mState.mounted ? 'Thu Kiếm' : 'Ngự Kiếm'}</button>`
+              : ''
+          }
+        </div>
+        <div class="section-pill-tabs">
+          <button class="ui-btn-sm ${subTab === 'wings' ? 'red' : ''}" data-mw-tab="wings">Vũ Dực (${WINGS.length} Cánh)</button>
+          <button class="ui-btn-sm ${subTab === 'mounts' ? 'red' : ''}" data-mw-tab="mounts">Phi Kiếm (${MOUNTS.length} Kiếm)</button>
+        </div>
+      </div>
+
+      ${
+        subTab === 'mounts'
+          ? `
+        <div class="ui-card">
+          <div style="font-weight:700;color:#f4d382;margin-bottom:7px">${pxImg(getMountIconUrl('qilin'), 'sm')} Kho Phi Kiếm</div>
+          ${MOUNTS.map((m) => {
+            const owned = mState.unlocked.includes(m.id);
+            const active = mState.equipped === m.id;
+            const lv = mState.levels[m.id] || 1;
+            const mult = 1 + (lv - 1) * 0.25;
+            const upCost = 15 + lv * 12;
+            return `
+              <div class="ui-card flight-card ${active ? 'equipped' : ''}" style="margin-bottom:6px">
+                <div class="ui-row">
+                  <div class="item-visual-row" style="min-width:0;flex:1">
+                    <div class="item-icon-frame flight-icon rar-border-${m.id === 'fox' ? 1 : m.id === 'wolf' ? 2 : m.id === 'qilin' ? 3 : 4}">
+                      <img src="${getMountIconUrl(m.id)}" alt="${m.name}" />
+                      ${owned ? `<span class="enh-badge">Lv${lv}</span>` : ''}
+                    </div>
+                    <div style="min-width:0">
+                      <div><b class="${m.rarityCls}">${m.name}</b> <span style="font-size:10px;color:#98b2c4">(${m.rarityName})</span></div>
+                      <div style="font-size:10.5px;color:#cbe0eb">Tốc +${m.spd + (lv - 1) * 4} · Máu +${Math.round(m.hp * mult)} · Công +${Math.round(m.atk * mult)}</div>
+                      <div style="font-size:10px;color:#98b2c4">${m.desc}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
+                    <button class="ui-btn-sm ${active ? '' : 'red'}" data-mount-eq="${m.id}" ${active ? 'disabled' : ''}>
+                      ${!owned ? `Mở (${pxImg(getUiIconUrl('jade'), 'xs')} ${m.cost})` : active ? (mState.mounted ? 'Đang bay' : 'Đã chọn') : 'Trang bị'}
+                    </button>
+                    ${owned ? `<button class="ui-btn-sm" data-mount-up="${m.id}">Bồi Dưỡng (${pxImg(getUiIconUrl('jade'), 'xs')} ${upCost})</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `
+          : `
+        <div class="ui-card">
+          <div style="font-weight:700;color:#f4d382;margin-bottom:7px">${pxImg(getWingIconUrl('celestial'), 'sm')} Hệ Thống Vũ Dực (Cánh · Huyết Mạch)</div>
+          ${WINGS.map((w) => {
+            const owned = wState.unlocked.includes(w.id);
+            const active = wState.equipped === w.id;
+            const lv = wState.levels[w.id] || 1;
+            const mult = 1 + (lv - 1) * 0.25;
+            const needFeather = lv >= 5 ? 2 + Math.floor(lv / 1.5) : 1 + Math.floor(lv / 2);
+            const upCost = lv >= 5 ? 50 + (lv - 4) * 36 : 20 + lv * 16;
+            const rarIdx = {'rarity-fine':1,'rarity-rare':2,'rarity-mystic':3,'rarity-earth':4}[w.rarityCls] || 1;
+            return `
+              <div class="ui-card wing-card ${active ? 'equipped' : ''}" style="margin-bottom:6px">
+                <div class="ui-row">
+                  <div class="item-visual-row" style="min-width:0;flex:1">
+                    <div class="item-icon-frame wing-icon rar-border-${rarIdx}">
+                      <img src="${getWingIconUrl(w.id)}" alt="${w.name}" />
+                      ${owned ? `<span class="enh-badge">Lv${lv}</span>` : ''}
+                    </div>
+                    <div style="min-width:0">
+                      <div><b class="${w.rarityCls}">${w.name}</b> <span style="font-size:10px;color:#98b2c4">(${w.rarityName})</span></div>
+                      <div style="font-size:10.5px;color:#cbe0eb">Công +${Math.round(w.atk * mult)} · Máu +${Math.round(w.hp * mult)} · Bạo +${w.crit}% · Tốc +${w.spd}</div>
+                      <div style="font-size:10px;color:#8cf7ea">Nội tại: <b>${w.skillName}</b> (${w.skillDesc})</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
+                    <button class="ui-btn-sm ${active ? '' : 'red'}" data-wing-eq="${w.id}" ${active ? 'disabled' : ''}>
+                      ${!owned ? `Mở (${pxImg(getUiIconUrl('jade'), 'xs')} ${w.cost})` : active ? 'Đang Đeo' : 'Trang Bị'}
+                    </button>
+                    ${
+                      owned
+                        ? lv >= 10 ? '<button class="ui-btn-sm" disabled>Lv tối đa</button>' : `<button class="ui-btn-sm" data-wing-up="${w.id}">Thăng (${(p.items.feather || 0) >= needFeather ? `${needFeather} Vũ Linh` : `${pxImg(getUiIconUrl('jade'), 'xs')} ${upCost}`})</button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `
+      }
+    `;
+
+    bodyEl.querySelectorAll('[data-mw-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        world._mwSubTab = b.dataset.mwTab;
+        rerender();
+      });
+    });
+    bodyEl.querySelector('#m-ride-toggle')?.addEventListener('click', () => {
+      world.toggleMount();
+      rerender();
+    });
+    bodyEl.querySelectorAll('[data-mount-eq]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = unlockOrEquipMount(p, b.dataset.mountEq);
+        if (res.ok) sound.playBreakthrough();
+        world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-mount-up]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = upgradeMount(p, b.dataset.mountUp);
+        if (res.ok) sound.playPickup();
+        world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-wing-eq]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = unlockOrEquipWing(p, b.dataset.wingEq);
+        if (res.ok) sound.playBreakthrough();
+        world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-wing-up]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = upgradeWing(p, b.dataset.wingUp);
+        if (res.ok) {
+          sound.playPickup();
+          if(p.wings.equipped===b.dataset.wingUp)world.emitWingPulse?.('upgrade');
+        }
+        world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+    return;
+  }
+
+  if (type === 'workshop') {
+    bodyEl.innerHTML = `
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:5px">Nguyên Liệu & Đan Dược Hiện Có</div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;color:#d0ecf0">
+          <span class="item-visual-row">${pxImg(getUiIconUrl('herb1'), 'sm')} Thanh Lộ Thảo: <b>${p.items.herb1 || 0}</b></span>
+          <span class="item-visual-row">${pxImg(getUiIconUrl('herb2'), 'sm')} Bách Niên Thảo: <b>${p.items.herb2 || 0}</b></span>
+          <span class="item-visual-row">${pxImg(getUiIconUrl('herb3'), 'sm')} Tử Vân Chi: <b>${p.items.herb3 || 0}</b></span>
+          <span class="item-visual-row">${pxImg(getUiIconUrl('jade'), 'sm')} Linh Ngọc: <b>${p.jade}</b></span>
+          <span class="item-visual-row">${pxImg(getUiIconUrl('hpPot'), 'sm')} Hồi Xuân Đan: <b>${p.items.hpPot || 0}</b></span>
+          <span class="item-visual-row">${pxImg(getUiIconUrl('mpPot'), 'sm')} Hồi Linh Đan: <b>${p.items.mpPot || 0}</b></span>
+          <span class="item-visual-row">${pxImg(getUiIconUrl('cultivatePill'), 'sm')} Tụ Khí Đan: <b>${p.items.cultivatePill || 0}</b></span>
+          <span class="item-visual-row">${pxImg(getUiIconUrl('breakthroughPill'), 'sm')} Trúc Cơ Đan: <b>${p.items.breakthroughPill || 0}</b></span>
+        </div>
+      </div>
+
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Đan Phòng Luyện Chế</div>
+        ${ALCHEMY_RECIPES.map((r) => {
+          const herbStr = Object.entries(r.costHerb)
+            .map(([k, v]) => `${k === 'herb1' ? 'Thanh Lộ Thảo' : k === 'herb2' ? 'Bách Niên Thảo' : 'Tử Vân Chi'} x${v}`)
+            .join(', ');
+          return `
+            <div class="ui-card" style="margin-bottom:6px">
+              <div class="ui-row">
+                <div class="item-visual-row" style="min-width:0;flex:1">
+                  <div class="item-icon-frame rar-border-1">${pxImg(getUiIconUrl(r.id), 'lg')}</div>
+                  <div>
+                    <b style="color:#8cf7ea">${r.name}</b>
+                    <div style="font-size:11px;color:#b8d2e0">${r.desc}</div>
+                    <div style="font-size:10px;color:#e8cb84">Cần: ${herbStr} + ${pxImg(getUiIconUrl('jade'), 'xs')} ${r.costJade} (${Math.round(r.successRate * 100)}%)</div>
+                  </div>
+                </div>
+                <button class="ui-btn-sm red" data-brew="${r.id}">Luyện</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:5px">${pxImg(getUiIconUrl('gift'), 'sm')} Đổi Mã Lễ Bao</div>
+        <div class="ui-row">
+          <input id="m-code-input" type="text" placeholder="Nhập mã (VD: VBVD-SKILL-2026)" style="flex:1;background:#06131d;border:1px solid #7f5d29;color:#fff;padding:6px 8px;border-radius:4px;font-size:12px" />
+          <button id="m-code-btn" class="ui-btn-sm red">Nhận</button>
+        </div>
+        <div style="font-size:10px;color:#98b2c4;margin-top:4px">Gợi ý mã tân thủ: <b>VBVD-SKILL-2026</b> · <b>TAN-THU-MAN-DOC</b></div>
+      </div>
+    `;
+
+    bodyEl.querySelectorAll('[data-brew]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = brewAlchemy(p, b.dataset.brew);
+        if (res.ok) sound.playBreakthrough();
+        world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+
+    bodyEl.querySelector('#m-code-btn')?.addEventListener('click', () => {
+      const code = bodyEl.querySelector('#m-code-input').value;
+      const res = redeemGiftCode(p, code);
+      if (res.ok) sound.playBreakthrough();
+      world.onAlert(res.msg);
+      rerender();
+    });
+    return;
+  }
+
+  if (type === 'quests') {
+    const active = getActiveQuest(p);
+    const today = new Date().toISOString().slice(0, 10);
+    const checkedToday = p.checkin && p.checkin.lastDay === today;
+    const daySlot = ((p.checkin ? p.checkin.count : 0) % 7) + 1;
+    const offline = getOfflineCultivationGain(p);
+
+    bodyEl.innerHTML = `
+      <div class="ui-card equipped">
+        <div class="ui-row">
+          <b style="color:#ffe58f">${active ? `◆ Chính Tuyến: ${active.title}` : 'Đã Hoàn Thành Thiên Lộ Phi Thăng!'}</b>
+          ${active ? `<button id="m-auto-quest" class="ui-btn-sm red">Tự Động Làm</button>` : ''}
+        </div>
+        ${
+          active
+            ? `<div style="margin-top:4px;color:#cfe7f0">${active.desc}</div>
+               <div style="margin-top:4px;color:#98b2c4">${active.chapter||'Phàm Giới'} · ${ZONES[active.targetZone]?.name||''}</div>
+               <div class="quest-track"><span style="width:${100*p.questProgress/active.goal}%"></span></div>
+               <div style="margin-top:4px;color:#8ef7ea">Tiến độ: ${p.questProgress}/${active.goal} · Thưởng: +${active.rewardXp} Tu Vi, +${active.rewardJade} ${pxImg(getUiIconUrl('jade'), 'xs')}</div>
+               ${Object.entries(active.rewardItems||{}).map(([id,n])=>`<div class="forge-ok">${pxImg(getUiIconUrl(id),'xs')} +${n} ${FORGE_MATERIALS[id]?.name||id}</div>`).join('')}`
+            : '<div style="margin-top:4px;color:#98b2c4">Chuyển sang Nhật Khóa, Trấn Ma Tháp hoặc Yêu Vương để tiếp tục thăng cảnh!</div>'
+        }
+      </div>
+
+      ${renderNpcSideQuestList(p)}
+
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Nhật Khóa · Nhiệm Vụ Ngày</div>
+        ${DAILY_TASKS.map((dt) => {
+          const prog = Math.min(dt.goal, (p.dailies && p.dailies.progress[dt.stat]) || 0);
+          const claimed = p.dailies && p.dailies.claimed.includes(dt.id);
+          const ready = prog >= dt.goal && !claimed;
+          return `
+            <div class="ui-row" style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.07)">
+              <div>
+                <b style="color:${claimed ? '#74e8a4' : '#ffe58f'}">${dt.name} (${prog}/${dt.goal})</b>
+                <div style="font-size:10px;color:#98b2c4">${dt.desc} · +${dt.rewardJade} Ngọc, +${dt.rewardXp} Tu Vi</div>
+              </div>
+              <button class="ui-btn-sm ${ready ? 'red' : ''}" data-daily="${dt.id}" ${ready ? '' : 'disabled'}>
+                ${claimed ? 'Đã Nhận' : ready ? 'Nhận' : 'Chưa Đủ'}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="ui-card">
+        <div class="ui-row" style="margin-bottom:6px">
+          <div>
+            <b style="color:#f4d382">Điểm Danh 7 Ngày (Ngày ${daySlot}/7)</b>
+            <div style="font-size:10px;color:#98b2c4">${CHECKIN_REWARDS[daySlot - 1].label}</div>
+          </div>
+          <button id="m-checkin" class="ui-btn-sm red" ${checkedToday ? 'disabled' : ''}>${checkedToday ? 'Đã Điểm Danh' : 'Điểm Danh'}</button>
+        </div>
+        <div class="ui-row" style="padding-top:6px;border-top:1px solid rgba(255,255,255,0.08)">
+          <div>
+            <b style="color:#8cf7ea">Bế Quan Ngoại Tuyến (1,440 Tu Vi/giờ)</b>
+            <div style="font-size:10px;color:#98b2c4">Tích lũy ${offline.minutes} phút (+${offline.xp} Tu Vi)</div>
+          </div>
+          <button id="m-claim-offline" class="ui-btn-sm" ${offline.xp >= 10 ? '' : 'disabled'}>Thu Hoạch</button>
+        </div>
+      </div>
+
+      <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Lộ Trình Chính Tuyến · ${Math.min(p.questIdx,QUEST_CHAIN.length)}/${QUEST_CHAIN.length}</div>
+        ${QUEST_CHAIN.map((q, idx) => {
+          const done = idx < p.questIdx;
+          const cur = idx === p.questIdx;
+          return `
+            ${idx===0||q.chapter!==QUEST_CHAIN[idx-1]?.chapter?`<div class="quest-chapter">${q.chapter||'Phàm Giới · Khởi Đạo'}</div>`:''}
+            <div style="padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08);opacity:${done ? 0.55 : 1}">
+              <b style="color:${cur ? '#ffe58f' : done ? '#74e8a4' : '#c6dbe6'}">
+                ${done ? '✓' : cur ? '▶' : '•'} ${q.title}
+              </b>
+              <div style="font-size:10.5px;color:#98b2c4">${q.desc} (+${q.rewardXp} Tu Vi, +${q.rewardJade} ${pxImg(getUiIconUrl('jade'), 'xs')})</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    bodyEl.querySelector('#m-auto-quest')?.addEventListener('click', () => {
+      if(world.startAutoQuest())closeModal();
+      else world.onAlert('Hãy hoàn thành thí luyện hoặc hồi phục trước khi làm chính tuyến.');
+    });
+    bodyEl.querySelectorAll('[data-sq-claim]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = claimNpcSideQuest(p, b.dataset.sqClaim);
+        if (res.ok) sound.playBreakthrough();
+        world.onAlert?.(res.msg);
+        world.onLootLog?.(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-daily]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = claimDailyTask(p, b.dataset.daily);
+        if (res.ok) sound.playBreakthrough();
+        world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelector('#m-checkin')?.addEventListener('click', () => {
+      const res = claimCheckin(p);
+      if (res.ok) sound.playBreakthrough();
+      world.onAlert(res.msg);
+      rerender();
+    });
+    bodyEl.querySelector('#m-claim-offline')?.addEventListener('click', () => {
+      const res = claimOfflineCultivation(p);
+      if (res.ok) sound.playBreakthrough();
+      world.onAlert(res.msg);
+      rerender();
+    });
+    return;
+  }
+
+  if (type === 'map') {
+    titleEl.textContent="Đại Địa Đồ";
+    const mapTab = world._mapSubTab || (world.zone.spirit?'spirit':world.zone.frontier?'frontier':'mortal');
+    const activeQ = getActiveQuest(p);
+    const wNow = world.getCurrentWeather();
+    const wNext = world.getNextWeather();
+    const remSec = Math.max(1, Math.ceil(world.weatherTimer));
+    const mm = Math.floor(remSec / 60);
+    const ss = String(remSec % 60).padStart(2, '0');
+    const unlockedCount = (p.unlockedMaps||['village']).filter(id=>ZONES[id]&&!ZONES[id].frontier&&!ZONES[id].instance).length;
+    const allZones = Object.values(ZONES).filter(z => !z.instance&&!z.frontier);
+    const frontierZones=Object.values(ZONES).filter(z=>z.frontier&&!z.spirit);
+    const spiritZones=Object.values(ZONES).filter(z=>z.spirit);
+
+    bodyEl.innerHTML = `
+      <div class="dudo-tabs">
+        <button class="ui-btn-sm ${mapTab === 'local' ? 'red' : ''}" data-mtab="local">Khu Vực</button>
+        <button class="ui-btn-sm ${mapTab === 'mortal' ? 'red' : ''}" data-mtab="mortal">Nhân Giới</button>
+        <button class="ui-btn-sm ${mapTab === 'frontier' ? 'red' : ''}" data-mtab="frontier">Ngoại Vực</button>
+        <button class="ui-btn-sm ${mapTab === 'spirit' ? 'red' : ''}" data-mtab="spirit">Linh Giới</button>
+        <button class="ui-btn-sm ${mapTab === 'weather' ? 'red' : ''}" data-mtab="weather">Quan Thiên</button>
+      </div>
+
+      ${
+        mapTab === 'mortal'
+          ? `
+        ${mortalAtlasMarkup(allZones,p,world,activeQ)}
+
+        <div class="weather-status-strip">
+          <div>
+            <span style="color:#78c8ff">${world.isNight || wNow.night ? 'Ban Đêm' : 'Ban Ngày'}</span> ·
+            <span style="color:#ffe494">${wNow.name} (${mm}:${ss})</span> ·
+            <span style="color:#78ffa8">${wNow.buffDesc}</span>
+          </div>
+          <div style="color:#98b2c4;font-size:9.5px">
+            Đang ở: <b style="color:#ffe494">${world.zone.name}</b> (${world.zone.tier}) · Tiếp theo: ${wNext.name}
+          </div>
+        </div>
+
+        <div class="ui-card equipped">
+          <div style="font-weight:700;color:#ffe58f;margin-bottom:5px">Phó Bản & Yêu Vương Thế Giới</div>
+          <div class="ui-row" style="margin-bottom:5px">
+            <div>
+              <b style="color:#8cf7ea">Trấn Ma Tháp · Tầng ${p.towerFloor || 1}</b>
+              <div style="font-size:10px;color:#b8d2e0">Leo tháp 999 tầng · Thưởng Huyền Thiết & Linh Ngọc</div>
+            </div>
+            <button id="m-start-tower" class="ui-btn-sm red">Khiêu Chiến</button>
+          </div>
+          <div class="ui-row">
+            <div>
+              <b style="color:#ffb85c">Yêu Vương · Phụ Giang Huyền Ngoan</b>
+              <div style="font-size:10px;color:#b8d2e0">Hồng Liên Độ · +100 Ngọc, Huyền Thiết & Minh Văn Sa</div>
+            </div>
+            <button id="m-start-wb" class="ui-btn-sm red">Săn Boss</button>
+          </div>
+        </div>
+
+        <div class="dungeon-feature">
+           <div class="dungeon-art"></div>
+           <div class="dungeon-body"><span class="dungeon-kicker">PHỤ BẢN 3 ĐỢT</span><h3>Cổ Mộ Tàng Kiếm</h3>
+           <p>Vượt hai đợt hộ vệ và hạ Huyền Giáp Kiếm Chủ trong 150 giây.</p>
+           <p class="dungeon-reward">160 Ngọc · 3 Huyền Thiết · 2 Minh Vân Sa</p>
+           <button id="m-start-dungeon" class="ui-btn-sm red">Tiến vào phụ bản</button></div>
+        </div>
+      `
+          : mapTab === 'local'
+            ? `
+        <div class="atlas-heading"><div><h3>${world.zone.name}</h3><p>${world.zone.tier}</p></div><span class="atlas-location-pill">Đang ở đây</span></div>
+        <div class="local-map-wrap">
+          <canvas id="dudo-local-canvas" class="local-map-canvas" width="480" height="${Math.round(480*world.zone.h/world.zone.w)}"></canvas>
+          <div class="local-map-legend"><span><i class="atlas-key current"></i> Bạn</span><span><i class="atlas-key gate"></i> Cổng</span><span><i class="atlas-key npc"></i> NPC</span><span><i class="atlas-key herb"></i> Linh thảo</span><span><i class="atlas-key boss"></i> Yêu thú</span></div>
+          <div class="local-map-hint">Chạm vào bản đồ khu vực để tự động di chuyển · Quái sống: <b style="color:#ff8a8a">${world.enemies.filter((e) => !e.dead).length}</b></div>
+        </div>
+        <div class="ui-card equipped">
+          <div style="font-weight:700;color:#ffe58f">${world.zone.name} <span class="tag-elem">${world.zone.tier}</span></div>
+          <div style="font-size:11px;color:#9cf7ea;margin-top:3px">Thời tiết hiện tại: ${wNow.name} (${wNow.buffDesc})</div>
+          <div style="font-size:11px;color:#b8d2e0;margin-top:4px">
+            ${world.zone.spawns.length ? `Yêu thú: ${world.zone.spawns.map((s) => `${s.name} Lv.${s.lv}`).join(' · ')}` : 'Khu vực an toàn · Lò Rèn, Dược Sư, Truyền Công'}
+          </div>
+        </div>
+        <div class="ui-card">
+          <div style="font-weight:700;color:#f4d382;margin-bottom:5px">Cổng Truyền Tống & NPC Trong Khu</div>
+          ${world.zone.portals
+            .map(
+              (pt, idx) => `
+            <div class="ui-row" style="margin-bottom:5px">
+              <span style="color:#8ef7ea">${pt.label}</span>
+              <button class="ui-btn-sm" data-walk-portal="${idx}">Đi Đến</button>
+            </div>
+          `
+            )
+            .join('')}
+          ${world.zone.npcs
+            .map(
+              (npc) => `
+            <div class="ui-row" style="margin-bottom:5px">
+              <span style="color:#ffe494">${npc.name}</span>
+              <button class="ui-btn-sm red" data-open-npc="${npc.modal}">Mở</button>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `
+            : mapTab === 'frontier'
+              ? frontierMapMarkup(frontierZones,p,world)
+              : mapTab === 'spirit'
+              ? spiritAtlasMarkup(spiritZones,p,world)
+              : `
+        <div class="ui-card equipped">
+          <div class="ui-row">
+            <div>
+              <b style="color:#ffe58f">Thiên Tượng Hiện Tại: ${world.isNight || wNow.night ? 'Ban Đêm' : 'Ban Ngày'} · ${wNow.name}</b>
+              <div style="font-size:11px;color:#78ffa8;margin-top:2px">${wNow.buffDesc} (Đổi sau ${mm}:${ss})</div>
+            </div>
+            <button id="m-cycle-weather" class="ui-btn-sm red">Đổi Thiên Tượng</button>
+          </div>
+        </div>
+        <div class="ui-card">
+          <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Chu Kỳ Tứ Thời Thiên Tượng</div>
+          ${WEATHER_CYCLE.map(
+            (wc) => `
+            <div class="ui-card ${wc.id === wNow.id ? 'equipped' : ''}" style="margin-bottom:5px">
+              <b style="color:#ffe58f">${wc.name}</b>
+              <div style="font-size:11px;color:#9cf7ea">${wc.buffDesc}</div>
+            </div>
+          `
+          ).join('')}
+        </div>
+      `
+      }
+    `;
+
+    // Selection previews the destination; travel is deliberate, not triggered by an accidental map tap.
+    const selectAtlas = id => {
+      const z=ZONES[id];if(!z||z.frontier)return;
+      world._atlasSelected=id;
+      const neighbors=atlasNeighbors(allZones,id);
+      bodyEl.querySelectorAll('[data-atlas-select]').forEach(el=>{
+        const on=el.dataset.atlasSelect===id;
+        el.classList.toggle('selected',on);el.classList.toggle('route-neighbor',neighbors.has(el.dataset.atlasSelect));el.setAttribute('aria-pressed',String(on));
+      });
+      bodyEl.querySelectorAll('[data-edge-a]').forEach(el=>el.classList.toggle('highlight',el.dataset.edgeA===id||el.dataset.edgeB===id));
+      const detail=bodyEl.querySelector('#atlas-detail');if(detail)detail.innerHTML=atlasDetail(z,p,world,activeQ);
+    };
+    bodyEl.querySelectorAll('[data-atlas-select]').forEach(el=>el.addEventListener('click',()=>selectAtlas(el.dataset.atlasSelect)));
+    bodyEl.querySelector('#atlas-detail')?.addEventListener('click',e=>{
+      const btn=e.target.closest('#atlas-travel');if(!btn||btn.disabled)return;
+      world.toggleAutoHunt(false);world.loadZone(btn.dataset.zone,true);closeModal();
+    });
+    bodyEl.querySelectorAll('[data-atlas-view]').forEach(el=>el.addEventListener('click',()=>{
+      const mode=el.dataset.atlasView;world._atlasView=mode;
+      bodyEl.querySelectorAll('[data-atlas-view]').forEach(b=>{const on=b.dataset.atlasView===mode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
+      bodyEl.querySelector('#atlas-map-view')?.classList.toggle('hidden',mode!=='map');
+      bodyEl.querySelector('#atlas-list-view')?.classList.toggle('hidden',mode!=='list');
+      bodyEl.scrollTop=0;
+    }));
+    bodyEl.querySelectorAll('[data-spirit-focus]').forEach(b=>b.addEventListener('click',()=>bodyEl.querySelector('#spirit-card-'+b.dataset.spiritFocus)?.scrollIntoView({behavior:'smooth',block:'start'})));
+    bodyEl.querySelectorAll('[data-region-preview]').forEach(c=>{const z=ZONES[c.dataset.regionPreview];if(!z)return;const img=frontierPreview(z),g=c.getContext('2d');g.imageSmoothingEnabled=false;const sourceHeight=Math.min(img.height, img.width*c.height/c.width),sy=Math.round((img.height-sourceHeight)*.19);g.drawImage(img,0,sy,img.width,sourceHeight,0,0,c.width,c.height);});
+    bodyEl.querySelectorAll('[data-beast-preview]').forEach(c=>{
+      const spr=frontierSprite(c.dataset.beastPreview);if(spr){const g=c.getContext('2d');g.imageSmoothingEnabled=false;const fit=Math.min(c.width/spr.width,c.height/spr.height),ww=spr.width*fit,hh=spr.height*fit;g.clearRect(0,0,c.width,c.height);g.drawImage(spr,(c.width-ww)/2,(c.height-hh)/2,ww,hh);}
+    });
+    bodyEl.querySelectorAll('[data-mtab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        world._mapSubTab = b.dataset.mtab;
+        rerender();
+      });
+    });
+    bodyEl.querySelector('#m-start-dungeon')?.addEventListener('click', () => { closeModal(); world.startDungeon(); });
+    bodyEl.querySelector('#m-start-tower')?.addEventListener('click', () => {
+      closeModal();
+      world.startTowerChallenge();
+    });
+    bodyEl.querySelector('#m-start-wb')?.addEventListener('click', () => {
+      closeModal();
+      world.startWorldBossChallenge();
+    });
+    bodyEl.querySelector('#m-cycle-weather')?.addEventListener('click', () => {
+      world.weatherIdx = (world.weatherIdx + 1) % WEATHER_CYCLE.length;
+      world.weatherTimer = 90;
+      world.isNight = world.getCurrentWeather().night;
+      world.onLootLog(`Thiên tượng chuyển sang: ${world.getCurrentWeather().name}`);
+      rerender();
+    });
+    bodyEl.querySelectorAll('[data-walk-portal]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const pt = world.zone.portals[Number(b.dataset.walkPortal)];
+        if (pt) {
+          closeModal();
+          world.toggleAutoHunt(false);
+          world.loadZone(pt.target, false, { x: pt.tx, y: pt.ty });
+        }
+      });
+    });
+    bodyEl.querySelectorAll('[data-open-npc]').forEach((b) => {
+      b.addEventListener('click', () => {
+        renderModalContent({ type: b.dataset.openNpc, world, bodyEl, titleEl, closeModal, onRefreshHud });
+      });
+    });
+    bodyEl.querySelectorAll('[data-tp]').forEach((b) => {
+      b.addEventListener('click', () => {
+        world.toggleAutoHunt(false);
+        world.loadZone(b.dataset.tp, true);
+        closeModal();
+      });
+    });
+
+    const localCanvas = bodyEl.querySelector('#dudo-local-canvas');
+    if (localCanvas) {
+      const ctx = localCanvas.getContext('2d');
+      const cw = localCanvas.width;
+      const ch = localCanvas.height;
+      const z = world.zone;
+      const vImg = z.id === 'village' ? getVillageMapImage() : null;
+      const bg = vImg || (world.zoneBgKey===z.id&&world.zoneBgCanvas)||world.buildZoneBackground(z);
+      ctx.clearRect(0, 0, cw, ch);
+      if (bg) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = z.id !== 'village';
+        ctx.drawImage(bg, 0, 0, cw, ch);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = z.ground || '#1a2f3a';
+        ctx.fillRect(0, 0, cw, ch);
+      }
+      ctx.fillStyle = 'rgba(6, 16, 28, 0.15)';
+      ctx.fillRect(0, 0, cw, ch);
+
+      const sx = cw / z.w;
+      const sy = ch / z.h;
+
+      // Herbs
+      ctx.fillStyle = '#6dff9e';
+      world.herbs.forEach((h) => {
+        if (h.respawn > 0) return;
+        ctx.beginPath();
+        ctx.arc(h.x * sx, h.y * sy, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Portals
+      z.portals.forEach((pt) => {
+        const px = pt.x * sx;
+        const py = pt.y * sy;
+        ctx.fillStyle = 'rgba(84, 255, 240, 0.25)';
+        ctx.beginPath();
+        ctx.arc(px, py, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI/4);
+        ctx.fillStyle='#efd59b';ctx.strokeStyle='#263a3b';ctx.lineWidth=1.5;ctx.fillRect(-4,-4,8,8);ctx.strokeRect(-4,-4,8,8);ctx.restore();
+        const name=ZONES[pt.target]?.name||pt.label;
+        ctx.font='bold 12px sans-serif';ctx.textAlign='center';
+        const tw=ctx.measureText(name).width+10,lx=Math.max(tw/2+3,Math.min(cw-tw/2-3,px)),ly=Math.max(14,Math.min(ch-7,py-12));
+        ctx.fillStyle='#0c242ce8';ctx.fillRect(lx-tw/2,ly-12,tw,16);ctx.fillStyle='#efdfad';ctx.fillText(name,lx,ly);
+      });
+
+      // NPCs
+      z.npcs.forEach((npc) => {
+        ctx.fillStyle = '#7fbeec';
+        ctx.beginPath();
+        ctx.arc(npc.x * sx, npc.y * sy, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Enemies
+      world.enemies.forEach((e) => {
+        if (e.dead) return;
+        const ex = e.x * sx;
+        const ey = e.y * sy;
+        if (e.boss) {
+          ctx.fillStyle = '#ff3d3d';
+          ctx.strokeStyle = '#ffe58f';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#ff6b6b';
+          ctx.beginPath();
+          ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // Player
+      const plx = world.player.x * sx;
+      const ply = world.player.y * sy;
+      ctx.strokeStyle = '#54fff0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(plx, ply, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(plx, ply, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillStyle='#122e34e8';
+      const labelX=Math.max(26,Math.min(cw-26,plx));const labelY=Math.max(20,ply-14);
+      ctx.fillRect(labelX-19,labelY-14,38,18);ctx.fillStyle='#e5ffeb';ctx.fillText('Bạn',labelX,labelY);
+      localCanvas.addEventListener('click', (ev) => {
+        const rect = localCanvas.getBoundingClientRect();
+        const rx = Math.max(0.04, Math.min(0.96, (ev.clientX - rect.left) / rect.width));
+        const ry = Math.max(0.04, Math.min(0.96, (ev.clientY - rect.top) / rect.height));
+        const wx = rx * z.w;
+        const wy = ry * z.h;
+        if (typeof world.navigateTo === 'function') {
+          world.navigateTo(wx, wy);
+        } else {
+          world.toggleAutoHunt(false);
+          world.player.meditating = false;
+          world.moveTarget = { x: wx, y: wy };
+        }
+        world.onLootLog(`Tự tìm đường trong ${z.name}`);
+        closeModal();
+      });
+    }
+  }
+}
+function frontierMapMarkup(zones,p,world){
+  const visited=zones.filter(z=>p.unlockedMaps?.includes(z.id)).length;
+  const discovered=zones.reduce((n,z)=>n+z.spawns.filter(s=>(p.beastKills?.[s.kind]||0)>0).length,0);
+  const roles={swift:'Cơ động',ranged:'Tầm xa',heavy:'Trọng kích',boss:'Yêu vương'};
+  return `
+  <div class="frontier-overview">
+    <div class="frontier-summary"><b>Ngoại Vực · Bát cảnh</b><span>${visited}/8 vùng · ${discovered}/32 loại đã hạ</span></div>
+    <p>Khám phá vùng đất theo cảnh giới đề xuất, săn yêu vương và mở yêu thú đồ giám. Có thể dịch chuyển trực tiếp hoặc đi qua cổng hai chiều. Cảnh giới ghi trên mỗi vùng là mức khuyến nghị.</p>
+  </div>
+  <div class="frontier-grid">
+    ${zones.map(z=>`
+      <article class="frontier-card ${world.zone.id===z.id?'here':''}" style="--region-accent:${z.accent};--region-ground:${z.ground}">
+        <div class="frontier-region-art"><canvas width="360" height="170" data-region-preview="${z.id}" aria-label="${z.name}"></canvas><span class="frontier-region-level">Lv. ${z.lv}–${z.lv+3}</span></div>
+        <div class="frontier-card-head"><div><b>${z.name}</b><small>${z.tier}</small></div><button class="ui-btn-sm red" data-tp="${z.id}">${world.zone.id===z.id?'Đang ở':'Đến vùng'}</button></div>
+        <div class="frontier-route">Cổng từ ${ZONES[z.anchor].name} · Lv.${z.lv}–${z.lv+3} · ${p.unlockedMaps?.includes(z.id)?'Đã khám phá':'Chưa khám phá'}</div>
+        <details class="frontier-beast-details" ${world.zone.id===z.id?'open':''}><summary>Yêu thú · ${z.spawns.filter(s=>(p.beastKills?.[s.kind]||0)>0).length}/4 đã gặp <span>${z.spawns.find(s=>s.boss)?.name||''}</span></summary><div class="frontier-beasts">${z.spawns.map(s=>`
+          <div class="frontier-beast"><canvas width="68" height="68" data-beast-preview="${s.kind}"></canvas><div><b>${s.name}</b><small>${roles[s.role]} · Lv.${s.lv} · Đã hạ ${p.beastKills?.[s.kind]||0}</small></div>${s.boss?'<span class="frontier-boss">BOSS</span>':''}</div>
+        `).join('')}</div></details>
+      </article>
+    `).join('')}
+  </div>`;
+}
