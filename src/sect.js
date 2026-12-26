@@ -153,12 +153,105 @@ export function normalizeSect(raw) {
   const level = Math.max(1, Math.min(SECT_MAX_LEVEL, Number(raw?.level) || 1));
   const contribution = Math.max(0, Number(raw?.contribution) || 0);
   const formationId = raw && validFormations.has(raw.formationId) ? raw.formationId : 'tu_tuong';
+  const today = new Date().toISOString().slice(0, 10);
+  const bossMaxHp = Math.round(60000 * Math.pow(1.42, level - 1));
+  const sameBossDay = raw?.bossDay === today;
+  const sameWarDay = raw?.warDay === today;
   return {
     id,
     level,
     contribution,
     formationId,
-    joinedAt: raw?.joinedAt || null
+    joinedAt: raw?.joinedAt || null,
+    bossDay: today,
+    bossTries: sameBossDay ? Math.max(0, Math.min(3, Number(raw?.bossTries ?? 3))) : 3,
+    bossHp: sameBossDay && Number.isFinite(raw?.bossHp) ? Math.max(0, Math.min(bossMaxHp, raw.bossHp)) : bossMaxHp,
+    bossMaxHp,
+    bossKills: Math.max(0, Number(raw?.bossKills) || 0),
+    warDay: today,
+    warTries: sameWarDay ? Math.max(0, Math.min(3, Number(raw?.warTries ?? 3))) : 3,
+    warWins: Math.max(0, Number(raw?.warWins) || 0),
+    warPoints: Math.max(0, Number(raw?.warPoints) || 0)
+  };
+}
+
+// Khiêu chiến Thần Thú Hộ Sơn (Boss Tông Môn) - 3 lượt/ngày
+export function fightSectBoss(profile, cp = 1000) {
+  const s = normalizeSect(profile?.sect);
+  if (!s.id) return { ok: false, msg: 'Hãy gia nhập Tông Môn trước.' };
+  if (s.bossTries <= 0) return { ok: false, msg: 'Hôm nay đã hết 3 lượt đánh Boss Tông Môn.' };
+  if (s.bossHp <= 0) s.bossHp = s.bossMaxHp;
+  const dmg = Math.max(4500, Math.round((cp * (2.6 + s.level * 0.22)) * (0.9 + Math.random() * 0.28)));
+  s.bossTries -= 1;
+  s.bossHp = Math.max(0, s.bossHp - dmg);
+  const killed = s.bossHp <= 0;
+  let contrib = 35 + s.level * 6;
+  let jade = 65 + s.level * 12;
+  let xp = 1200 + s.level * 400;
+  let enhStone = 3;
+  if (killed) {
+    s.bossKills += 1;
+    contrib += 90;
+    jade += 220;
+    xp += 4500;
+    enhStone += 10;
+    s.bossHp = s.bossMaxHp;
+  }
+  profile.sect = s;
+  const lv = addSectContribution(profile, contrib);
+  profile.jade = (profile.jade || 0) + jade;
+  profile.xp = (profile.xp || 0) + xp;
+  profile.materials = profile.materials || {};
+  profile.materials.enhStone = (profile.materials.enhStone || 0) + enhStone;
+  profile.enhStones = (profile.enhStones || 0) + enhStone;
+  return {
+    ok: true,
+    killed,
+    dmg,
+    msg: killed
+      ? `Hạ gục Thần Thú Hộ Sơn (-${dmg.toLocaleString('vi-VN')})! +${contrib} Cống Hiến, +${jade} Ngọc, +${enhStone} Đá, +${xp.toLocaleString('vi-VN')} Tu Vi!${lv.leveled ? ` Thăng Lv.${lv.level}!` : ''}`
+      : `Gây ${dmg.toLocaleString('vi-VN')} ST lên Boss Tông Môn! +${contrib} Cống Hiến, +${jade} Ngọc, +${enhStone} Đá.`
+  };
+}
+
+// Tông Môn Chiến: 3 hiệp đối kháng với 1 trong 5 tông môn đối thủ
+export function fightSectWar(profile, targetSectId, cp = 1000) {
+  const s = normalizeSect(profile?.sect);
+  if (!s.id) return { ok: false, msg: 'Hãy gia nhập Tông Môn trước.' };
+  if (s.id === targetSectId) return { ok: false, msg: 'Không thể tự khiêu chiến tông môn mình.' };
+  const rival = SECTS.find((x) => x.id === targetSectId);
+  if (!rival) return { ok: false, msg: 'Tông môn đối thủ không hợp lệ.' };
+  if (s.warTries <= 0) return { ok: false, msg: 'Hôm nay đã hết 3 lượt Tông Môn Chiến.' };
+
+  s.warTries -= 1;
+  const myPow = Math.max(1200, cp * (1 + s.level * 0.08));
+  const rivalBase = Math.max(1000, cp * (0.86 + Math.random() * 0.3));
+  const rounds = [];
+  let myWins = 0;
+  const roundNames = ['Đồng Môn Tiền Phong', 'Trưởng Lão Trung Quân', 'Tông Chủ Quyết Đấu'];
+  for (let i = 0; i < 3; i++) {
+    const p1 = myPow * (0.85 + Math.random() * 0.32);
+    const p2 = rivalBase * (0.82 + Math.random() * 0.34);
+    const win = p1 >= p2;
+    if (win) myWins++;
+    rounds.push(`${roundNames[i]}: ${win ? 'THẮNG' : 'THUA'}`);
+  }
+  const won = myWins >= 2;
+  const pts = won ? 50 : 18;
+  const contrib = won ? 85 : 30;
+  const jade = won ? 180 : 60;
+  const xp = won ? 3200 : 1000;
+  s.warPoints += pts;
+  if (won) s.warWins += 1;
+  profile.sect = s;
+  const lv = addSectContribution(profile, contrib);
+  profile.jade = (profile.jade || 0) + jade;
+  profile.xp = (profile.xp || 0) + xp;
+  return {
+    ok: true,
+    won,
+    rounds,
+    msg: `${won ? '🏆 ĐẠI THẮNG' : '⚔ TẠM BẠI'} ${rival.name} (${myWins}/3 hiệp)! [${rounds.join(' · ')}] +${pts} Uy Danh, +${contrib} Cống Hiến, +${jade} Ngọc.${lv.leveled ? ` Thăng Lv.${lv.level}!` : ''}`
   };
 }
 
@@ -313,6 +406,32 @@ export function sectMarkup(profile) {
             <b style="font-size:12px;color:${cur.color}">${m.name}</b>
             <small style="display:block;color:#9eb5c7">${m.role} · ${m.realm}</small>
           </div>`).join('')}
+        </div>
+      </div>
+      <div class="cult-card" style="border-color:#ff7b6b66">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div>
+            <b style="font-size:13px;color:#ff9d8f">🐉 Boss Tông Môn · Thần Thú Hộ Sơn</b>
+            <small style="display:block;color:#b8d1e0">HP: ${s.bossHp.toLocaleString('vi-VN')} / ${s.bossMaxHp.toLocaleString('vi-VN')} · Lượt: ${s.bossTries}/3 · Đã hạ: ${s.bossKills}</small>
+          </div>
+          <button class="ui-btn-sm red" data-sect-boss="1" ${s.bossTries <= 0 ? 'disabled' : ''}>Khiêu chiến Boss</button>
+        </div>
+        <div style="height:7px;background:#1f1112;border-radius:4px;overflow:hidden;border:1px solid #6e2d2d;margin-top:6px">
+          <div style="height:100%;width:${Math.max(0, Math.min(100, (s.bossHp / Math.max(1, s.bossMaxHp)) * 100))}%;background:linear-gradient(90deg,#b32b2b,#ff7849)"></div>
+        </div>
+      </div>
+      <div class="cult-card" style="border-color:#e8c77266">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <b style="font-size:13px;color:#ffe28a">⚔ Tông Môn Chiến · Đại Hội Lục Tông</b>
+          <small style="color:#a9c4d6">Lượt: ${s.warTries}/3 · Thắng: ${s.warWins} · Uy Danh: ${s.warPoints}</small>
+        </div>
+        <div style="display:grid;gap:5px">
+          ${SECTS.filter((x) => x.id !== cur.id).map((r) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border:1px solid #2c445c;border-radius:4px;background:#0e1a2b">
+              <small><b style="color:${r.color}">${r.name}</b> (${r.elem})</small>
+              <button class="ui-btn-sm gold" data-sect-war="${r.id}" ${s.warTries <= 0 ? 'disabled' : ''}>Tuyên Chiến</button>
+            </div>
+          `).join('')}
         </div>
       </div>`
     : `<div class="cult-card"><b style="color:#ffe28a">Chưa gia nhập Tông Môn</b><small style="display:block;color:#9eb5c7;margin-top:4px">Chọn một tông môn bên dưới (miễn phí lần đầu) để mở nội tại & Pháp Trận Đồng Đội.</small></div>`;

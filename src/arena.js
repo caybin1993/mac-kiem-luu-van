@@ -4,6 +4,7 @@ import { computeStats, saveProfile } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { getWeaponArtUrl } from './itemArt.js';
 import { drawCharacterSprite } from './sprites.js';
+import { renderRealtimePvpPanel } from './arenaPvp.js';
 
 export const VILLAGE_SIZE = 1800;
 export const ARENA_W = 960;
@@ -645,9 +646,10 @@ export function renderArenaModal({ world, bodyEl, titleEl, closeModal, onRefresh
         </div>
         <div class="arena-tabs">
           <button type="button" class="${tab === 'match' ? 'active' : ''}" data-atab="match">⚔️ Khiêu Chiến</button>
+          <button type="button" class="${tab === 'pvp' ? 'active' : ''}" data-atab="pvp">⚡ PvP Realtime</button>
           <button type="button" class="${tab === 'shop' ? 'active' : ''}" data-atab="shop">🏆 Đổi Thưởng Lôi Đài</button>
         </div>
-        ${tab === 'match' ? `
+        ${tab === 'pvp' ? `<div id="arena-pvp-mount"></div>` : tab === 'match' ? `
           <div class="arena-match-head">
             <span>Chọn đối thủ để luận kiếm 1v1 (90 giây)</span>
             <button type="button" class="arena-refresh-btn" id="arena-refresh">↻ Làm mới đối thủ</button>
@@ -690,6 +692,10 @@ export function renderArenaModal({ world, bodyEl, titleEl, closeModal, onRefresh
     bodyEl.querySelectorAll('[data-atab]').forEach((btn) => {
       btn.onclick = () => { tab = btn.dataset.atab; draw(); };
     });
+    const pvpMount = bodyEl.querySelector('#arena-pvp-mount');
+    if (pvpMount) {
+      renderRealtimePvpPanel({ world, container: pvpMount, onRefreshHud });
+    }
     bodyEl.querySelector('#arena-online')?.addEventListener('click',()=>{world._onlineTab='duel';world.onOpenModal('online');});
   bodyEl.querySelector('#arena-refresh')?.addEventListener('click', () => {
       a.opponents = generateArenaOpponents(p);

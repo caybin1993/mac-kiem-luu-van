@@ -6,7 +6,7 @@ import { OPS_DEFAULT, activeEvents, eventRates, EVENT_TYPES, formatVnDate } from
 import { ADVANCED_RECIPES, ADVANCED_ITEM_NAMES, DUNGEON_MODES } from './cultivationDepth.js';
 import { renderDepthPanel } from './cultivationDepthUI.js';
 import { spiritAtlasMarkup } from './spiritAtlas.js';
-import { sectMarkup, joinSect, donateSect, equipFormation } from './sect.js';
+import { sectMarkup, joinSect, donateSect, equipFormation, fightSectBoss, fightSectWar } from './sect.js';
 import { wardrobeMarkup, drawWardrobeAvatar } from './wardrobe.js';
 import { skillPreviewMarkup, bindSkillPreview } from './skillPreview.js';
 import { skillLoadoutMarkup, bindSkillLoadout, dualLoadoutMarkup, bindDualLoadout, replaceDualWeapon } from './skillLoadout.js';
@@ -489,6 +489,18 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       bodyEl.querySelectorAll('[data-sect-form]').forEach((b) => b.addEventListener('click', () => {
         const res = equipFormation(p, b.dataset.sectForm);
         if (res.ok) { saveProfile(p); sound.playPickup(); onRefreshHud?.(); }
+        world.onLootLog(res.msg);
+        rerender();
+      }));
+      bodyEl.querySelector('[data-sect-boss]')?.addEventListener('click', () => {
+        const res = fightSectBoss(p, st.cp || 1000);
+        if (res.ok) { saveProfile(p); sound.playBreakthrough(); world.onAlert?.(res.msg); onRefreshHud?.(); }
+        world.onLootLog(res.msg);
+        rerender();
+      });
+      bodyEl.querySelectorAll('[data-sect-war]').forEach((b) => b.addEventListener('click', () => {
+        const res = fightSectWar(p, b.dataset.sectWar, st.cp || 1000);
+        if (res.ok) { saveProfile(p); if (res.won) sound.playBreakthrough(); else sound.playHit(false); world.onAlert?.(res.msg); onRefreshHud?.(); }
         world.onLootLog(res.msg);
         rerender();
       }));
