@@ -5,7 +5,7 @@ export const FIREBASE_CONFIG = {
   projectId: "mac-kiem-luu-van",
   // Dán URL Realtime Database vùng Singapore (asia-southeast1) tại đây sau khi bật trong Firebase Console.
   // Ví dụ: "https://mac-kiem-luu-van-default-rtdb.asia-southeast1.firebasedatabase.app"
-  databaseURL: "",
+  databaseURL: "https://mac-kiem-luu-van-default-rtdb.asia-southeast1.firebasedatabase.app",
   storageBucket: "mac-kiem-luu-van.firebasestorage.app",
   messagingSenderId: "978347901130",
   appId: "1:978347901130:web:93088b9cb2d75faaa1f433",
