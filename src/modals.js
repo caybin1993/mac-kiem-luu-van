@@ -18,7 +18,7 @@ import { renderGardenModal } from './garden.js';
 import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal } from './npcSideQuests.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
-import { renderFriendsModal } from './firebaseService.js';
+import { renderFriendsModal } from './firebaseService.js?v=20261226p';
 import { renderWorldChatModal, renderPlayerInspectModal } from './social.js';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
@@ -28,7 +28,7 @@ import {
 } from './onlineFeatures.js';
 import { getWorldBossState, getSortedDamageBoard, attackWorldBoss } from './worldBoss.js';
 import { GEAR_STAT_DEFS, STAT_SCALE, isScaledFlatStat, formatGearStats, calcGearItemScore } from './gearStats.js';
-import { formatNumber, formatCompactNumber } from './progressionFeedback.js';
+import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20261226p';
 import { mortalAtlasMarkup, atlasDetail, atlasNeighbors } from './atlas.js';
 import { frontierSprite, frontierPreview } from './frontierArt.js';
 import {
@@ -86,7 +86,7 @@ import {
   saveCurrentToPreset,
   getActiveQuest,
   saveProfile
-} from './state.js';
+} from './state.js?v=20261226p';
 import { getGearIconUrl, getMountIconUrl, getWingIconUrl, getWeaponArtUrl, getOrbIconUrl, getUiIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
 import { sound, audioSettingsMarkup, bindAudioSettings } from './audio.js';

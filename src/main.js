@@ -1,23 +1,23 @@
 import { DAO_NAME_POOL, REALMS, WEAPONS, skillUnlocked, skillRequirement } from './data.js';
-import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed } from './state.js';
+import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed } from './state.js?v=20261226p';
 import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, checkFirebaseAdminStatus } from './firebaseService.js';
+import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, checkFirebaseAdminStatus } from './firebaseService.js?v=20261226p';
 import { isRtdbConfigured } from './firebaseConfig.js';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
-import { signed, formatNumber, formatCompactNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js';
+import { signed, formatNumber, formatCompactNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js?v=20261226p';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226n';
+import { renderModalContent } from './modals.js?v=20261226p';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261226p';
 
 const $ = (sel) => document.querySelector(sel);
 
