@@ -1,9 +1,11 @@
 // Firebase Auth + Firestore Cloud Save + Friends Service
 // Uses dynamic CDN ES module imports so local/offline play & Node smoke tests stay zero-dependency.
+import { sparkOnlineGame } from './sparkOnline.js';
 import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js';
-import { computeStats, saveProfile } from './state.js';
+import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, isAdminTestMode } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { WEAPONS, REALMS } from './data.js';
+import { normalizeOps } from './gameOps.js';
 
 const FB_VER = '10.12.5';
 const LOCAL_FRIENDS_KEY = 'mklv_local_friends_v1';
@@ -24,7 +26,7 @@ function getOrCreateSessionId() {
 }
 
 export async function claimActiveSession() {
-  if (!isFirebaseConfigured()) return null;
+  if (!isFirebaseConfigured() || isAdminTestMode()) return null;
   const sdk = await initFirebase();
   const u = sdk?.auth?.currentUser;
   if (!sdk || !u) return null;
@@ -112,6 +114,14 @@ export function getFirebaseStatus() {
   try { localAcc = JSON.parse(localStorage.getItem(LOCAL_ACC_KEY) || 'null'); } catch {}
   return { mode: 'local', connected: false, user: localAcc };
 }
+// Read only published operations settings. If deployment/permissions are absent, game stays at default rates.
+export async function fetchPublishedGameOps(){
+  if(isAdminTestMode()||!isFirebaseConfigured())return null;
+  const sdk=await initFirebase();const u=sdk?.auth?.currentUser;if(!u)return null;
+  const {dbMod:d,db}=sdk;
+  const [config,events]=await Promise.all([d.getDocFromServer(d.doc(db,'gameControl','public')),d.getDocsFromServer(d.query(d.collection(db,'gameEvents'),d.where('enabled','==',true),d.limit(100)))]);
+  return normalizeOps({settings:config.data(),events:events.docs.map(x=>({...x.data(),id:x.id}))});
+}
 
 function normalizeAuthEmail(input) {
   const raw = String(input || '').trim().toLowerCase();
@@ -146,6 +156,7 @@ export async function registerAccount(email, password, profile) {
       _currentUser = cred.user;
       if (profile) {
         profile.friendCode = makeFriendCode(cred.user.uid);
+        profile.createdAt = profile.createdAt || Date.now();
         saveProfile(profile);
         await saveCloudProfile(profile);
         return { ok: true, msg: `Đăng ký thành công! Mã đạo hữu: ${profile.friendCode}`, user: cred.user };
@@ -156,6 +167,7 @@ export async function registerAccount(email, password, profile) {
     }
   }
   // Clean local preview fallback when Firebase config isn't filled in yet
+  if (!profile) return { ok: false, msg: "Không thể tạo tài khoản thật khi Firebase chưa kết nối." };
   const acc = { uid: `local_${Date.now()}`, email: normalized, displayName: profile.name };
   try { localStorage.setItem(LOCAL_ACC_KEY, JSON.stringify(acc)); } catch {}
   ensureLocalFriendCode(profile);
@@ -176,9 +188,7 @@ export async function loginAccount(email, password) {
       return { ok: false, msg: friendlyAuthError(err) };
     }
   }
-  const acc = { uid: `local_${normalized}`, email: normalized };
-  try { localStorage.setItem(LOCAL_ACC_KEY, JSON.stringify(acc)); } catch {}
-  return { ok: true, msg: 'Đăng nhập chế độ cục bộ (chưa dán config Firebase).', user: acc };
+  return { ok: false, msg: "Firebase chưa kết nối. Hãy dùng chế độ khách để chơi cục bộ." };
 }
 
 export async function logoutAccount() {
@@ -199,58 +209,56 @@ export async function logoutAccount() {
   return { ok: true, msg: 'Đã đăng xuất.' };
 }
 
-export async function saveCloudProfile(profile) {
-  const sdk = await initFirebase();
-  if (!sdk || !sdk.auth.currentUser) {
-    saveProfile(profile);
-    return { ok: false, msg: isFirebaseConfigured() ? 'Hãy đăng nhập trước khi lưu lên mây.' : 'Đã lưu cục bộ (chưa cấu hình Firebase).' };
-  }
-  const uid = sdk.auth.currentUser.uid;
-  const st = computeStats(profile);
-  const code = ensureLocalFriendCode(profile);
+// Revision-checked saves prevent stale devices from overwriting newer progress.
+let cloudBusy = false;
+export async function saveCloudProfile(profile, { auto = false } = {}) {
+  if (!profile || isAdminTestMode()) return { ok: false, msg: 'Bản thử nghiệm Admin không được ghi Cloud.' };
+  if (cloudBusy) return { ok: false, msg: 'Đang đồng bộ, vui lòng chờ.' };
+  cloudBusy = true;
   try {
-    await sdk.dbMod.setDoc(sdk.dbMod.doc(sdk.db, 'players', uid), {
-      profile,
-      updatedAt: Date.now()
-    }, { merge: true });
-    await sdk.dbMod.setDoc(sdk.dbMod.doc(sdk.db, 'publicProfiles', uid), {
-      uid,
-      friendCode: code,
-      name: profile.name,
-      realmIdx: profile.realmIdx || 0,
-      realmName: st.realm?.name || REALMS[0]?.name,
-      cp: st.cp || 0,
-      weaponId: profile.weaponId || 'sword',
-      weapon2: profile.dualWeapons?.[1] || 'blade',
-      arenaRank: profile.arena?.arenaRank || 100,
-      maxHp: st.maxHp || 1000,
-      atk: st.atk || 50,
-      def: st.def || 20,
-      updatedAt: Date.now()
-    }, { merge: true });
-    return { ok: true, msg: 'Đã đồng bộ save lên Cloud thành công!' };
-  } catch (err) {
-    return { ok: false, msg: err?.message || 'Lưu Cloud thất bại.' };
-  }
+    const sdk = await initFirebase();
+    const uid = sdk?.auth?.currentUser?.uid;
+    if (!uid) return { ok: false, msg: 'Chưa đăng nhập Firebase.' };
+    if (profile.cloudOwnerUid && profile.cloudOwnerUid !== uid) return { ok: false, msg: 'Nhân vật thuộc tài khoản khác.' };
+    if (auto && profile.cloudOwnerUid !== uid) return { ok: false, msg: 'Chưa liên kết nhân vật với tài khoản.' };
+    const ref = sdk.dbMod.doc(sdk.db, 'players', uid);
+    const card = sdk.dbMod.doc(sdk.db, 'publicProfiles', uid);
+    const st = computeStats(profile), code = ensureLocalFriendCode(profile);
+    const expected = Math.max(0, Number(profile.cloudRevision) || 0);
+    const next = await sdk.dbMod.runTransaction(sdk.db, async tx => {
+      const snap = await tx.get(ref), remote = snap.data() || {};
+      if (remote.activeSessionId && remote.activeSessionId !== getOrCreateSessionId()) throw Error('Phiên đăng nhập đã thay đổi. Không ghi đè Cloud.');
+      const rev = Math.max(0, Number(remote.revision) || 0);
+      if (remote.profile && (!profile.cloudOwnerUid || rev !== expected)) throw Error('Cloud có bản lưu mới hơn. Hãy tải Cloud trước khi lưu.');
+      const next = rev + 1, now = Date.now();
+      const data = JSON.parse(JSON.stringify({...profile, cloudOwnerUid: uid, cloudRevision:next, lastSeenAt:now}));
+      tx.set(ref,{profile:data,revision:next,updatedAt:sdk.dbMod.serverTimestamp(),activeSessionId:getOrCreateSessionId()},{merge:true});
+      tx.set(card,{uid,friendCode:code,name:profile.name,realmIdx:profile.realmIdx||0,realmName:st.realm?.name||REALMS[0]?.name,cp:st.cp||0,weaponId:profile.weaponId||'sword',weapon2:profile.dualWeapons?.[1]||'blade',arenaRank:profile.arena?.arenaRank||100,towerFloor:profile.towerFloor||1,maxHp:st.maxHp||1000,atk:st.atk||50,def:st.def||20,createdAt:profile.createdAt||now,lastActiveAt:now,updatedAt:now},{merge:true});
+      return next;
+    });
+    profile.cloudOwnerUid=uid; profile.cloudRevision=next; saveProfile(profile);
+    profile.cloudLastSyncedAt=Date.now();saveProfile(profile);
+    return { ok:true, msg:'Đã đồng bộ save lên Cloud.' };
+  } catch(err){return {ok:false,msg:err?.message||'Lưu Cloud thất bại.'};}
+  finally{cloudBusy=false;}
 }
-
 export async function loadCloudProfile() {
-  const sdk = await initFirebase();
-  if (!sdk || !sdk.auth.currentUser) {
-    return { ok: false, msg: isFirebaseConfigured() ? 'Hãy đăng nhập trước khi tải từ mây.' : 'Chưa cấu hình Firebase.' };
-  }
+  if (isAdminTestMode()) return {ok:false,msg:'Chế độ Admin cục bộ không tải Cloud.'};
   try {
-    const snap = await sdk.dbMod.getDoc(sdk.dbMod.doc(sdk.db, 'players', sdk.auth.currentUser.uid));
-    if (!snap.exists()) return { ok: false, msg: 'Chưa có bản lưu nào trên Cloud.' };
-    const cloudProfile = snap.data()?.profile;
-    if (!cloudProfile) return { ok: false, msg: 'Dữ liệu Cloud không hợp lệ.' };
-    saveProfile(cloudProfile);
-    return { ok: true, msg: 'Đã tải bản lưu từ Cloud!', profile: cloudProfile };
-  } catch (err) {
-    return { ok: false, msg: err?.message || 'Tải Cloud thất bại.' };
-  }
+    const sdk=await initFirebase(),uid=sdk?.auth?.currentUser?.uid;
+    if(!uid)return {ok:false,msg:'Chưa đăng nhập Firebase.'};
+    const snap=await sdk.dbMod.getDoc(sdk.dbMod.doc(sdk.db,'players',uid)),remote=snap.data();
+    if(!remote?.profile)return {ok:false,missing:true,msg:'Chưa có nhân vật trên Cloud.'};
+    const revision=Number(remote.revision)||0;
+    const local=loadAccountLocalProfile(uid);
+    // Recover unsent progress only for the same account and base revision.
+    const recover=local?.cloudOwnerUid===uid && Number(local.cloudRevision||0)===revision && (Number(local.lastSeenAt)||0)>(Number(remote.profile.lastSeenAt)||0);
+    const p=normalizeLoadedProfile(recover?local:{...remote.profile,cloudOwnerUid:uid,cloudRevision:revision});
+    if(!p)return {ok:false,msg:'Dữ liệu Cloud không hợp lệ.'};
+    saveProfile(p);
+    return {ok:true,profile:p,msg:recover?'Đã khôi phục tiến trình cục bộ chưa đồng bộ.':'Đã tải bản lưu từ Cloud!'};
+  }catch(err){return {ok:false,msg:err?.message||'Tải Cloud thất bại.'};}
 }
-
 // ===== Friends Helpers (Firestore + Local Demo Fallback) =====
 function readLocalFriends() {
   try {
@@ -344,11 +352,12 @@ export async function removeFriendByUid(friendUid) {
 
 // ===== Live Online Presence (see other players in the same map!) =====
 export async function syncOnlinePresence(world) {
-  if (!isFirebaseConfigured() || !world?.profile || !world?.zone || world.zone.instance) return false;
+  if (isAdminTestMode() || !isFirebaseConfigured() || !world?.profile || !world?.zone || world.zone.instance) return false;
   const sdk = await initFirebase();
   const u = sdk?.auth?.currentUser;
   if (!sdk || !u) return false;
   const p = world.profile;
+  if(p.cloudOwnerUid && p.cloudOwnerUid!==u.uid)return false;
   const st = computeStats(p);
   const code = ensureLocalFriendCode(p);
   const eqSummary = {};
@@ -585,6 +594,7 @@ export function renderFriendsModal({ world, bodyEl, titleEl, closeModal, onRefre
             <div class="social-logged">
               <div>Đang đăng nhập: <b>${status.user.email || status.user.displayName || 'Đạo hữu'}</b></div>
               <div class="social-btn-row">
+                <small style="display:block">Tự lưu mỗi 20 giây khi nhân vật đã liên kết. Phiên bản: ${p.cloudRevision||0} ${p.cloudLastSyncedAt?'· Lần cuối: '+new Date(p.cloudLastSyncedAt).toLocaleTimeString('vi-VN'): ''}</small>
                 <button type="button" class="soc-btn" id="soc-cloud-save">☁ Lưu Cloud</button>
                 <button type="button" class="soc-btn" id="soc-cloud-load">⬇ Tải Cloud</button>
                 <button type="button" class="soc-btn is-danger" id="soc-logout">Đăng Xuất</button>
@@ -632,6 +642,7 @@ export function renderFriendsModal({ world, bodyEl, titleEl, closeModal, onRefre
 
     bodyEl.querySelector('#soc-login')?.addEventListener('click', async () => {
       const res = await loginAccount(bodyEl.querySelector('#soc-email').value, bodyEl.querySelector('#soc-pass').value);
+      if(res.ok)await claimActiveSession();
       draw(res.msg);
     });
     bodyEl.querySelector('#soc-register')?.addEventListener('click', async () => {
@@ -664,33 +675,21 @@ export function renderFriendsModal({ world, bodyEl, titleEl, closeModal, onRefre
         draw(res.msg);
       });
     });
-    bodyEl.querySelectorAll('[data-spar]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const f = friends[Number(btn.dataset.spar)];
-        if (!f) return;
-        const ok = world.startArenaMatch({
-          id: `friend_${f.uid}`,
-          name: f.name,
-          rank: f.arenaRank || 50,
-          realmName: f.realmName || 'Tu Sĩ',
-          cp: f.cp || 1000,
-          maxHp: f.maxHp || 3000,
-          atk: f.atk || 250,
-          def: f.def || 100,
-          gender: 'male',
-          hat: 'topknot',
-          robe: 'jade',
-          weapon: f.weaponId || 'sword',
-          weapon2: f.weapon2 || 'blade',
-          rewardPoints: 15,
-          rewardJade: 10
-        });
-        if (ok) {
-          closeModal();
-          onRefreshHud?.();
-        }
-      });
-    });
+    bodyEl.querySelectorAll('[data-spar]').forEach(btn=>btn.addEventListener('click',async()=>{
+      const f=friends[Number(btn.dataset.spar)];if(!f)return;
+      try{await invokeOnlineGame(p,'invite',{target:f.uid,kind:'duel'});world._onlineTab='duel';world.onOpenModal('online');}
+      catch(e){world.onAlert(e.message||'Tiên Hội chưa kết nối.');}
+    }));
+
   };
   draw();
+}
+
+// Spark mode: Firestore transactions with explicit security rules. No billing upgrade.
+export async function invokeOnlineGame(profile,action,args={}){
+  if(isAdminTestMode())throw Error('Chế độ Admin cục bộ không kết nối Tiên Hội.');
+  const sdk=await initFirebase();
+  if(!sdk?.auth?.currentUser)throw Error('Đăng nhập tài khoản Firebase trước khi sử dụng Tiên Hội.');
+  if(profile?.cloudOwnerUid && profile.cloudOwnerUid!==sdk.auth.currentUser.uid)throw Error('Nhân vật thuộc tài khoản khác.');
+  return sparkOnlineGame(sdk,profile,action,args);
 }

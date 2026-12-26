@@ -219,3 +219,33 @@ body {
   color: #ffd7d7;
   font-size: 12.5px;
 }
+
+.adm-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.adm-stat-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.adm-stat-card small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.adm-stat-card b {
+  font-size: 22px;
+  color: var(--ink);
+}
+.adm-stat-card.is-gold { border-color: var(--gold); }
+.adm-stat-card.is-gold b { color: var(--gold); }
+.adm-stat-card.is-ok { border-color: var(--ok); }
+.adm-stat-card.is-ok b { color: var(--ok); }
+@media (max-width: 780px) {
+  .adm-stats-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

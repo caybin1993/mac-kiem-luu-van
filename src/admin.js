@@ -526,10 +526,63 @@ document.querySelectorAll('.adm-nav button').forEach((btn) => {
 });
 
 const ADMIN_SESSION_KEY = 'mklv_admin_auth';
+function startOfTodayMs() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+async function refreshStatsBar() {
+  const today0 = startOfTodayMs();
+  const now = Date.now();
+  let total = 0;
+  let newToday = 0;
+  let activeToday = 0;
+  let online = 0;
+
+  const sdk = await getFs();
+  if (sdk && sdk.auth.currentUser) {
+    try {
+      const snap = await sdk.dbMod.getDocs(sdk.dbMod.collection(sdk.db, 'publicProfiles'));
+      total = snap.size;
+      snap.forEach((d) => {
+        const x = d.data() || {};
+        const created = x.createdAt || 0;
+        const active = x.lastActiveAt || x.updatedAt || 0;
+        if (created >= today0) newToday++;
+        if (active >= today0) activeToday++;
+      });
+    } catch {}
+    try {
+      const oSnap = await sdk.dbMod.getDocs(sdk.dbMod.collection(sdk.db, 'onlinePlayers'));
+      oSnap.forEach((d) => {
+        const x = d.data() || {};
+        if ((x.updatedAt || 0) >= now - 60000) online++;
+        if ((x.updatedAt || 0) >= today0 && activeToday < total) activeToday = Math.max(activeToday, online);
+      });
+    } catch {}
+  } else {
+    const list = getMockPlayers();
+    total = list.length;
+    newToday = list.filter((p) => (p.createdAt || today0) >= today0).length;
+    activeToday = list.filter((p) => (p.lastActiveAt || today0) >= today0).length;
+    online = list.length ? 1 : 0;
+  }
+
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = Number(v || 0).toLocaleString('vi-VN'); };
+  set('#st-total', total);
+  set('#st-new-today', newToday);
+  set('#st-active-today', activeToday);
+  set('#st-online', online);
+}
+
 function showAdminShell(show) {
   $('#adm-login-gate')?.classList.toggle('hidden', show);
   $('#adm-shell')?.classList.toggle('hidden', !show);
-  if (show) renderTab(_activeTab);
+  if (show) {
+    renderTab(_activeTab);
+    refreshStatsBar();
+  }
 }
 
 function normalizeEmail(raw) {
