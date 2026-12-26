@@ -206,20 +206,24 @@ export function dualLoadoutMarkup(p, icon, filterMode = 'all', weaponArt = null)
       </div>
       <div class="dual-pair-row">
         <button type="button" class="dual-wep-card is-primary" id="dual-card-1">
-          <span class="dual-card-cap">Vũ khí 1 · Chính</span>
-          <span class="dual-card-pill is-on">Đang dùng</span>
+          <div class="dual-card-top">
+            <span class="dual-card-cap">Vũ khí 1 · Chính</span>
+            <span class="dual-card-pill is-on">Đang dùng</span>
+          </div>
           <div class="dual-card-body">
             <span class="dual-card-icon">${weaponArt ? `<img src="${weaponArt(w1.id)}" alt="" />` : ''}</span>
-            <div><strong>${w1.name}</strong><em class="dual-elem-tag is-g1">${t1} · ${w1.elem}</em></div>
+            <div class="dual-card-text"><strong>${w1.name}</strong><em class="dual-elem-tag is-g1">${t1} · ${w1.elem}</em></div>
           </div>
         </button>
         <button type="button" class="dual-swap-orb" id="dual-swap-btn" title="Hoán đổi Chính ↔ Phụ">⇄</button>
         <button type="button" class="dual-wep-card is-secondary" id="dual-card-2">
-          <span class="dual-card-cap">Vũ khí 2 · Phụ</span>
-          <span class="dual-card-pill">Đổi nhanh</span>
+          <div class="dual-card-top">
+            <span class="dual-card-cap">Vũ khí 2 · Phụ</span>
+            <span class="dual-card-pill">Đổi nhanh</span>
+          </div>
           <div class="dual-card-body">
             <span class="dual-card-icon">${weaponArt ? `<img src="${weaponArt(w2.id)}" alt="" />` : ''}</span>
-            <div><strong>${w2.name}</strong><em class="dual-elem-tag is-g2">${t2} · ${w2.elem}</em></div>
+            <div class="dual-card-text"><strong>${w2.name}</strong><em class="dual-elem-tag is-g2">${t2} · ${w2.elem}</em></div>
           </div>
         </button>
       </div>

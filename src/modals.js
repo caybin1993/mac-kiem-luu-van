@@ -18,7 +18,7 @@ import { renderGardenModal } from './garden.js';
 import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal } from './npcSideQuests.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
-import { renderFriendsModal } from './firebaseService.js?v=20261226q';
+import { renderFriendsModal } from './firebaseService.js?v=20261226r';
 import { renderWorldChatModal, renderPlayerInspectModal } from './social.js';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
@@ -485,6 +485,45 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       ['ascensionShard', 'Phi Thăng', '#ff8ec9']
     ].map(([k, label, col]) => `<span class="vbc-mat-chip">${pxImg(getUiIconUrl(k), 'xs')} <small>${label}</small> <b style="color:${col}">${p.items?.[k] || 0}</b></span>`).join('');
 
+    const focusedSlot = world._vbcFocusSlot === 'weapon2' ? 'weapon2' : 'weapon';
+    const buildHeroCard = (slot) => {
+      const w = WEAPONS[slot.weaponId] || WEAPONS.sword;
+      const leveled = hasWeaponLevels(w.id);
+      const chosenLv = leveled ? getActiveWeaponLevel(p, w.id) : 1;
+      const lvInfo = leveled ? getWeaponLevelInfo(chosenLv) : null;
+      const slotLv = Math.max(0, Math.floor(Number(p.slotEnhance?.[slot.slotKey]) || 0));
+      const art = (leveled && getWeaponLevelIconUrl(w.id, chosenLv)) || getWeaponArtUrl(w.id);
+      const elemPal = resolveWeaponElement(w.elem);
+      const vfxStyle = `--vfx-col:${elemPal.main};--vfx-core:${elemPal.core}`;
+      const auraCls = leveled && chosenLv >= 6 ? `weapon-vfx-host vfx-lv-${chosenLv}` : '';
+      const shortSchool = String(w.school || '').split('·')[0]?.trim().replace(/ Tu$/i, '') || w.elem;
+      return `
+        <div class="vbc-hero-card ${slot.isHeld ? 'is-primary' : 'is-secondary'} ${focusedSlot === slot.slotKey ? 'is-selected' : ''}">
+          <div class="dual-card-top">
+            <span class="dual-card-cap">${slot.isHeld ? 'Chính · 100%' : 'Phụ · +30%'}</span>
+            <span class="dual-card-pill ${slot.isHeld ? 'is-on' : ''}">${slot.isHeld ? 'Đang dùng' : 'Đổi nhanh'}</span>
+          </div>
+          <div class="dual-card-body">
+            <span class="dual-card-icon ${auraCls}" style="${auraCls ? vfxStyle : ''}">
+              <img src="${art}" alt="${w.name}" />
+              ${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}
+            </span>
+            <div class="dual-card-text">
+              <strong>${w.name}</strong>
+              <div class="vbc-hero-sub">
+                <em class="dual-elem-tag ${slot.isHeld ? 'is-g1' : 'is-g2'}">${shortSchool} · ${w.elem}</em>
+                ${lvInfo ? `<span class="vbc-lv-chip" style="color:${lvInfo.color};border-color:${lvInfo.color}66">Lv.${chosenLv}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="vbc-hero-actions">
+            <button type="button" class="vbc-upgrade-btn ${slot.isHeld ? 'is-gold' : 'is-jade'}" data-vbc-jump="${slot.slotKey}">
+              ⚒ Nâng Cấp
+            </button>
+          </div>
+        </div>`;
+    };
+
     bodyEl.innerHTML = `
       <div class="vbc-top-bar">
         <div class="vbc-curr-row">
@@ -506,8 +545,25 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       ` : ''}
 
       ${weaponsTab === 'active' ? `
+        <section class="vbc-hero-panel">
+          <div class="vbc-hero-head">
+            <h3>✦ Bộ Song Binh Khí</h3>
+            <small style="color:#b8d2e0;font-size:10px">Chạm <b>Nâng Cấp</b> để cường hóa &amp; rèn</small>
+          </div>
+          <div class="dual-pair-row">
+            ${buildHeroCard(pairSlots[0])}
+            <div class="vbc-swap-center">
+              <button type="button" class="dual-swap-orb" id="vbc-swap-orb" title="Hoán đổi Chính ↔ Phụ">⇄</button>
+            </div>
+            ${buildHeroCard(pairSlots[1])}
+          </div>
+        </section>
+
         <div class="vbc-pair-stack">
-          ${pairSlots.map((slot) => buildWeaponCard(WEAPONS[slot.weaponId] || WEAPONS.sword, { slotKey: slot.slotKey, isHeld: slot.isHeld, isCodex: false })).join('')}
+          ${pairSlots.map((slot) => {
+            const cardHtml = buildWeaponCard(WEAPONS[slot.weaponId] || WEAPONS.sword, { slotKey: slot.slotKey, isHeld: slot.isHeld, isCodex: false });
+            return `<div id="vbc-card-${slot.slotKey}" class="vbc-card-anchor">${cardHtml}</div>`;
+          }).join('')}
         </div>
         <details class="dual-codex-details" style="margin-top:8px">
           <summary>Gán kỹ năng Song Binh (10 ô · Chia đều 5–5)</summary>
@@ -524,13 +580,39 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     if (FEATURE_TEST_ARENA) bindSkillPreview(bodyEl, p);
     if (weaponsTab === 'active') {
       bindDualLoadout(bodyEl, p, {
-        icon: (sk) => getUiIconUrl(sk.pxIcon || 'sword'),
+        icon: (sk) => getSkillIconUrl(sk),
         weaponArt: getWeaponArtUrl,
         save: saveProfile,
         onChange: onRefreshHud,
         onAlert: (m) => world.onAlert?.(m)
       });
     }
+    bodyEl.querySelector('#vbc-swap-orb')?.addEventListener('click', () => {
+      const next = heldSlot === 'weapon2' ? 'weapon' : 'weapon2';
+      world.switchDualSlot(next);
+      saveProfile(p);
+      onRefreshHud?.();
+      rerender();
+    });
+    bodyEl.querySelectorAll('[data-vbc-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sk = btn.dataset.vbcJump;
+        world._vbcFocusSlot = sk;
+        const target = bodyEl.querySelector(`#vbc-card-${sk}`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const inner = target.querySelector('.vbc-wep-card');
+          if (inner) {
+            inner.classList.remove('is-focus-pulse');
+            void inner.offsetWidth;
+            inner.classList.add('is-focus-pulse');
+          }
+        }
+        bodyEl.querySelectorAll('.vbc-hero-card').forEach((c, idx) => {
+          c.classList.toggle('is-selected', (idx === 0 && sk === 'weapon') || (idx === 1 && sk === 'weapon2'));
+        });
+      });
+    });
     bodyEl.querySelectorAll('[data-wtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!isAdmin) return;
