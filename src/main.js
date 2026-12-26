@@ -14,7 +14,7 @@ import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226i';
+import { renderModalContent } from './modals.js?v=20261226j';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
 import { fetchPublishedGameOps } from './firebaseService.js';
@@ -501,7 +501,7 @@ function syncHud() {
   xpLabel.title=`Tu Vi ${Math.floor(p.xp).toLocaleString('vi-VN')} / ${Number(st.realm.xpCap).toLocaleString('vi-VN')}`;
 
   $('#hud-jade-val').textContent = formatCompactNumber(p.jade);
-  $('#hud-jade-pill').title = `Linh Ngọc: ${Number(p.jade || 0).toLocaleString('vi-VN')} · Ngân Bảo: ${Number(p.nganBao || 0).toLocaleString('vi-VN')} · Nguyên Bảo: ${Number(p.nguyenBao || 0).toLocaleString('vi-VN')}`;
+  $('#hud-jade-pill').title = `Linh Ngọc: ${Number(p.jade || 0).toLocaleString('vi-VN')} · Nguyên Bảo: ${Number(p.nguyenBao || 0).toLocaleString('vi-VN')}`;
   const nbVal = $('#hud-nguyenbao-val');
   const nbPill = $('#hud-nguyenbao-pill');
   if (nbVal) nbVal.textContent = formatCompactNumber(p.nguyenBao || 0);

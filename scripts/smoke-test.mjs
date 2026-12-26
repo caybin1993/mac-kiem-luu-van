@@ -493,9 +493,9 @@ for(let i=0;i<300&&kw.tribulation;i++){kw.player.invuln=2;kw.update(.05);}
 assert.equal(kp.realmIdx,5);assert.equal(kp.tribulationHistory.records[4].clears,1);assert.equal(kp.tribulationHistory.records[4].best,3);assert(kp.forge.dust>0);assert.equal(kp.xp,0);
 console.log('PASS: actual three-phase world tribulation, portal cancellation, successful survival, one-time forge reward and realm advance');
 
-// 3-Currency Overhaul Verification
+// 2-Currency Economy Verification (Linh Ngọc + Nguyên Bảo, merged Ngân Bảo)
 const econP=state.createDefaultProfile({name:'Econ Tester'});
-econP.jade=50; econP.nganBao=0; econP.nguyenBao=0;
+econP.jade=50; econP.nguyenBao=0;
 const econW=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:econP,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
 econW.loadZone('pine',true);
 const mob=econW.enemies.find(e=>!e.boss);
@@ -504,17 +504,25 @@ econW.damageEnemy(mob,999999,state.computeStats(econP),true);
 for(let i=0;i<60;i++)econW.update(.05);
 assert.equal(econP.jade,50,'monster drop must NOT grant Linh Ngọc');
 assert(econW.drops.some(d=>d.kind==='nguyenBao')||econP.nguyenBao>0,'monster drop must grant Nguyên Bảo');
+econP.nguyenBao=0;
 const salItem={uid:'sal-test-1',slot:'boots',slotName:'Giày',name:'Giày Đỏ',rarityIdx:5,rarityName:'Đỏ',level:1,stats:{spd:10}};
 econP.bag.push(salItem);
 assert.equal(state.calcSalvageSilver(salItem),600);
 assert.equal(state.salvageItem(econP,'sal-test-1'),600);
-assert.equal(econP.nganBao,600);
+assert.equal(econP.nguyenBao,600);
 const wrongWep={uid:'wrong-wep-1',slot:'weapon',slotName:'Binh Khí',name:'Cung Khác Hệ',rarityIdx:2,rarityName:'Lam',level:1,weaponType:'bow',stats:{atk:10}};
 econP.bag.push(wrongWep);
 const wrongRes=state.salvageWrongClassWeapons(econP);
-assert.equal(wrongRes.count,1);assert.equal(wrongRes.gain,40);assert.equal(econP.nganBao,640);
+assert.equal(wrongRes.count,1);assert.equal(wrongRes.gain,40);assert.equal(econP.nguyenBao,640);
 const enhRes=state.enhanceEquipped(econP,'weapon');
-assert(enhRes.ok,'enhance should spend Ngân Bảo');
-assert(econP.nganBao<640,'enhance must deduct Ngân Bảo');
+assert(enhRes.ok,'enhance should spend Nguyên Bảo');
+assert(econP.nguyenBao<640,'enhance must deduct Nguyên Bảo');
 assert.equal(econP.jade,50,'enhance must NOT deduct Linh Ngọc');
-console.log('PASS: 3-currency overhaul (mob drops Nguyên Bảo / 0 Linh Ngọc, salvage→Ngân Bảo, wrong-class salvage, enhance→Ngân Bảo, forge→Nguyên Bảo, mounts/wings ×40)');
+// Verify legacy save with nganBao merges cleanly into nguyenBao on load
+const legacySave=state.createDefaultProfile({name:'Legacy NB'});
+legacySave.nganBao=200; legacySave.nguyenBao=100;
+state.saveProfile(legacySave);
+const migrated=state.loadProfile();
+assert.equal(migrated.nguyenBao,300,'legacy nganBao must merge into nguyenBao');
+assert.equal(migrated.nganBao,undefined,'nganBao field should be removed after migration');
+console.log('PASS: 2-currency overhaul (Linh Ngọc + Nguyên Bảo, mob/salvage/enhance/reforge/forge→Nguyên Bảo, legacy Ngân Bảo merged, mounts/wings ×40)');

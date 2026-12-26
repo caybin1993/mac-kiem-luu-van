@@ -4911,7 +4911,7 @@ html, body {
   cursor: pointer;
 }
 
-/* === 3-Currency Economy Badges (Linh Ngọc / Ngân Bảo / Nguyên Bảo) === */
+/* === 2-Currency Economy Badges (Linh Ngọc / Nguyên Bảo) === */
 .hud-curr-group {
   display: inline-flex;
   align-items: center;
@@ -4980,5 +4980,5 @@ html, body {
   margin-top: 8px;
 }
 .salvage-row small { color: #b7d2e4; display: block; font-size: 10.5px; }
-.salvage-silver-val { color: #dcecf8; font-weight: 700; }
+.salvage-gold-val { color: #ffe07c; font-weight: 700; }
 

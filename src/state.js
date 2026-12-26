@@ -139,8 +139,7 @@ export function createDefaultProfile(custom = {}) {
     realmIdx: 0,
     xp: 0,
     jade: 45,
-    nganBao: 150,
-    nguyenBao: 0,
+    nguyenBao: 150,
     kills: 0,
     beastKills: {},
     chronicle: createChronicleState(),
@@ -248,8 +247,12 @@ export function normalizeLoadedProfile(p) {
     if (!Array.isArray(p.redeemedCodes)) p.redeemedCodes = [];
     if (!Array.isArray(p.claimedMails)) p.claimedMails = [];
     if (typeof p.muted !== 'boolean') p.muted = false;
-    if (!Number.isFinite(p.nganBao)) p.nganBao = 0;
     if (!Number.isFinite(p.nguyenBao)) p.nguyenBao = 0;
+    // Gộp Ngân Bảo (nếu còn trong save cũ) sang Nguyên Bảo — mô hình 2 tiền tệ
+    if (Number.isFinite(p.nganBao) && p.nganBao > 0) {
+      p.nguyenBao += Math.floor(p.nganBao);
+    }
+    delete p.nganBao;
     if (!p.arena || typeof p.arena !== 'object') {
       p.arena = {
         arenaRank: 100,
@@ -698,7 +701,7 @@ export function salvageItem(profile, uid) {
   if (item.locked) return -1;
   const gain = calcSalvageSilver(item);
   profile.bag.splice(idx, 1);
-  profile.nganBao = (profile.nganBao || 0) + gain;
+  profile.nguyenBao = (profile.nguyenBao || 0) + gain;
   return gain;
 }
 
@@ -718,7 +721,7 @@ export function salvageAllLow(profile, maxRarity = 1) {
     }
     return true;
   });
-  profile.nganBao = (profile.nganBao || 0) + gain;
+  profile.nguyenBao = (profile.nguyenBao || 0) + gain;
   return { gain, count, skippedLocked };
 }
 
@@ -737,7 +740,7 @@ export function salvageWrongClassWeapons(profile) {
     count++;
     return false;
   });
-  profile.nganBao = (profile.nganBao || 0) + gain;
+  profile.nguyenBao = (profile.nguyenBao || 0) + gain;
   return { gain, count, skippedLocked };
 }
 
@@ -948,10 +951,10 @@ export function reforgeGear(profile, slotId) {
   const item = profile.equipment[slotId];
   if (!item) return { ok: false, msg: 'Chưa mặc trang bị ô này' };
   const useIron = (profile.items.iron || 0) >= 1;
-  profile.nganBao = profile.nganBao || 0;
-  if (!useIron && profile.nganBao < 25) return { ok: false, msg: 'Cần 1 Huyền Thiết hoặc 25 Ngân Bảo' };
+  profile.nguyenBao = profile.nguyenBao || 0;
+  if (!useIron && profile.nguyenBao < 25) return { ok: false, msg: 'Cần 1 Huyền Thiết hoặc 25 Nguyên Bảo' };
   if (useIron) profile.items.iron -= 1;
-  else profile.nganBao -= 25;
+  else profile.nguyenBao -= 25;
 
   const nextRarity = Math.min(4, Math.max(item.rarityIdx, Math.random() < 0.32 ? item.rarityIdx + 1 : item.rarityIdx));
   const fresh = rollGear(Math.max(item.level || 1, profile.realmIdx + 1), nextRarity);

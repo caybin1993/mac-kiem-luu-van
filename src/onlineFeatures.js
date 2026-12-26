@@ -97,17 +97,13 @@ export function ensureOnlineState(profile) {
 export function applyRewards(profile, rewards = {}) {
   const got = [];
   const jade = Math.max(0, Math.round(rewards.jade || 0));
-  const nganBao = Math.max(0, Math.round(rewards.nganBao || 0));
-  const nguyenBao = Math.max(0, Math.round(rewards.nguyenBao || 0));
+  // Tự động gộp Ngân Bảo cũ (nếu có trong thư/giftcode cũ) vào Nguyên Bảo
+  const nguyenBao = Math.max(0, Math.round((rewards.nguyenBao || 0) + (rewards.nganBao || 0)));
   const enhStone = Math.max(0, Math.round(rewards.enhStone || 0));
   const pills = Math.max(0, Math.round(rewards.pills || 0));
   if (jade > 0) {
     profile.jade = (profile.jade || 0) + jade;
     got.push(`+${formatNumber(jade)} Linh Ngọc`);
-  }
-  if (nganBao > 0) {
-    profile.nganBao = (profile.nganBao || 0) + nganBao;
-    got.push(`+${formatNumber(nganBao)} Ngân Bảo`);
   }
   if (nguyenBao > 0) {
     profile.nguyenBao = (profile.nguyenBao || 0) + nguyenBao;
@@ -145,7 +141,7 @@ function getMockMails() {
       sender: 'Thiên Đạo',
       title: 'Thư Chào Mừng Đạo Hữu',
       body: 'Chào mừng đạo hữu gia nhập Mặc Kiếm Lưu Vân! Chúc đạo hữu sớm ngày Phi Thăng.',
-      rewards: { jade: 114, nguyenBao: 300, nganBao: 150, enhStone: 15, pills: 5 },
+      rewards: { jade: 114, nguyenBao: 450, enhStone: 15, pills: 5 },
       createdAt: Date.now() - 3600000
     }
   ];
@@ -185,14 +181,13 @@ export async function claimMail(profile, mail) {
 export async function claimAllMails(profile, mails) {
   ensureOnlineState(profile);
   let count = 0;
-  const total = { jade: 0, nganBao: 0, nguyenBao: 0, enhStone: 0, pills: 0, gearBox: 0 };
+  const total = { jade: 0, nguyenBao: 0, enhStone: 0, pills: 0, gearBox: 0 };
   for (const m of mails || []) {
     if (!m || profile.claimedMails.includes(m.id)) continue;
     profile.claimedMails.push(m.id);
     const r = m.rewards || {};
     total.jade += r.jade || 0;
-    total.nganBao += r.nganBao || 0;
-    total.nguyenBao += r.nguyenBao || 0;
+    total.nguyenBao += (r.nguyenBao || 0) + (r.nganBao || 0);
     total.enhStone += r.enhStone || 0;
     total.pills += r.pills || 0;
     total.gearBox += r.gearBox || 0;
@@ -208,8 +203,8 @@ function getMockCodes() {
   const existing = readJson(MOCK_CODES_KEY, null);
   if (existing && typeof existing === 'object') return existing;
   const seed = {
-    MACKIEM2026: { active: true, expiresAt: Date.now() + 86400000 * 365, maxUses: 9999, usedCount: 0, rewards: { jade: 190, nganBao: 300, nguyenBao: 500, enhStone: 20, pills: 8 } },
-    TANTHU888: { active: true, expiresAt: Date.now() + 86400000 * 365, maxUses: 9999, usedCount: 0, rewards: { jade: 338, nganBao: 500, nguyenBao: 888, enhStone: 30, pills: 10 } }
+    MACKIEM2026: { active: true, expiresAt: Date.now() + 86400000 * 365, maxUses: 9999, usedCount: 0, rewards: { jade: 190, nguyenBao: 800, enhStone: 20, pills: 8 } },
+    TANTHU888: { active: true, expiresAt: Date.now() + 86400000 * 365, maxUses: 9999, usedCount: 0, rewards: { jade: 338, nguyenBao: 1388, enhStone: 30, pills: 10 } }
   };
   writeJson(MOCK_CODES_KEY, seed);
   return seed;

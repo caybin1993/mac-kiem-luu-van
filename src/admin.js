@@ -67,8 +67,7 @@ function getMockPlayers() {
       name: 'Hắc Phong',
       realmName: 'Trúc Cơ · Tầng 3',
       jade: 98000,
-      nganBao: 1200,
-      nguyenBao: 5400,
+      nguyenBao: 6600,
       exp: 640000,
       cp: 42000,
       banned: false,
@@ -82,8 +81,7 @@ function getMockPlayers() {
       name: 'Lăng Nhược Khê',
       realmName: 'Kim Đan · Tầng 1',
       jade: 3400,
-      nganBao: 650,
-      nguyenBao: 2100,
+      nguyenBao: 2750,
       exp: 82000,
       cp: 16200,
       banned: false,
@@ -133,8 +131,7 @@ async function sendMailToPlayer(toUid, title, body, rewards = {}) {
     body: body || '',
     rewards: {
       jade: Number(rewards.jade) || 0,
-      nganBao: Number(rewards.nganBao) || 0,
-      nguyenBao: Number(rewards.nguyenBao) || 0,
+      nguyenBao: (Number(rewards.nguyenBao) || 0) + (Number(rewards.nganBao) || 0),
       enhStone: Number(rewards.enhStone) || 0,
       pills: Number(rewards.pills) || 0
     },
@@ -347,24 +344,22 @@ function renderBackup(view) {
   view.innerHTML = `
     <div class="adm-card">
       <h2>Quản lý Người chơi, Backup JSON & Snapshot</h2>
-      <p style="color:var(--muted);font-size:13px;margin-top:0">Trước khi sửa Linh Ngọc / Ngân Bảo / Nguyên Bảo / chỉ số, hệ thống tự lưu bản <b>Last Snapshot</b> để hoàn tác ngay nếu nhầm.</p>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">Trước khi sửa Linh Ngọc / Nguyên Bảo / chỉ số, hệ thống tự lưu bản <b>Last Snapshot</b> để hoàn tác ngay nếu nhầm.</p>
       <table class="adm-table">
-        <thead><tr><th>Nhân vật</th><th>3 Tiền tệ / LC</th><th>Snapshot gần nhất</th><th>Hành động</th></tr></thead>
+        <thead><tr><th>Nhân vật</th><th>2 Tiền tệ / LC</th><th>Snapshot gần nhất</th><th>Hành động</th></tr></thead>
         <tbody>
           ${players.map((p) => `
             <tr>
               <td><b>${esc(p.name)}</b><br><small style="color:var(--muted)">${esc(p.realmName)} · ${esc(p.uid)}</small></td>
               <td>
                 <span style="color:#8fffe8">${(p.jade || 0).toLocaleString('vi-VN')} Ngọc</span> ·
-                <span style="color:#dcecf8">${(p.nganBao || 0).toLocaleString('vi-VN')} Ngân</span> ·
-                <span style="color:#ffe07c">${(p.nguyenBao || 0).toLocaleString('vi-VN')} Nguyên</span><br>
+                <span style="color:#ffe07c">${((p.nguyenBao || 0) + (p.nganBao || 0)).toLocaleString('vi-VN')} Nguyên Bảo</span><br>
                 <small style="color:var(--muted)">LC ${(p.cp || 0).toLocaleString('vi-VN')}</small>
               </td>
               <td>${p.lastBackup ? fmtTime(p.lastBackup.savedAt) : 'Chưa có'}</td>
               <td class="adm-row">
                 <button class="adm-btn gold" data-dl="${esc(p.uid)}">⬇ JSON</button>
                 <button class="adm-btn" data-add-curr="jade" data-add-amt="100" data-uid="${esc(p.uid)}">+100 Ngọc</button>
-                <button class="adm-btn" data-add-curr="nganBao" data-add-amt="500" data-uid="${esc(p.uid)}">+500 Ngân</button>
                 <button class="adm-btn" data-add-curr="nguyenBao" data-add-amt="1000" data-uid="${esc(p.uid)}">+1K Nguyên</button>
                 <button class="adm-btn ok" data-restore="${esc(p.uid)}" ${p.lastBackup ? '' : 'disabled'}>↩ Khôi phục</button>
               </td>
@@ -394,10 +389,11 @@ function renderBackup(view) {
     if (!p) return;
     const key = b.dataset.addCurr;
     const amt = Number(b.dataset.addAmt) || 0;
-    const labelMap = { jade: 'Linh Ngọc', nganBao: 'Ngân Bảo', nguyenBao: 'Nguyên Bảo' };
+    const labelMap = { jade: 'Linh Ngọc', nguyenBao: 'Nguyên Bảo' };
     // Tự động lưu Last Snapshot trước khi ghi đè
-    p.lastBackup = { jade: p.jade || 0, nganBao: p.nganBao || 0, nguyenBao: p.nguyenBao || 0, exp: p.exp, cp: p.cp, savedAt: Date.now() };
+    p.lastBackup = { jade: p.jade || 0, nguyenBao: (p.nguyenBao || 0) + (p.nganBao || 0), exp: p.exp, cp: p.cp, savedAt: Date.now() };
     p[key] = (p[key] || 0) + amt;
+    delete p.nganBao;
     writeJson(MOCK_PLAYERS_KEY, list);
     logAudit(`edit_${key}`, p.uid, `+${amt} ${labelMap[key] || key} (đã lưu snapshot)`);
     toast(`Đã cộng +${amt.toLocaleString('vi-VN')} ${labelMap[key] || key} cho ${p.name} (đã tự lưu Snapshot).`);
@@ -408,8 +404,8 @@ function renderBackup(view) {
     const p = list.find((x) => x.uid === b.dataset.restore);
     if (!p || !p.lastBackup) return;
     p.jade = p.lastBackup.jade ?? p.jade;
-    p.nganBao = p.lastBackup.nganBao ?? p.nganBao ?? 0;
     p.nguyenBao = p.lastBackup.nguyenBao ?? p.nguyenBao ?? 0;
+    delete p.nganBao;
     p.exp = p.lastBackup.exp;
     p.cp = p.lastBackup.cp;
     p.lastBackup = null;
@@ -465,8 +461,7 @@ async function renderTickets(view) {
             </select>
             <input class="adm-input" style="max-width:220px" placeholder="Lời nhắn phản hồi..." id="tk-reply-${esc(t.id)}" value="${esc(t.reply || '')}">
             <input class="adm-input" style="max-width:95px" type="number" placeholder="Linh Ngọc" id="tk-jade-${esc(t.id)}" value="80">
-            <input class="adm-input" style="max-width:95px" type="number" placeholder="Ngân Bảo" id="tk-ngan-${esc(t.id)}" value="200">
-            <input class="adm-input" style="max-width:105px" type="number" placeholder="Nguyên Bảo" id="tk-nguyen-${esc(t.id)}" value="500">
+            <input class="adm-input" style="max-width:110px" type="number" placeholder="Nguyên Bảo" id="tk-nguyen-${esc(t.id)}" value="700">
             <button class="adm-btn gold" data-tk-send="${esc(t.id)}" data-tk-uid="${esc(t.uid)}">Gửi thư + đền bù</button>
           </div>
         </div>
@@ -479,15 +474,14 @@ async function renderTickets(view) {
     const toUid = b.dataset.tkUid;
     const reply = $(`#tk-reply-${id}`)?.value || 'Cảm ơn đạo hữu đã báo lỗi!';
     const jade = Number($(`#tk-jade-${id}`)?.value) || 0;
-    const nganBao = Number($(`#tk-ngan-${id}`)?.value) || 0;
     const nguyenBao = Number($(`#tk-nguyen-${id}`)?.value) || 0;
     const status = view.querySelector(`[data-tk-status="${id}"]`)?.value || 'done';
-    await sendMailToPlayer(toUid, 'Phản hồi & Đền bù từ GM', reply, { jade, nganBao, nguyenBao, enhStone: (jade || nganBao || nguyenBao) ? 10 : 0 });
+    await sendMailToPlayer(toUid, 'Phản hồi & Đền bù từ GM', reply, { jade, nguyenBao, enhStone: (jade || nguyenBao) ? 10 : 0 });
     const arr = readJson(MOCK_TICKETS_KEY, []);
     const row = arr.find((x) => x.id === id);
     if (row) { row.status = status; row.reply = reply; writeJson(MOCK_TICKETS_KEY, arr); }
-    logAudit('ticket_reply', toUid, `jade=${jade},ngan=${nganBao},nguyen=${nguyenBao}`);
-    toast(`Đã gửi thư: ${jade} Ngọc · ${nganBao} Ngân · ${nguyenBao} Nguyên Bảo!`);
+    logAudit('ticket_reply', toUid, `jade=${jade},nguyen=${nguyenBao}`);
+    toast(`Đã gửi thư: ${jade} Ngọc · ${nguyenBao} Nguyên Bảo!`);
     renderTickets(view);
   }));
 }
@@ -561,7 +555,7 @@ function renderChat(view) {
 function renderOps(view) {
   const cfg = getConfig();
   const codes = readJson(MOCK_CODES_KEY, {
-    MACKIEM2026: { active: true, maxUses: 9999, usedCount: 0, rewards: { jade: 190, nganBao: 300, nguyenBao: 500, enhStone: 20, pills: 8 } }
+    MACKIEM2026: { active: true, maxUses: 9999, usedCount: 0, rewards: { jade: 190, nguyenBao: 800, enhStone: 20, pills: 8 } }
   });
   view.innerHTML = `
     <div class="adm-card">
@@ -576,8 +570,7 @@ function renderOps(view) {
       <div class="adm-grid-3">
         <input id="gc-code" class="adm-input" placeholder="Mã (VD: VIP999)">
         <input id="gc-jade" class="adm-input" type="number" placeholder="Linh Ngọc" value="150">
-        <input id="gc-ngan" class="adm-input" type="number" placeholder="Ngân Bảo" value="300">
-        <input id="gc-nguyen" class="adm-input" type="number" placeholder="Nguyên Bảo" value="500">
+        <input id="gc-nguyen" class="adm-input" type="number" placeholder="Nguyên Bảo" value="800">
         <input id="gc-stone" class="adm-input" type="number" placeholder="Đá Cường Hóa" value="20">
       </div>
       <div class="adm-row" style="margin-top:10px">
@@ -589,7 +582,7 @@ function renderOps(view) {
           ${Object.entries(codes).map(([k, v]) => `
             <tr>
               <td><b>${esc(k)}</b></td>
-              <td>${v.rewards?.jade || 0} Ngọc · ${v.rewards?.nganBao || 0} Ngân · ${v.rewards?.nguyenBao || 0} Nguyên · ${v.rewards?.enhStone || 0} Đá · ${v.rewards?.pills || 0} Đan</td>
+              <td>${v.rewards?.jade || 0} Ngọc · ${((v.rewards?.nguyenBao || 0) + (v.rewards?.nganBao || 0))} Nguyên · ${v.rewards?.enhStone || 0} Đá · ${v.rewards?.pills || 0} Đan</td>
               <td>${v.usedCount || 0} / ${v.maxUses || '∞'}</td>
               <td><button class="adm-btn ${v.active ? 'ok' : 'danger'}" data-gc-toggle="${esc(k)}">${v.active ? 'Đang mở' : 'Đã đóng'}</button></td>
             </tr>
@@ -615,7 +608,6 @@ function renderOps(view) {
       usedCount: codes[code]?.usedCount || 0,
       rewards: {
         jade: Number($('#gc-jade').value) || 0,
-        nganBao: Number($('#gc-ngan').value) || 0,
         nguyenBao: Number($('#gc-nguyen').value) || 0,
         enhStone: Number($('#gc-stone').value) || 0,
         pills: 5

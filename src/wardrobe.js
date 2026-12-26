@@ -78,7 +78,6 @@ export function drawWardrobeAvatar(canvas,p){
 export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,search,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf}){
  return `<div class="wardrobe-status">
    <span class="curr-chip is-jade" title="Linh Ngọc: ${number(p.jade)}"><i class="curr-dot is-jade"></i><b>${formatCompactNumber(p.jade)}</b> Ngọc</span>
-   <span class="curr-chip is-silver" title="Ngân Bảo: ${number(p.nganBao || 0)}"><i class="curr-dot is-silver"></i><b>${formatCompactNumber(p.nganBao || 0)}</b> Ngân</span>
    <span class="curr-chip is-gold" title="Nguyên Bảo: ${number(p.nguyenBao || 0)}"><i class="curr-dot is-gold"></i><b>${formatCompactNumber(p.nguyenBao || 0)}</b> Nguyên</span>
    <span><b>${GEAR_SLOTS.filter(s=>p.equipment[s.id]).length}/${GEAR_SLOTS.length}</b> mặc</span>
  </div>

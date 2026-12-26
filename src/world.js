@@ -1907,8 +1907,8 @@ export class GameWorld {
         this.spawnText(this.player.x, this.player.y - 40, d.gear.name, '#ffe280', d.gear.rarityIdx >= 2, 'loot');
         this.onLootLog(`Nhặt trang bị: ${d.gear.name} [${d.gear.rarityName}]`);
       } else {
-        this.profile.nganBao = (this.profile.nganBao || 0) + 5;
-        this.onLootLog('Túi đầy, tự động phân giải +5 Ngân Bảo');
+        this.profile.nguyenBao = (this.profile.nguyenBao || 0) + 5;
+        this.onLootLog('Túi đầy, tự động phân giải +5 Nguyên Bảo');
       }
     } else if (d.kind === 'item') {
       this.profile.items[d.itemId] = (this.profile.items[d.itemId] || 0) + d.amount;
