@@ -1,0 +1,15 @@
+import { PETS,BLOODLINES,TALENTS,normalizeDepth,selectPet,awakenBlood,levelBlood,levelTalent,resetTalents,talentPoints } from './cultivationDepth.js';
+import { REALMS } from './data.js';
+import {saveProfile} from './state.js';
+import {formatNumber} from './progressionFeedback.js';
+export function renderDepthPanel(body,p,tab,world,rerender,onRefreshHud){
+ const d=normalizeDepth(p),realm=i=>REALMS[i]?.name||'Cảnh giới cao';
+ if(tab==='pets')body.innerHTML+=`
+  <div class="ui-card"><b>Linh Sủng</b><small style="display:block;color:#9ab5aa">Triệu hồi một linh sủng. Tăng cấp thông qua chiến đấu và nhận thưởng khi tiêu diệt boss.</small></div>
+  ${PETS.map(a=>{const owned=d.pets[a.id],active=d.activePet===a.id;return `<div class="ui-card"><div class="ui-row"><div><b style="color:${a.color}">${a.name}</b><div style="font-size:11px">${owned?'Lv.'+owned.level+' · '+owned.xp+'/'+owned.level*25+' EXP':realm(a.realm)+' · '+a.cost+' Ngọc'}</div><small>${a.bonus} · hỗ trợ tấn công</small></div><button class="ui-btn-sm red" data-pet="${a.id}" ${!owned&&p.realmIdx<a.realm?'disabled':''}>${active?'Nghỉ':owned?'Triệu hồi':'Mở khóa'}</button></div></div>`}).join('')}
+  `;
+ else if(tab==='blood')body.innerHTML+=`<div class="ui-card"><b>Huyết Mạch</b><small style="display:block;color:#9ab5aa">Thức tỉnh một huyết mạch, nâng tối đa 5 tầng và chuyển đổi huyết mạch đã mở.</small></div>${BLOODLINES.map(a=>{const lv=d.bloodlines[a.id],active=d.activeBlood===a.id;return `<div class="ui-card"><b style="color:${a.color}">${a.name} ${lv?'· Tầng '+lv:''}</b><div style="font-size:11px">${a.desc} · ${realm(a.realm)}</div><small>${lv?'Nâng cấp: '+120*lv+' ngọc và '+lv+' linh thảo':'Thức tỉnh: 160 ngọc + 2 Cửu Diệp Liên'}</small><div class="ui-row"><button class="ui-btn-sm red" data-blood="${a.id}" ${active||(!lv&&p.realmIdx<a.realm)?'disabled':''}>${active?'Đang kích hoạt':lv?'Kích hoạt':'Thức tỉnh'}</button><button class="ui-btn-sm" data-blood-up="${a.id}" ${!lv||lv>=5||p.realmIdx<a.realm+lv?'disabled':''}>Nâng tầng</button></div></div>`}).join('')}`;
+ else body.innerHTML+=`<div class="ui-card"><div class="ui-row"><b>Điểm Thiên Phú còn lại: ${talentPoints(p)}</b><button class="ui-btn-sm" data-reset-talent>Hoàn điểm · 80 Ngọc</button></div><small>Mỗi mốc cảnh giới cấp 2 điểm.</small></div>${TALENTS.map(t=>`<div class="ui-card ui-row"><div><b>${t.name}</b> · ${d.talents[t.id]}/${t.max}<div style="font-size:11px">${t.desc}</div></div><button class="ui-btn-sm red" data-talent="${t.id}" ${!talentPoints(p)||d.talents[t.id]>=t.max?'disabled':''}>+1</button></div>`).join('')}`;
+ const bind=(selector,fn)=>body.querySelectorAll(selector).forEach(b=>b.onclick=()=>{const res=fn(b);world.onLootLog(res.msg);if(res.ok){saveProfile(p);onRefreshHud?.();}rerender();});
+ bind('[data-pet]',b=>selectPet(p,b.dataset.pet));bind('[data-blood]',b=>awakenBlood(p,b.dataset.blood));bind('[data-blood-up]',b=>levelBlood(p,b.dataset.bloodUp));bind('[data-talent]',b=>levelTalent(p,b.dataset.talent));bind('[data-reset-talent]',()=>resetTalents(p));
+}

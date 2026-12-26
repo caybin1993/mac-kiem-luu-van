@@ -829,3 +829,105 @@
     font-size: 10.5px !important;
   }
 }
+
+/* Compact touch-accessible companion combat skills */
+.extra-combat-row{display:flex;gap:4px;justify-content:flex-end;pointer-events:auto}.extra-combat-btn{min-height:26px;min-width:53px;padding:3px 5px;border:1px solid #8e7740;border-radius:3px;background:rgba(18,22,28,.92);color:#ffe5ad;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.extra-combat-btn:disabled{color:#9aa3ad;border-color:#514d43;opacity:.76}.extra-combat-btn small{color:#e9a968;font-size:10px}
+
+.online-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:8px}.online-hub input,.online-hub select{min-width:0;max-width:100%;color:#e6e0ce;background:#141b22;border:1px solid #8e7740;border-radius:3px;padding:5px}.online-hub input[type=number]{width:62px}.online-hub p{font-size:12px}.online-hub .ui-row{gap:5px;flex-wrap:wrap}
+
+
+/* 4.0.1 — portrait web viewport: camera zoom does not resize the phone shell. */
+@media (min-width: 520px) {
+  #phone-shell:not([data-display="landscape"]) {
+    width: min(450px, 100vw, 54dvh);
+    max-width: 450px;
+    height: auto;
+    max-height: 96dvh;
+    aspect-ratio: 9 / 16;
+    flex: 0 0 auto;
+    margin: 0 auto;
+  }
+}
+/* Definite row height prevents intrinsic canvas size from expanding the HUD. */
+#phone-shell:not([data-display="landscape"]) #game-screen .hud-top-row.hud-top-v4 {
+  height: clamp(106px, 25cqw, 120px);
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+#phone-shell:not([data-display="landscape"]) #game-screen .hud-top-v4 .hud-top-left-cluster,
+#phone-shell:not([data-display="landscape"]) #game-screen .hud-top-v4 .hud-top-right {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+#phone-shell:not([data-display="landscape"]) #game-screen .hud-top-v4 .hud-vitals {
+  min-height: 0;
+  justify-content: space-evenly;
+}
+#phone-shell:not([data-display="landscape"]) #game-screen .hud-top-v4 .minimap-frame {
+  min-height: 0;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+#phone-shell:not([data-display="landscape"]) #game-screen .hud-top-v4 #mini-canvas {
+  display: block;
+  min-height: 0;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Compact explicit landscape layout: top row remains a pair of short cards. */
+@media (min-width: 720px) {
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .char-hud-card {
+    height: 108px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .hud-vitals {
+    gap: 2px;
+    justify-content: space-evenly;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-vitals .bar-wrap.xp-bar {
+    height: 13px;
+  }
+}
+@media (max-width: 719px) {
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-row.hud-top-v4 {
+    height: 78px;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.85fr) minmax(92px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+/* Thiên Đạo Ký — scoped UI, uses the existing antique bronze/jade palette. */
+.chronicle-panel{display:grid;gap:8px;min-width:0;color:#e6dfc9;font-variant-numeric:tabular-nums;font-size:12px;overflow-wrap:anywhere}
+.chronicle-hero,.chronicle-title-current,.chronicle-quest-entry{display:flex;align-items:center;gap:8px;justify-content:space-between;background:linear-gradient(110deg,#25312a,#161c22 75%);border:1px solid #82704a;border-radius:3px;padding:10px;min-width:0}
+.chronicle-hero img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated;flex-shrink:0}
+.chronicle-hero>div,.chronicle-quest-entry>div{flex:1;min-width:0;display:grid;gap:3px}
+.chronicle-hero b,.chronicle-quest-entry b{color:#f5d996;letter-spacing:.03em;font-size:14px}
+.chronicle-hero small,.chronicle-quest-entry small,.chronicle-title-current small{display:block;color:#aebeb6;font-size:10px;line-height:1.4}
+.chronicle-panel button,.chronicle-quest-entry button{flex-shrink:0;min-height:30px;white-space:nowrap}
+.chronicle-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.chronicle-tabs button{border:1px solid #62563c;background:#161b20;color:#b9b6a6;border-radius:3px;font-family:inherit;font-size:11px;font-weight:700;padding:7px 3px;white-space:normal;line-height:1.25;cursor:pointer}
+.chronicle-tabs button.active{color:#f5d996;background:#332b1e;border-color:#c6a76c;box-shadow:inset 0 -2px #a88753}
+.chronicle-section{display:grid;gap:7px;min-width:0}
+.chronicle-section-head{display:flex;align-items:center;gap:7px;justify-content:space-between;min-width:0;padding:3px 1px}
+.chronicle-section-head>div{min-width:0;flex:1}
+.chronicle-section-head b{color:#f4d382;font-size:13px}
+.chronicle-section-head p{color:#a8b8b4;font-size:10px;margin:4px 0;line-height:1.5}
+.chronicle-select{display:flex;align-items:center;gap:8px;min-width:0;color:#dbca9c;font-weight:700}
+.chronicle-select select{font:inherit;color:#e8dfc2;background:#151b20;border:1px solid #746246;border-radius:3px;padding:7px;min-width:0;max-width:100%;flex:1}
+.chronicle-count{font-size:11px;color:#91d3bb;padding:3px 1px}
+.chronicle-entry{border:1px solid #584d38;background:#151b20;border-radius:3px;padding:8px;display:grid;gap:6px;min-width:0}
+.chronicle-complete{border-color:#426b5d}
+.chronicle-row{display:flex;justify-content:space-between;gap:8px;align-items:center;min-width:0}
+.chronicle-row>strong{color:#f1d991;font-size:12px;line-height:1.35;min-width:0}
+.chronicle-progress-value{font-size:11px;color:#90d6bd;flex-shrink:0}
+.chronicle-detail{font-size:10px;color:#b6c4bd;line-height:1.45}
+.chronicle-track{height:5px;border:1px solid #4b4a39;background:#080f13;overflow:hidden;border-radius:1px}
+.chronicle-track>span{display:block;height:100%;background:#71bca7;box-shadow:inset 0 1px #abddbd}
+.chronicle-reward>span{font-size:10px;color:#d5bc82;line-height:1.4;min-width:0}
+.chronicle-title-current strong,.chronicle-title-row span,.chronicle-character-title{color:#f0d48e;font-weight:700;font-size:11px;text-shadow:0 1px 2px #20180d}
+.chronicle-title-row{padding-top:6px;border-top:1px solid #3d493d}
+.chronicle-panel button:disabled{opacity:.6;cursor:default}
+@media(max-width:360px){.chronicle-panel{gap:6px}.chronicle-hero,.chronicle-entry{padding:6px}.chronicle-hero img{width:22px;height:22px}.chronicle-tabs button{font-size:10px}.chronicle-section-head p{font-size:10px}}

@@ -1,3 +1,7 @@
+import { petExperience, tickPet, drawPet, normalizeDepth, DUNGEON_MODES } from './cultivationDepth.js';
+import { recordChronicleKill, recordChronicleActivity } from './chronicle.js';
+import { beginTribulation, finishTribulation, strikeVolley } from './forgeTribulation.js';
+import { eventRates } from './gameOps.js';
 import { drawFrontierAmbience,drawFrontierBossAura,frontierBody } from './frontierVisuals.js';
 import { drawZoneAmbience } from './mapAmbience.js';
 import {spiritBossCast,threatAreas,threatHits} from './spiritCombat.js';
@@ -175,6 +179,7 @@ export class GameWorld {
   }
 
   loadZone(zoneId, keepSpawn = false, customPos = null) {
+    if(this.tribulation)this.cancelTribulation();
     const zone = ZONES[zoneId] || ZONES.village;
     if(zone.spirit)this._mapSubTab='spirit';
     else if(this.zone?.spirit)this._mapSubTab=zone.frontier?'frontier':'mortal';
@@ -241,6 +246,7 @@ export class GameWorld {
         this.enemies.push({
           id: eid++,
           kind: sp.kind,
+          catalogId: sp.catalogId,
           role: sp.role || null,
           variant: sp.variant || null,
           lootTableId: sp.lootTableId || null,
@@ -296,6 +302,7 @@ export class GameWorld {
           this.enemies.push({
             id: eid++,
             kind: sp.kind,
+            catalogId: sp.catalogId,
           role: sp.role || null,
           variant: sp.variant || null,
           lootTableId: sp.lootTableId || null,
@@ -425,16 +432,16 @@ export class GameWorld {
         // NE Alchemy Pavilion roof (open yard below for Tô Đường)
         { kind: 'building', x1: 1065, y1: 275, x2: 1365, y2: 430 },
         // West Turquoise Stream (leaving wooden bridge open at y=795..1005)
-        { kind: 'water', x1: 40, y1: 40, x2: 205, y2: 790 },
-        { kind: 'water', x1: 40, y1: 1010, x2: 195, y2: 1760 },
+        { kind: 'water', flyPassable: true, x1: 40, y1: 40, x2: 205, y2: 790 },
+        { kind: 'water', flyPassable: true, x1: 40, y1: 1010, x2: 195, y2: 1760 },
         // East Turquoise Stream (leaving stone bridge open at y=795..1005)
-        { kind: 'water', x1: 1620, y1: 580, x2: 1760, y2: 790 },
-        { kind: 'water', x1: 1610, y1: 1010, x2: 1760, y2: 1760 },
+        { kind: 'water', flyPassable: true, x1: 1620, y1: 580, x2: 1760, y2: 790 },
+        { kind: 'water', flyPassable: true, x1: 1610, y1: 1010, x2: 1760, y2: 1760 },
         // 4 Peach Blossom corner trees around the central Bagua plaza
-        { kind: 'tree', x: 690, y: 745, r: 34 },
-        { kind: 'tree', x: 1110, y: 745, r: 34 },
-        { kind: 'tree', x: 690, y: 1055, r: 34 },
-        { kind: 'tree', x: 1110, y: 1055, r: 34 }
+        { kind: 'tree', flyPassable: true, x: 690, y: 745, r: 34 },
+        { kind: 'tree', flyPassable: true, x: 1110, y: 745, r: 34 },
+        { kind: 'tree', flyPassable: true, x: 690, y: 1055, r: 34 },
+        { kind: 'tree', flyPassable: true, x: 1110, y: 1055, r: 34 }
       ];
     } else if(isSettlement(zone)) {
       this._settlementIllustrated=Boolean(gameAssets.ready&&gameAssets.maps[zone.id]);
@@ -516,7 +523,9 @@ export class GameWorld {
     }
   }
 
-  startDungeon() {
+  startDungeon(mode="normal") {
+    if(this.tribulation){this.onAlert('Hãy hoàn thành Thiên Kiếp trước.');return false;}
+    const difficulty=DUNGEON_MODES[mode]; if(!difficulty||this.profile.realmIdx<difficulty.realm){this.onAlert("Chưa đủ cảnh giới vào phó bản.");return false;}
     this.autoHunt = false;
     this.tribulation = null;
     this.loadZone('swordTomb', true);
@@ -527,7 +536,7 @@ export class GameWorld {
     this.clearSkillCooldowns();
     this.player.dashCd = 0;
     this.player.defeatTimer = 0;
-    this.trial = { mode:'dungeon', wave:0, timer:150, waveDelay:0 };
+    this.trial = { mode:'dungeon', difficulty:mode, wave:0, timer:difficulty.timer, waveDelay:0 };
     this.spawnDungeonWave();
     this.snapCamera();
     this.onHudSync();
@@ -535,16 +544,16 @@ export class GameWorld {
 
   spawnDungeonWave() {
     const t = this.trial;
-    const def = DUNGEON.waves[t.wave];
+    const def = DUNGEON.waves[t.wave], difficulty=DUNGEON_MODES[t.difficulty]||DUNGEON_MODES.normal;
     const st = computeStats(this.profile);
     this.targetEnemyId = null;
     this.projectiles = [];
     this.enemies = def.kinds.map((kind,i) => {
       const x = 600 + (def.kinds.length === 1 ? 0 : (i - (def.kinds.length-1)/2)*83);
       const y = 680 + (i % 2)*22;
-      const hp = Math.round(Math.max(180, st.atk*def.hp));
+      const hp = Math.round(Math.max(180, st.atk*def.hp*difficulty.hp));
       return { id: 1200+t.wave*10+i, kind, name:def.name, lv:Math.max(3,this.profile.realmIdx*3+4),
-        maxHp:hp, hp, atk:Math.max(16,Math.round(st.maxHp*def.atk)), xp:Math.round(100+this.profile.realmIdx*45),
+        maxHp:hp, hp, atk:Math.max(16,Math.round(st.maxHp*def.atk*difficulty.atk)), xp:Math.round(100+this.profile.realmIdx*45),
         jade:0, boss:!!def.boss, x,y,homeX:x,homeY:y,facing:1,dead:false,respawn:9999,atkCd:0,
         slowTimer:0,hitFlash:0,variant:'hue-rotate(35deg) saturate(1.2)' };
     });
@@ -554,6 +563,7 @@ export class GameWorld {
   }
 
   playerDamage(raw, st, label = '') {
+    if(this._guardTalisman>0&&!this.arenaMatch)raw*=.75;
     if (this.player.invuln > 0 || this.player.defeatTimer > 0) return false;
     if (st.dodge > 0 && Math.random() * 100 < st.dodge) {
       this.spawnText(this.player.x, this.player.y - 34, 'Né!', '#8cf7ea');
@@ -574,6 +584,7 @@ export class GameWorld {
   }
 
   startTowerChallenge() {
+    if(this.tribulation){this.onAlert('Hãy hoàn thành Thiên Kiếp trước.');return false;}
     this.autoHunt = false;
     this.tribulation = null;
     this.loadZone('dragon', false, { x: 1050, y: 1320 });
@@ -626,6 +637,7 @@ export class GameWorld {
   }
 
   startWorldBossChallenge() {
+    if(this.tribulation){this.onAlert('Hãy hoàn thành Thiên Kiếp trước.');return false;}
     this.autoHunt = false;
     this.tribulation = null;
     this.loadZone('dragon', false, { x: 1050, y: 1320 });
@@ -665,7 +677,7 @@ export class GameWorld {
 
   returnToVillage() {
     this.autoHunt = false;
-    this.tribulation = null;
+    this.cancelTribulation();
     this.arenaMatch = null;
     this.loadZone('village', true);
     const st = computeStats(this.profile);
@@ -698,6 +710,7 @@ export class GameWorld {
   }
 
   startArenaMatch(rival) {
+    if(this.tribulation){this.onAlert('Hãy hoàn thành Thiên Kiếp trước.');return false;}
     const a = ensureArenaState(this.profile);
     if (!a || a.arenaTickets <= 0) {
       this.onAlert?.('Đã hết lượt Lôi Đài hôm nay!');
@@ -1280,6 +1293,7 @@ export class GameWorld {
   }
 
   startBreakthrough() {
+    if(this.arenaMatch||this.player.defeatTimer>0||this.zone.instance){this.onAlert('Không thể đột phá tại đây.');return;}
     if (this.trial) { this.onAlert('Hãy hoàn tất hoặc rời phụ bản trước khi độ kiếp.'); return; }
     const curRealm = REALMS[this.profile.realmIdx];
     const nextRealm = REALMS[this.profile.realmIdx + 1];
@@ -1301,24 +1315,18 @@ export class GameWorld {
     this.autoHunt = false;
     this.player.meditating = false;
 
-    const hasPill = (this.profile.items.breakthroughPill || 0) > 0;
-    if (hasPill) this.profile.items.breakthroughPill -= 1;
-
-    this.tribulation = {
-      timer: 9.0,
-      spawnTimer: 0.4,
-      strikes: [],
-      scorch: [],
-      flash: 0,
-      fieldRadius: 210,
-      shield: hasPill ? 0.55 : 1.0
-    };
+    this.tribulation=beginTribulation(this.profile);
+    if(!this.tribulation)return;
+    const tr=this.tribulation;
+    saveProfile(this.profile);
     sound.playThunder();
-    this.onAlert(
-      hasPill
-        ? 'ĐỘ KIẾP! Trúc Cơ Đan hộ thể — Né vòng sét trong 9 giây!'
-        : 'ĐỘ KIẾP! Hãy di chuyển & Đạp Vân né Thiên Lôi trong 9 giây!'
-    );
+    this.onAlert(`${tr.name}! Né vòng sét qua 3 đợt trong ${Math.ceil(tr.duration)} giây.${tr.shield<1?' Trúc Cơ Đan hộ thể.':''}`);
+  }
+
+  cancelTribulation(){
+    if(!this.tribulation)return;
+    finishTribulation(this.profile,this.tribulation,false);this.tribulation=null;
+    saveProfile(this.profile);
   }
 
   completeBreakthrough() {
@@ -1429,6 +1437,7 @@ export class GameWorld {
 
   damageEnemy(e, rawDmg, st, isSkill = false) {
     if (e.dead) return;
+    if(this._strikeTalisman>0&&!this.arenaMatch)rawDmg*=1.2;
     const isCrit = Math.random() * 100 < st.crit;
     const comboBonus = 1 + Math.min(this.combo || 0, 10) * .025;
     const penMult = 1 + (st.armorPen || 0) * 0.008;
@@ -1463,20 +1472,27 @@ export class GameWorld {
       e.cast = null;
       e.respawn = this.trial ? 9999 : e.boss ? 14 : 3.2;
       this.profile.kills += 1;
+      if(!this.trial&&!this.arenaMatch) {
+        const discovery=recordChronicleKill(this.profile,this.zone,e,Date.now(),st.cp);
+        if(discovery?.first)this.onLootLog(`Yêu Phổ: ${discovery.entry.name}`);
+      }
+      if(!this.arenaMatch&&petExperience(this.profile,e.boss))this.onLootLog("Linh Sủng tăng cấp!");
       if(this.zone.frontier){this.profile.beastKills ||= {};this.profile.beastKills[e.kind]=(this.profile.beastKills[e.kind]||0)+1;}
       trackDaily(this.profile, 'kills', 1);
       if (this.profile.sect?.id) {
         const sc = addSectContribution(this.profile, e.boss ? 8 : 1);
         if (sc.leveled) this.onLootLog(`Tông Môn thăng lên Lv.${sc.level}!`);
       }
-      this.profile.xp += e.xp;
+      const rates=(!this.trial&&!this.arenaMatch&&!this.zone.instance&&!this.zone.safe)?eventRates(this.gameOps):{xp:1,jade:1};
+      const xpReward=Math.round(e.xp*rates.xp);
+      this.profile.xp += xpReward;
       sound.playPickup();
       this.spawnBurstShards(e.x, e.y - 10, '#8bf7eb', 8, 0, Math.PI * 2);
-      this.spawnText(e.x, e.y - 42, `+${e.xp} Tu Vi`, '#8bf7eb');
+      this.spawnText(e.x, e.y - 42, `+${formatNumber(xpReward)} Tu Vi`, '#8bf7eb');
 
       // Spawn physical bouncing loot drops on the ground!
       const dropBonus = (this.getCurrentWeather && this.getCurrentWeather().dropBonus) || 0;
-      if(e.jade>0) this.spawnDrop({ x: e.x, y: e.y, kind: 'jade', amount: e.jade });
+      if(e.jade>0) this.spawnDrop({ x: e.x, y: e.y, kind: 'jade', amount:Math.round(e.jade*rates.jade) });
       if (this.zone.expansion && e.lootTableId) {
         const firstKill = e.boss && this.profile.beastKills?.[e.kind] === 1;
         const rolls = rollNextLoot(e.lootTableId, { firstKill, dropBonus });
@@ -1527,21 +1543,25 @@ export class GameWorld {
             this.player.mp = Math.min(st.maxMp,this.player.mp+st.maxMp*.24);
             this.onAlert('Hoàn thành đợt! Chuẩn bị đợt '+(t.wave+1)+'/3.');
           } else {
-            this.profile.jade += DUNGEON.reward.jade;
-            this.profile.items.iron = (this.profile.items.iron||0)+DUNGEON.reward.iron;
-            this.profile.items.sand = (this.profile.items.sand||0)+DUNGEON.reward.sand;
+            const difficulty=DUNGEON_MODES[t.difficulty]||DUNGEON_MODES.normal, mult=difficulty.reward;
+            const d=normalizeDepth(this.profile);d.dungeonClears[t.difficulty||"normal"]=(d.dungeonClears[t.difficulty||"normal"]||0)+1;
+            this.profile.jade += DUNGEON.reward.jade*mult;
+            this.profile.items.iron = (this.profile.items.iron||0)+DUNGEON.reward.iron*mult;
+            this.profile.items.sand = (this.profile.items.sand||0)+DUNGEON.reward.sand*mult;
             this.profile.dungeonClears = (this.profile.dungeonClears||0)+1;
+            recordChronicleActivity(this.profile,'dungeon',1,Date.now(),st.cp);
             this.autoHunt = false;
             this.trial = null;
             saveProfile(this.profile);
             sound.playBreakthrough();
-            this.onAlert('Vượt Cổ Mộ Tàng Kiếm! +160 Ngọc, +3 Huyền Thiết, +2 Minh Vân Sa.');
+            this.onAlert('Vượt Cổ Mộ Tàng Kiếm · '+difficulty.name+'! +'+DUNGEON.reward.jade*mult+' Ngọc, +'+DUNGEON.reward.iron*mult+' Thiết, +'+DUNGEON.reward.sand*mult+' Sa.');
           }
         } else if (this.trial.mode === 'tower') {
           const cleared = this.trial.floor;
           this.profile.towerFloor = cleared + 1;
           this.profile.items.iron = (this.profile.items.iron || 0) + 1;
           trackDaily(this.profile, 'tower', 1);
+          recordChronicleActivity(this.profile,'tower',1,Date.now(),st.cp);
           if (this.profile.sect?.id) {
             const sc = addSectContribution(this.profile, 10);
             if (sc.leveled) this.onLootLog(`Tông Môn thăng lên Lv.${sc.level}!`);
@@ -1552,6 +1572,7 @@ export class GameWorld {
           sound.playBreakthrough();
           this.onAlert(`Vượt Trấn Ma Tháp Tầng ${cleared}! (+1 Huyền Thiết, hồi 30% Sinh/Linh Lực)`);
         } else if (this.trial.mode === 'worldboss') {
+          recordChronicleActivity(this.profile,'worldboss',1,Date.now(),st.cp);
           this.profile.items.iron = (this.profile.items.iron || 0) + 3;
           this.profile.items.sand = (this.profile.items.sand || 0) + 2;
           this.trial = null;
@@ -1689,7 +1710,10 @@ export class GameWorld {
     st.atk = Math.round(st.atk * wNow.atkMult * comboMult);
     st.skillDmgMult *= wNow.skillMult * comboMult;
     st.crit = Math.min(80, st.crit + wNow.critAdd);
+    this._guardTalisman=Math.max(0,(this._guardTalisman||0)-dt);
+    this._strikeTalisman=Math.max(0,(this._strikeTalisman||0)-dt);
     tickSectCompanions(this, st, dt);
+    tickPet(this,st,dt);
 
     // Cooldowns
     this.player.atkTimer = Math.max(0, this.player.atkTimer - dt);
@@ -1710,6 +1734,7 @@ export class GameWorld {
     if (!this.comboTimer) this.combo=0;
 
     if (this.player.defeatTimer > 0) {
+      if(this.tribulation)this.cancelTribulation();
       this.player.defeatTimer = Math.max(0, this.player.defeatTimer - dt);
       this.player.vx = 0;
       this.player.vy = 0;
@@ -1971,6 +1996,7 @@ export class GameWorld {
         this.profile.items[h.herbId] = (this.profile.items[h.herbId] || 0) + 1;
         this.profile.xp += 35;
         trackDaily(this.profile, 'herbs', 1);
+        if(!this.trial&&!this.arenaMatch)recordChronicleActivity(this.profile,'herbs',1,Date.now(),st.cp);
         sound.playPickup();
         this.spawnText(h.x, h.y - 24, '+1 Linh Thảo', '#7cffb4', false, 'loot');
         this.onLootLog('Hái được Linh Thảo +1');
@@ -2100,6 +2126,10 @@ export class GameWorld {
           const radius=role?role.radius*(e.phase===2?1.25:1):e.boss?(e.phase===2?86:66):33;
           e.cast={x:this.player.x,y:this.player.y,total,left:total,radius,power:role?role.power*(e.phase===2?1.3:1):e.boss?(e.phase===2?1.6:1.25):1,role:e.role};
           if(this.zone.spirit&&e.boss)e.cast=spiritBossCast(this.zone,e,this.player,e.cast);
+          else if(e.boss&&this.trial?.mode==="dungeon"&&this.trial.difficulty!=="normal"){
+            const nightmare=this.trial.difficulty==="nightmare";
+            e.cast=spiritBossCast({...this.zone,bossCast:{name:nightmare?"Vạn Kiếm Huyền Trận":"Huyền Giáp Kiếm Trận",color:nightmare?"#db9cff":"#f6c98d",radius:nightmare?56:45,pattern:nightmare?"orbit":"cross"}},e,this.player,e.cast);
+          }
         }
       } else {
         const home=Math.hypot(e.homeX-e.x,e.homeY-e.y);
@@ -2121,18 +2151,9 @@ export class GameWorld {
       tr.spawnTimer -= dt;
       tr.flash = Math.max(0, (tr.flash || 0) - dt * 2.6);
       tr.scorch = (tr.scorch || []).filter((c) => { c.life -= dt; return c.life > 0; });
-      const fieldR = tr.fieldRadius || 210;
-      if (tr.spawnTimer <= 0) {
-        tr.spawnTimer = 0.62;
-        const ang = Math.random() * Math.PI * 2;
-        const dist = Math.pow(Math.random(), 0.72) * fieldR * 0.78;
-        tr.strikes.push({
-          x: Math.max(40, Math.min(this.zone.w - 40, this.player.x + Math.cos(ang) * dist)),
-          y: Math.max(60, Math.min(this.zone.h - 40, this.player.y + Math.sin(ang) * dist)),
-          delay: 0.92,
-          totalDelay: 0.92,
-          radius: 56
-        });
+      if(tr.timer>0&&tr.spawnTimer<=0){
+        tr.spawnTimer=tr.interval;const phase=tr.phase;tr.strikes.push(...strikeVolley(tr,this.player,this.zone));
+        if(phase!==tr.phase)this.spawnText(this.player.x,this.player.y-58,`Lôi kiếp đợt ${tr.phase}/3`,'#e8cbff',true);
       }
       for (let i = tr.strikes.length - 1; i >= 0; i--) {
         const s = tr.strikes[i];
@@ -2150,11 +2171,12 @@ export class GameWorld {
 
           // 1) Strike Player if inside bolt radius and not dodging
           if (this.player.invuln <= 0 && Math.hypot(this.player.x - s.x, this.player.y - s.y) < s.radius) {
-            const dmg = Math.round(st.maxHp * 0.22 * tr.shield);
+            tr.hits++;
+            const dmg = Math.round(st.maxHp * tr.damage * tr.shield);
             this.player.hp -= dmg;
             this.spawnText(this.player.x, this.player.y - 34, `Thiên Lôi -${dmg}`, '#ff6363');
             if (this.player.hp <= 0) {
-              this.tribulation = null;
+              this.cancelTribulation();
               this.player.hp = st.maxHp;
               this.returnToVillage();
               this.onAlert('Độ Kiếp thất bại! Hãy rèn luyện thêm hoặc luyện Trúc Cơ Đan.');
@@ -2187,9 +2209,10 @@ export class GameWorld {
           tr.strikes.splice(i, 1);
         }
       }
-      if (this.tribulation && tr.timer <= 0) {
-        this.tribulation = null;
-        this.completeBreakthrough();
+      if (this.tribulation && tr.timer <= 0 && !tr.strikes.length) {
+        const result=finishTribulation(this.profile,tr,this.player.hp>0&&this.player.defeatTimer<=0);this.tribulation=null;
+        if(result?.success){this.completeBreakthrough();this.onLootLog(`Thiên Kiếp: ${result.grade}/3 sao · +${result.dust} Linh Tinh`);}
+        else saveProfile(this.profile);
       }
     }
 
@@ -2893,6 +2916,7 @@ export class GameWorld {
           ? 1 - (this.player.defeatTimer / (this.player.defeatDuration || 1.65))
           : 0;
         drawSectCompanions(ctx, this);
+    drawPet(ctx,this);
         drawCharacterSprite(ctx, this.player.x, this.player.y, {
           hat: this.profile.hat,
           robe: this.profile.robe,

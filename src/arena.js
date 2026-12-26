@@ -1,5 +1,5 @@
 // Làng Thê Hà full-map & 2x3 NPC sheet loader + Đấu Lôi Đài 1v1 (Arena) system
-import { WEAPONS, REALMS, GEAR_SLOTS } from './data.js';
+import { WEAPONS, REALMS, GEAR_SLOTS, rollGear } from './data.js';
 import { computeStats, saveProfile } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { getWeaponArtUrl } from './itemArt.js';
@@ -591,25 +591,11 @@ export const ARENA_SHOP_ITEMS = [
 ];
 
 function createArenaGearReward(profile) {
-  const slots = Object.keys(GEAR_SLOTS);
-  const slot = slots[Math.floor(Math.random() * slots.length)];
-  const rar = Math.random() > 0.65 ? 4 : 3;
-  const rarName = rar === 4 ? 'Địa Giai' : 'Huyền Giai';
-  const tier = Math.max(1, Math.min(6, Math.floor((profile.realmIdx || 0) / 3) + 1));
-  const slotMeta = GEAR_SLOTS[slot];
-  const base = tier * 18 + rar * 12;
-  const stats = slot === 'weapon' ? { atk: base, crit: rar === 4 ? 6 : 3 } : { hp: base * 5, def: Math.round(base * 0.45) };
-  return {
-    uid: `arena_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
-    name: `${rarName} ${slotMeta.name} · Lôi Đài`,
-    slot,
-    slotName: slotMeta.name,
-    rarityIdx: rar,
-    rarityName: rarName,
-    tier,
-    weaponId: slot === 'weapon' ? profile.weaponId : undefined,
-    stats
-  };
+  const rar=Math.random()>.65?4:3;
+  const gear=rollGear(Math.max(1,(profile.realmIdx||0)+1),rar);
+  if(gear.slot==='weapon')gear.weaponType=profile.weaponId||'sword';
+  gear.name += ' · Lôi Đài';
+  return gear;
 }
 
 export function buyArenaReward(profile, rewardId) {
@@ -649,6 +635,7 @@ export function renderArenaModal({ world, bodyEl, titleEl, closeModal, onRefresh
   const draw = () => {
     bodyEl._arenaTab = tab;
     bodyEl.innerHTML = `
+    <div class="ui-card ui-row"><div><b>Lôi Đài mô phỏng</b><small style="display:block">Đấu AI luyện tập. Đấu đạo hữu thật tại Tiên Hội.</small></div><button type="button" id="arena-online" class="ui-btn-sm red">Luận Kiếm Online</button></div>
       <div class="arena-modal">
         <div class="arena-stats-bar">
           <div><small>Thứ hạng</small><b>#${a.arenaRank}</b></div>
@@ -703,7 +690,8 @@ export function renderArenaModal({ world, bodyEl, titleEl, closeModal, onRefresh
     bodyEl.querySelectorAll('[data-atab]').forEach((btn) => {
       btn.onclick = () => { tab = btn.dataset.atab; draw(); };
     });
-    bodyEl.querySelector('#arena-refresh')?.addEventListener('click', () => {
+    bodyEl.querySelector('#arena-online')?.addEventListener('click',()=>{world._onlineTab='duel';world.onOpenModal('online');});
+  bodyEl.querySelector('#arena-refresh')?.addEventListener('click', () => {
       a.opponents = generateArenaOpponents(p);
       saveProfile(p);
       draw();

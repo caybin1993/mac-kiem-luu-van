@@ -24,6 +24,7 @@ for(let wave=0;wave<3;wave++){
  if(wave<2){for(let i=0;i<40;i++)w.update(.05);assert.equal(w.trial.wave,wave+1);assert(w.enemies.some(e=>!e.dead));}
 }
 assert.equal(w.trial,null);assert.equal(p.jade,initialJade+160);assert.equal(p.dungeonClears,1);
+assert.equal(p.chronicle.weekly.progress.dungeon,1);assert.equal(Object.keys(p.chronicle.codex).length,0,'trial kills must not enter wild bestiary');
 w.startDungeon();const e=w.enemies[0];w.player.x=e.x+20;w.player.y=e.y;w.update(.05);assert(e.cast);let hp=w.player.hp;w.player.invuln=2;for(let i=0;i<12;i++)w.update(.05);assert(w.player.hp>=hp);w.render();
 w.returnToVillage();assert.equal(w.zone.id,'village');assert.equal(w.combo,0);assert.equal(w.drops.length,0);
 console.log('PASS: zone loads, new map links, render fallback, dungeon waves, rewards, dodge invulnerability, return to village');
@@ -35,6 +36,8 @@ const before=p.kills;
 let maxUpdate=0;let stagnant=0;let prev={x:w.player.x,y:w.player.y};
 for(let i=0;i<2400;i++){let t=Date.now();w.update(.05);maxUpdate=Math.max(maxUpdate,Date.now()-t);if(i%100===0){if(Math.hypot(w.player.x-prev.x,w.player.y-prev.y)<20)stagnant++;prev={x:w.player.x,y:w.player.y};}}
 assert(p.kills>before,'auto hunter should kill mobs');
+assert(Object.values(p.chronicle.codex).some(r=>r.kills>0),'actual world kills should fill bestiary');
+assert(p.chronicle.weekly.progress.kills>0,'actual world kills should fill weekly progress');
 console.log('PASS: obstacle route, 120s auto-hunt, '+(p.kills-before)+' kills; longest update '+maxUpdate+'ms');
 assert.equal(data.MOUNTS.length,10);
 const swords=cache.get(path.resolve('src/flightSwords.js')).namespace;
@@ -479,3 +482,12 @@ for(let i=0;i<90;i++)ew.update(.05);
 assert.equal(ep.items.frontierSeal,4);assert.equal(ew.zone.id,'bambooHollow');ew.toggleAutoHunt(false);assert(!ew.autoQuestMode);
 ew.damageEnemy(ew.enemies.find(e=>e.boss),1e12,state.computeStats(ep),true);assert.equal(ep.items.frontierSeal,6);ew.loadZone('saltDunes',true);assert.equal(ep.items.frontierSeal,8);
 console.log('PASS: auto-quest travel, real boss defeat and automatic crafting loot pickup');
+
+const kp=state.createDefaultProfile();kp.realmIdx=4;kp.xp=data.REALMS[4].xpCap;kp.items.breakthroughPill=1;
+const kw=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:kp,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
+kw.resize();kw.startBreakthrough();assert(kw.tribulation);assert.equal(kp.items.breakthroughPill,0);kw.loadZone('pine',true);assert.equal(kw.tribulation,null);assert.equal(kp.tribulationHistory.records[4].fails,1);assert.equal(kp.realmIdx,4);
+kw.returnToVillage();kw.startBreakthrough();assert(kw.tribulation);
+// Simulate repeated successful dodges, then allow every final warning to resolve.
+for(let i=0;i<300&&kw.tribulation;i++){kw.player.invuln=2;kw.update(.05);}
+assert.equal(kp.realmIdx,5);assert.equal(kp.tribulationHistory.records[4].clears,1);assert.equal(kp.tribulationHistory.records[4].best,3);assert(kp.forge.dust>0);assert.equal(kp.xp,0);
+console.log('PASS: actual three-phase world tribulation, portal cancellation, successful survival, one-time forge reward and realm advance');
