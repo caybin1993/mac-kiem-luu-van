@@ -704,15 +704,20 @@ function startGame(profile) {
           if (world) world.otherPlayers = list;
         }).catch(() => {});
       }
-      if (world.zone && !world.zone.instance && now >= nextPresenceAt) {
+      if (world.zone && !world.zone.instance) {
         const moving = Math.hypot(world.player.vx || 0, world.player.vy || 0) > 8;
-        const curKey = `${world.zone.id}:${Math.round(world.player.x)}:${Math.round(world.player.y)}:${world.player._lastAtkAt || 0}`;
-        const changed = curKey !== lastSentPos;
-        if (changed || moving || now >= nextPresenceAt) {
-          lastSentPos = curKey;
-          syncOnlinePresence(world).catch(() => {});
+        const atkAt = world.player._lastAtkAt || 0;
+        const curKey = `${world.zone.id}:${Math.round(world.player.x)}:${Math.round(world.player.y)}:${atkAt}`;
+        const atkJustHappened = atkAt > (loop._lastPushedAtkAt || 0);
+        if (atkJustHappened || now >= nextPresenceAt) {
+          const changed = curKey !== lastSentPos;
+          if (atkJustHappened || changed || moving || now >= nextPresenceAt) {
+            lastSentPos = curKey;
+            loop._lastPushedAtkAt = atkAt;
+            syncOnlinePresence(world).catch(() => {});
+          }
+          nextPresenceAt = now + (moving || changed ? 260 : 2200);
         }
-        nextPresenceAt = now + (moving || changed ? 420 : 2400);
       }
     }
     world.render();

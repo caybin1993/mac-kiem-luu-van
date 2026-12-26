@@ -386,6 +386,11 @@ export async function syncOnlinePresence(world) {
       def: st.def || 20,
       lastAttackAt: world.player._lastAtkAt || 0,
       atkColor: world.player._lastAtkColor || '#79e8ff',
+      lastAtkAngle: Number.isFinite(world.player._lastAtkAngle) ? world.player._lastAtkAngle : (world.player.aimAngle || 0),
+      lastAtkKind: world.player._lastAtkKind || 'basic',
+      lastSkillName: world.player._lastSkillName || '',
+      lastSkillRadius: world.player._lastSkillRadius || 72,
+      lastSkillElem: world.player._lastSkillElem || '',
       eqSummary,
       updatedAt: Date.now()
     }, { merge: true });

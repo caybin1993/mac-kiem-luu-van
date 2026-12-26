@@ -1096,6 +1096,11 @@ export class GameWorld {
     sound.playWeaponAttack(st.weapon.id, 1.05);
 
     const ang = this.player.aimAngle;
+    this.player._lastAtkAngle = ang;
+    this.player._lastAtkKind = 'basic';
+    this.player._lastSkillName = '';
+    this.player._lastSkillRadius = st.weapon.range || 60;
+    this.player._lastSkillElem = st.weapon.elem || '';
     this.emitMountedFlightTrail(ang,280,false,true);
     this.emitWingPulse('attack',ang);
     if (st.weapon.range >= 140) {
@@ -1168,6 +1173,13 @@ export class GameWorld {
       this.setPlayerOrientation(Math.atan2(target.y - this.player.y, target.x - this.player.x), true);
     }
     const ang = this.player.aimAngle;
+    // Ghi lại hướng, màu & tên chiêu để người chơi khác thấy đúng hiệu ứng tung chiêu
+    this.player._lastAtkColor = skill.color || st.weapon?.color || '#79e8ff';
+    this.player._lastAtkAngle = ang;
+    this.player._lastAtkKind = 'skill';
+    this.player._lastSkillName = skill.name || '';
+    this.player._lastSkillRadius = skill.radius || 90;
+    this.player._lastSkillElem = st.weapon.elem || '';
     this.emitMountedFlightTrail(ang,380,true,true);
     this.emitWingPulse('ultimate',ang);
 
@@ -1971,6 +1983,26 @@ export class GameWorld {
     // Projectiles + trail sparks
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
+      if (pr.visualOnly) {
+        pr.x += (pr.vx || Math.cos(pr.angle || 0) * pr.speed) * dt;
+        pr.y += (pr.vy || Math.sin(pr.angle || 0) * pr.speed) * dt;
+        pr.life = (pr.life ?? 0.4) - dt;
+        if (Math.random() < 0.6) {
+          this.effects.push({
+            type: 'shard',
+            x: pr.x,
+            y: pr.y,
+            vx: (Math.random() - 0.5) * 24,
+            vy: (Math.random() - 0.5) * 24,
+            color: pr.color,
+            size: 3.2,
+            life: 0.18,
+            maxLife: 0.18
+          });
+        }
+        if (pr.life <= 0) this.projectiles.splice(i, 1);
+        continue;
+      }
       const target = this.enemies.find((e) => e.id === pr.targetId && !e.dead);
       if (!target) {
         this.projectiles.splice(i, 1);
@@ -2610,6 +2642,52 @@ export class GameWorld {
         if (fsRef) {
           fsRef._rx = drawX;
           fsRef._ry = drawY;
+        }
+        // Khi phát hiện người chơi khác vừa tung chiêu/đánh thường -> phát VFX thật ngay tại màn hình mình
+        this._remoteLastAtk ??= new Map();
+        const atkTs = op._fxAt || op.lastAttackAt || 0;
+        const prevAtkTs = this._remoteLastAtk.get(op.uid) || 0;
+        if (atkTs > prevAtkTs && atkTs > nowMs - 4000) {
+          this._remoteLastAtk.set(op.uid, atkTs);
+          const col = op._fxColor || op.atkColor || '#79e8ff';
+          const ang = Number.isFinite(op._fxAngle) ? op._fxAngle
+            : Number.isFinite(op.lastAtkAngle) ? op.lastAtkAngle
+            : (facing >= 0 ? 0 : Math.PI);
+          const kind = op._fxKind || op.lastAtkKind || 'basic';
+          const sName = op._fxName || op.lastSkillName || '';
+          const sRad = op._fxRadius || op.lastSkillRadius || 72;
+          if (kind === 'skill') {
+            this.effects.push({
+              type: 'impact',
+              x: drawX,
+              y: drawY - 8,
+              color: col,
+              radius: Math.min(110, Math.max(48, sRad * 0.65)),
+              life: 0.52,
+              maxLife: 0.52
+            });
+            this.spawnRing(drawX, drawY - 4, col, Math.min(82, Math.max(40, sRad * 0.5)));
+            this.spawnCrescent(drawX + Math.cos(ang) * 32, drawY - 8 + Math.sin(ang) * 32, ang, col, 46);
+            this.spawnBurstShards(drawX + Math.cos(ang) * 26, drawY - 8 + Math.sin(ang) * 26, col, 10, ang, 1.8);
+            this.projectiles.push({
+              visualOnly: true,
+              weaponId: op.weaponId || 'sword',
+              x: drawX + Math.cos(ang) * 16,
+              y: drawY - 10 + Math.sin(ang) * 12,
+              vx: Math.cos(ang) * 380,
+              vy: Math.sin(ang) * 380,
+              speed: 380,
+              dmg: 0,
+              color: col,
+              radius: 8,
+              angle: ang,
+              life: 0.42
+            });
+            if (sName) this.spawnText(drawX, drawY - 56, sName, col, true);
+          } else {
+            this.spawnCrescent(drawX + Math.cos(ang) * 28, drawY - 8 + Math.sin(ang) * 28, ang, col, 32);
+            this.spawnBurstShards(drawX + Math.cos(ang) * 24, drawY - 8 + Math.sin(ang) * 24, col, 6, ang, 1.35);
+          }
         }
         drawList.push({
           y: drawY,
