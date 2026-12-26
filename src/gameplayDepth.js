@@ -165,10 +165,9 @@ export function castDualSynergySkill(world, st) {
     if (e.dead) continue;
     const d = Math.hypot(e.x - world.player.x, e.y - world.player.y);
     if (d <= 185) {
-      e.hp = Math.max(0, e.hp - dmgBase);
-      e.hitFlash = 0.25;
-      world.spawnText?.(e.x, e.y - 26, `Hợp Kích -${dmgBase}`, '#ffe082', true);
-      if (e.hp <= 0) world.killEnemy?.(e);
+      if (typeof world.damageEnemy === 'function') world.damageEnemy(e, dmgBase, st, true);
+      else { e.hp = Math.max(0, e.hp - dmgBase); e.hitFlash = 0.25; }
+      world.spawnText?.(e.x, e.y - 26, `Hợp Kích`, '#ffe082', true);
       hits++;
     }
   }
@@ -191,10 +190,9 @@ export function castMountActiveSkill(world, st) {
   for (const e of world.enemies) {
     if (e.dead) continue;
     if (Math.hypot(e.x - world.player.x, e.y - world.player.y) <= 170) {
-      e.hp = Math.max(0, e.hp - dmg);
-      e.hitFlash = 0.2;
-      world.spawnText?.(e.x, e.y - 22, `Vạn Kiếm -${dmg}`, '#88f2ff', true);
-      if (e.hp <= 0) world.killEnemy?.(e);
+      if (typeof world.damageEnemy === 'function') world.damageEnemy(e, dmg, st, true);
+      else { e.hp = Math.max(0, e.hp - dmg); e.hitFlash = 0.2; }
+      world.spawnText?.(e.x, e.y - 22, `Vạn Kiếm`, '#88f2ff', true);
     }
   }
   world.spawnText?.(world.player.x, world.player.y - 42, 'Vạn Kiếm Trảm!', '#88f2ff', true);
@@ -229,7 +227,7 @@ const SECT_COLORS = {
 };
 
 export function tickSectCompanions(world, st, dt) {
-  const sectId = world.profile?.sect?.sectId;
+  const sectId = world.profile?.sect?.id || world.profile?.sect?.sectId;
   if (!sectId) {
     world._companions = [];
     return;
@@ -263,8 +261,8 @@ export function tickSectCompanions(world, st, dt) {
       if (target) {
         c.cd = 1.9;
         const dmg = Math.max(6, Math.round(st.atk * 0.25));
-        target.hp = Math.max(0, target.hp - dmg);
-        target.hitFlash = 0.12;
+        if (typeof world.damageEnemy === 'function') world.damageEnemy(target, dmg, st, false);
+        else { target.hp = Math.max(0, target.hp - dmg); target.hitFlash = 0.12; }
         world.effects.push({
           type: 'proj',
           x: c.x, y: c.y,
@@ -272,8 +270,6 @@ export function tickSectCompanions(world, st, dt) {
           vx: (target.x - c.x) * 4, vy: (target.y - c.y) * 4,
           color: c.color, life: 0.22, maxLife: 0.22
         });
-        world.spawnText?.(target.x, target.y - 18, `-${dmg}`, c.color, false);
-        if (target.hp <= 0) world.killEnemy?.(target);
       }
     }
   });
