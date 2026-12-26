@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {nextSparkDuel} from '../src/sparkOnline.js';
+const initial=()=>({players:['a','b'],hp:[100,100],mp:[3,3],guard:[false,false],turn:0,round:0,status:'active',winner:'',lastMove:'',lastDamage:0});
+const move=(d,u,k)=>Object.assign({},d,nextSparkDuel(d,u,k));
+let d=initial();
+assert.throws(()=>move(d,'b','strike'));
+assert.throws(()=>move(d,'a','spam'));
+d=move(d,'a','guard');assert.equal(d.mp[0],5);assert.equal(d.guard[0],true);
+d=move(d,'b','spell');assert.equal(d.hp[0],89);assert.equal(d.guard[0],false);assert.equal(d.mp[1],0);
+d=move(d,'a','spell');assert.equal(d.hp[1],70);assert.equal(d.mp[0],2);
+assert.throws(()=>move(d,'b','spell'));
+d=move(d,'b','strike');assert.equal(d.hp[0],73);assert.equal(d.mp[1],1);
+d={...d,hp:[73,10],mp:[3,1]};d=move(d,'a','strike');assert.equal(d.status,'done');assert.equal(d.winner,'a');assert.equal(d.hp[1],0);assert.throws(()=>move(d,'b','strike'));
+d={...initial(),round:39};d=move(d,'a','guard');assert.equal(d.status,'draw');assert.equal(d.winner,'');
+console.log('Spark duel transitions: PASS (12+ assertions)');

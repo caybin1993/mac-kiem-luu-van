@@ -1,5 +1,6 @@
 import { petExperience, tickPet, drawPet, normalizeDepth, DUNGEON_MODES } from './cultivationDepth.js';
 import { recordChronicleKill, recordChronicleActivity } from './chronicle.js';
+import { evolvedSkill, recordManualBoss, recordLineageClear, MANUALS } from './inheritance.js';
 import { beginTribulation, finishTribulation, strikeVolley } from './forgeTribulation.js';
 import { eventRates } from './gameOps.js';
 import { drawFrontierAmbience,drawFrontierBossAura,frontierBody } from './frontierVisuals.js';
@@ -1418,10 +1419,11 @@ export class GameWorld {
     this.player.meditating = false;
 
     const st = computeStats(this.profile);
-    const skill = skillAtSlot(this.profile,hudSlot);
+    let skill = skillAtSlot(this.profile,hudSlot);
     if (!skill) return;
     const slotIdx=st.weapon.skills.findIndex(s=>s.id===skill.id);
     if (!skillUnlocked(this.profile,skill)) { this.onAlert("Cần "+skillRequirement(skill)); return; }
+    skill=evolvedSkill(this.profile,skill,st.weapon.id);
     if (this.getSkillCooldown(skill.id) > 0) return;
     if (this.player.mp < skill.mp) {
       this.spawnText(this.player.x, this.player.y - 26, 'Thiếu Linh Lực', '#73c6ff');
@@ -1748,6 +1750,8 @@ export class GameWorld {
       if(!this.trial&&!this.arenaMatch) {
         const discovery=recordChronicleKill(this.profile,this.zone,e,Date.now(),st.cp);
         if(discovery?.first)this.onLootLog(`Yêu Phổ: ${discovery.entry.name}`);
+        const wid=st.weapon.id,n=recordManualBoss(this.profile,this.zone,e,Date.now(),wid);
+        if(n)this.onLootLog(`+${n} Tàn trang · ${MANUALS[wid].name}`);
       }
       if(!this.arenaMatch&&petExperience(this.profile,e.boss))this.onLootLog("Linh Sủng tăng cấp!");
       if(this.zone.frontier){this.profile.beastKills ||= {};this.profile.beastKills[e.kind]=(this.profile.beastKills[e.kind]||0)+1;}
@@ -1838,6 +1842,7 @@ export class GameWorld {
             this.profile.items.sand = (this.profile.items.sand||0)+DUNGEON.reward.sand*mult;
             this.profile.dungeonClears = (this.profile.dungeonClears||0)+1;
             recordChronicleActivity(this.profile,'dungeon',1,Date.now(),st.cp);
+            if(recordLineageClear(this.profile,'dungeon'))this.onLootLog('+1 Ấn Truyền Thừa · Cổ Mộ');
             this.autoHunt = false;
             this.trial = null;
             saveProfile(this.profile);
@@ -1861,6 +1866,7 @@ export class GameWorld {
           this.onAlert(`Vượt Trấn Ma Tháp Tầng ${cleared}! (+1 Huyền Thiết, hồi 30% Sinh/Linh Lực)`);
         } else if (this.trial.mode === 'worldboss') {
           recordChronicleActivity(this.profile,'worldboss',1,Date.now(),st.cp);
+          if(recordLineageClear(this.profile,'worldboss'))this.onLootLog('+1 Ấn Truyền Thừa · Yêu Vương');
           this.profile.items.iron = (this.profile.items.iron || 0) + 3;
           this.profile.items.sand = (this.profile.items.sand || 0) + 2;
           this.trial = null;

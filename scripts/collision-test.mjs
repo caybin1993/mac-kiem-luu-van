@@ -94,12 +94,10 @@ assert(gfield.free({x:1590,y:355}),'pavilion stairs are walkable');
 walkPortal(w.zone.portals.find(p=>p.target==='village'),'village');assert(w.terrainField().free(w.player));assert(Math.hypot(w.player.x-v.x,w.player.y-v.y)>28,'return must not immediately re-enter gate');
 console.log('PASS: actual walk through both village/garden gates, all 12 plots clickable/reachable, bridge & pavilion stairs, safe return');
 
-// The four bridges on the village illustration remain traversable, including
-// the north/south stairs to the central stone plaza.
-w.loadZone('village',true);const vf=w.terrainField(),tw=600,th=Math.ceil((2100+160)/3),ty=th-80;
-const tile=(x,y)=>({x:tw+x*tw/864,y:ty+y*th/1152});
-for(const [a,b] of [[[432,245],[432,402]],[[432,817],[432,962]],[[50,575],[220,575]],[[644,575],[814,575]]]){
- assert(vf.clear(tile(...a),tile(...b)),'village bridge blocked');
+// New village illustration is 1800x1800, not the old tiled 864x1152 art.
+w.loadZone('village',true);const vf=w.terrainField();
+for(const [a,b] of [[{x:110,y:900},{x:300,y:900}],[{x:1500,y:900},{x:1690,y:900}],[{x:900,y:115},{x:900,y:700}],[{x:900,y:1170},{x:900,y:1680}]]){
+ assert(vf.clear(a,b),'village bridge or central approach blocked');
 }
 // Existing map routes remain possible from their initial spawn to every portal.
 const allZones=Object.values(ns('data').ZONES);let count=0,portals=0;
@@ -109,4 +107,4 @@ for(const z of allZones){
  for(const p of w.zone.portals){assert(field.free(p),`${z.id} blocked portal ${p.target}`);assert(n.plan(w.player,p).length,`${z.id} inaccessible portal ${p.target}`);portals++;}
  for(const origin of allZones)for(const p of origin.portals)if(p.target===z.id){const arrival=field.nearest({x:p.tx,y:p.ty});assert(arrival&&field.free(arrival),`invalid arrival ${origin.id} -> ${z.id}`);}
 }
-console.log(`PASS: four village bridges, legal arrival points and ${portals} portal routes in ${count} maps`);
+console.log(`PASS: both village bridges and central approaches, legal arrival points and ${portals} portal routes in ${count} maps`);

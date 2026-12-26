@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
-title Van Binh Van Dao - 3.9.3 Collision - Navigation
-echo Khoi dong game phien ban 3.9.3 tai http://127.0.0.1:4271
+title Mac Kiem Luu Van - 4.2 Local Test
+echo Khoi dong ban thu nghiem 4.2 tai http://127.0.0.1:4271
 where node >nul 2>&1
 if errorlevel 1 (
   echo Can cai Node.js de chay game.

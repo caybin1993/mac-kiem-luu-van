@@ -45,7 +45,8 @@ service cloud.firestore {
     function uid() { return request.auth.uid; }
     // Operator roles are provisioned only from the trusted Firebase Console/Admin SDK.
     function gameOperator() {
-      return signed() && get(/databases/$(database)/documents/gameAdmins/$(request.auth.uid)).data.enabled == true;
+      return signed() && ((exists(/databases/$(database)/documents/gameAdmins/$(uid())) && get(/databases/$(database)/documents/gameAdmins/$(uid())).data.enabled == true)
+        || (exists(/databases/$(database)/documents/admins/$(uid())) && get(/databases/$(database)/documents/admins/$(uid())).data.enabled == true));
     }
     function opsStamp(d) { return d.updatedBy == uid() && d.updatedAt == request.time; }
     match /gameAdmins/{adminUid} {
@@ -75,7 +76,7 @@ service cloud.firestore {
         && (request.resource.data.type != 'announcement' || request.resource.data.multiplier == 100)
         && request.resource.data.enabled is bool
         && request.resource.data.start is int && request.resource.data.end is int && request.resource.data.start > 0
-        && request.resource.data.end > request.resource.data.start && request.resource.data.end - request.resource.data.start <= 2592000000
+        && request.resource.data.end > request.resource.data.start && request.resource.data.end <= 4102444800000 && request.resource.data.end - request.resource.data.start <= 2592000000
         && opsStamp(request.resource.data);
       allow delete: if gameOperator();
     }
@@ -191,10 +192,7 @@ service cloud.firestore {
 
     // ===== Online & Vận Hành v2 Collections =====
     function isAdmin() {
-      return signed() && (
-        get(/databases/$(database)/documents/admins/$(uid())).data.enabled == true ||
-        get(/databases/$(database)/documents/gameAdmins/$(uid())).data.enabled == true
-      );
+      return gameOperator();
     }
     match /admins/{adminUid} {
       allow get: if signed() && uid() == adminUid;

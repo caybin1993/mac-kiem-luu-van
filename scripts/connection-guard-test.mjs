@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {withConnectionTimeout,isConnectionFailure} from '../src/connectionGuard.js';
+import {enterLocalOfflineMode,isLocalOfflineMode,isFirebaseConfigured,isRtdbConfigured} from '../src/firebaseConfig.js';
+assert.equal(await withConnectionTimeout(Promise.resolve('ok'),100),'ok');
+await assert.rejects(withConnectionTimeout(new Promise(()=>{}),10,'Test'),e=>e.code==='connection-timeout'&&isConnectionFailure(e));
+assert.equal(isConnectionFailure({code:'permission-denied'}),false);
+assert.equal(isConnectionFailure({code:'unavailable'}),true);
+assert.equal(enterLocalOfflineMode({hostname:'play.example.com'}),false);assert.equal(isLocalOfflineMode(),false);
+assert.equal(enterLocalOfflineMode({hostname:'127.0.0.1'}),true);assert.equal(isLocalOfflineMode(),true);assert.equal(isFirebaseConfigured(),false);assert.equal(isRtdbConfigured(),false);
+console.log('PASS: connection timeout, failure classification, localhost-only offline flag, disconnected Firestore and RTDB.');

@@ -1,5 +1,6 @@
 import { REALMS, WEAPONS, ZONES, MOUNTS, WINGS, rollGear } from './data.js';
 import { computeStats, saveProfile, isAdminTestMode, isAdminPanelAllowed, resetAdminTestSave } from './state.js';
+import { ensureInheritance, MANUALS } from './inheritance.js';
 
 const bounded=(n,min,max,fallback)=>Number.isFinite(Number(n))?Math.max(min,Math.min(max,Math.floor(Number(n)))):fallback;
 const option=(value,label,current)=>`<option value="${value}" ${String(value)===String(current)?'selected':''}>${label}</option>`;
@@ -14,6 +15,10 @@ export function clearTestCooldowns(world){world.clearSkillCooldowns();world.play
 export function applyAdminPatch(world,patch){
  if(!isAdminPanelAllowed())return false;
  const p=world.profile;
+ if(patch.inheritanceMaterials){
+  if(!isAdminTestMode())return false;
+  const s=ensureInheritance(p);for(const id of Object.keys(MANUALS))s.fragments[id]=Math.max(50,s.fragments[id]||0);s.seals=Math.max(50,s.seals);p.nguyenBao=Math.max(p.nguyenBao||0,50000);
+ }
  if(patch.realm!==undefined)p.realmIdx=bounded(patch.realm,0,REALMS.length-1,p.realmIdx);
  if(patch.xp!==undefined)p.xp=bounded(patch.xp,0,REALMS[p.realmIdx].xpCap,0);
  else if(patch.realm!==undefined)p.xp=Math.min(p.xp,REALMS[p.realmIdx].xpCap);
@@ -69,6 +74,12 @@ export function renderAdminPanel({world,bodyEl,titleEl,closeModal,onRefreshHud})
  const $=s=>bodyEl.querySelector(s),value=s=>$(s).value;
  const refresh=msg=>{const scroll=bodyEl.scrollTop;renderAdminPanel({world,bodyEl,titleEl,closeModal,onRefreshHud});bodyEl.scrollTop=scroll;bodyEl.querySelector('#ad-feedback').textContent=msg;onRefreshHud?.();};
  const run=(patch,msg)=>{if(applyAdminPatch(world,patch))refresh(msg);};
+ if(isAdminTestMode()){
+  const section=document.createElement('section');section.className='admin-section';section.innerHTML='<h3>Bí Tịch & Truyền Thừa</h3><div class="admin-actions"><button id="ad-inheritance">Nhận 50 tàn trang mỗi loại + 50 ấn (test)</button><button id="ad-inheritance-open">Mở Tàng Kinh Các</button></div>';
+  bodyEl.querySelector('.admin-test-panel').append(section);
+  $('#ad-inheritance').onclick=()=>run({inheritanceMaterials:true},'Đã cấp nguyên liệu trên hồ sơ test local.');
+  $('#ad-inheritance-open').onclick=()=>{world._cultSubTab='inheritance';world.onOpenModal('cultivation');};
+ }
  $('#ad-realm').addEventListener('change',()=>{$('#ad-xp').max=REALMS[Number(value('#ad-realm'))].xpCap;$('#ad-xp').value=0;});
  $('#ad-weapon').addEventListener('change',()=>{$('#ad-mastery').value=String(p.mastery[value('#ad-weapon')]?.level||1);});
  $('#ad-apply').onclick=()=>run({realm:value('#ad-realm'),xp:value('#ad-xp'),jade:value('#ad-jade'),nguyenBao:value('#ad-nb'),weapon:value('#ad-weapon'),mastery:value('#ad-mastery'),allMastery:$('#ad-all-mastery').checked,tower:value('#ad-tower')},'Đã áp dụng các chỉ số thử nghiệm.');

@@ -28,6 +28,7 @@ export function castAdvanced(world, st, skill, target, angle) {
     if(validTarget&&hits.includes(validTarget))hits=[validTarget,...hits.filter(e=>e!==validTarget)];
   }
   const points=hits.map(e=>({x:e.x,y:e.y-10}));
+  const primary=hits.includes(validTarget)?validTarget:hits.reduce((best,e)=>!best||dist(e)<dist(best)?e:best,null);
   const phases=skill.legend===4?[[0,.52],[.85,.26],[1.55,.22]]:skill.legend===2?[[0,.67],[.70,.33]]:[[0,1]];
   const pending=[];
   let drain=0;
@@ -35,7 +36,7 @@ export function castAdvanced(world, st, skill, target, angle) {
     if(e.dead)continue;
     if(skill.slow)e.slowTimer=Math.max(e.slowTimer||0,skill.slow);
     const before=e.hp, factor=form==='chain'?Math.max(.58,1-i*.1):1;
-    const raw=st.atk*st.skillDmgMult*skill.power*factor;
+    const raw=st.atk*st.skillDmgMult*skill.power*factor*(e===primary?1+(skill.primaryBonus||0):1);
     world.damageEnemy(e,raw*phases[0][1],st,true);
     if(!e.dead)pending.push({enemy:e,raw});
     drain+=Math.max(0,before-e.hp)*(skill.leech||0);
@@ -47,8 +48,8 @@ export function castAdvanced(world, st, skill, target, angle) {
   if(skill.guard)p.invuln=Math.max(p.invuln||0,skill.guard);
   const heal=Math.min(st.maxHp-p.hp,Math.round(st.maxHp*(skill.healPct||0)+Math.min(st.maxHp*.28,drain)));
   if(heal>0){p.hp+=heal;world.spawnText(cx,cy-35,'+'+heal,'#79ffd3');}
-  enqueueSkillVfx(world,makeSkillVfx({weapon:st.weapon.id,skill,slot:st.weapon.skills.indexOf(skill),sourceX:cx,sourceY:cy,x:tx,y:ty,angle,points,seed:Math.floor(world.time*911)+53,advanced:true}));
-  world.spawnText(cx,cy-54,skill.name,skill.color,true);
+  enqueueSkillVfx(world,makeSkillVfx({weapon:st.weapon.id,skill,slot:st.weapon.skills.findIndex(s=>s.id===skill.id),sourceX:cx,sourceY:cy,x:tx,y:ty,angle,points,seed:Math.floor(world.time*911)+53,advanced:true}));
+  world.spawnText(cx,cy-54,skill.manualName?`${skill.name} · ${skill.manualName}`:skill.name,skill.color,true);
   world.shake=Math.max(world.shake,skill.legend?Math.min(10,5+skill.legend):form==='guard'?2:5);
   return hits.length;
 }

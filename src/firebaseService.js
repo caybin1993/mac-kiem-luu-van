@@ -6,6 +6,7 @@ import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProf
 import { formatNumber } from './progressionFeedback.js';
 import { WEAPONS, REALMS } from './data.js';
 import { normalizeOps } from './gameOps.js';
+import { withConnectionTimeout, isConnectionFailure } from './connectionGuard.js';
 
 const FB_VER = '10.12.5';
 const LOCAL_FRIENDS_KEY = 'mklv_local_friends_v1';
@@ -15,6 +16,7 @@ let _sdk = null;
 let _currentUser = null;
 let _sessionId = null;
 let _unsubSession = null;
+let _claimedUid = null;
 
 function getOrCreateSessionId() {
   if (!_sessionId) {
@@ -31,11 +33,16 @@ export async function claimActiveSession() {
   const u = sdk?.auth?.currentUser;
   if (!sdk || !u) return null;
   const sid = getOrCreateSessionId();
+  if(_claimedUid===u.uid)return sid;
   try {
-    await sdk.dbMod.setDoc(sdk.dbMod.doc(sdk.db, 'players', u.uid), {
-      activeSessionId: sid,
-      activeSessionAt: Date.now()
-    }, { merge: true });
+    // A transaction requires a live server; unlike setDoc it won't queue a new
+    // session claim while offline and later kick an unrelated live session.
+    const ref=sdk.dbMod.doc(sdk.db,'players',u.uid);
+    await withConnectionTimeout(sdk.dbMod.runTransaction(sdk.db,async tx=>{
+      await tx.get(ref);if(sdk.auth.currentUser?.uid!==u.uid)throw Error('Phiên đăng nhập đã thay đổi.');
+      tx.set(ref,{activeSessionId:sid,activeSessionAt:Date.now()},{merge:true});
+    },{maxAttempts:1}),7000,'Máy chủ phiên đăng nhập');
+    _claimedUid=u.uid;
     return sid;
   } catch {
     return null;
@@ -93,11 +100,11 @@ export function ensureLocalFriendCode(profile) {
 async function initFirebase() {
   if (!isFirebaseConfigured()) return null;
   if (_sdk) return _sdk;
-  const [appMod, authMod, dbMod] = await Promise.all([
+  const [appMod, authMod, dbMod] = await withConnectionTimeout(Promise.all([
     import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`),
     import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-auth.js`),
     import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore.js`)
-  ]);
+  ]),10000,'Firebase SDK');
   const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
   const auth = authMod.getAuth(app);
   const db = dbMod.getFirestore(app);
@@ -182,16 +189,29 @@ export async function checkFirebaseAdminStatus(uid) {
   if (!sdk || !sdk.auth?.currentUser || sdk.auth.currentUser.uid !== uid) {
     return { ok: false, reason: 'no-session' };
   }
-  let sawPermDenied = false;
-  for (const col of ['admins', 'gameAdmins']) {
+  const results=await Promise.all(['admins','gameAdmins'].map(async col=>{
     try {
-      const snap = await sdk.dbMod.getDoc(sdk.dbMod.doc(sdk.db, col, uid));
+      const snap = await withConnectionTimeout(sdk.dbMod.getDocFromServer(sdk.dbMod.doc(sdk.db,col,uid)),5000,'Kiểm tra quyền Admin');
       if (snap.exists() && snap.data()?.enabled === true) return { ok: true, col };
+      return {ok:false,reason:'missing-admin-doc'};
     } catch (err) {
-      if (String(err?.code || '').includes('permission-denied')) sawPermDenied = true;
+      return {ok:false,reason:isConnectionFailure(err)?'unavailable':String(err?.code||'').includes('permission-denied')?'permission-denied':'error'};
     }
-  }
-  return { ok: false, reason: sawPermDenied ? 'permission-denied' : 'missing-admin-doc' };
+  }));
+  return results.find(r=>r.ok)||results.find(r=>r.reason==='unavailable')||results.find(r=>r.reason==='permission-denied')||results[0];
+}
+
+// Only an existing Firebase Auth identity may open its own local account save.
+// This never grants admin and never falls back to another account's global save.
+export async function getAuthenticatedLocalProfile(){
+  if(!globalThis.location||!['localhost','127.0.0.1','[::1]','::1'].includes(location.hostname))return null;
+  try{
+    const sdk=await initFirebase();if(!sdk)return null;
+    if(typeof sdk.auth.authStateReady==='function')await withConnectionTimeout(sdk.auth.authStateReady(),5000,'Phiên đăng nhập');
+    const uid=sdk.auth.currentUser?.uid;if(!uid)return null;
+    const raw=loadAccountLocalProfile(uid);if(!raw||raw.cloudOwnerUid!==uid)return null;
+    return normalizeLoadedProfile(raw);
+  }catch{return null;}
 }
 
 export async function verifyFirebaseAdmin(uid) {
@@ -205,8 +225,9 @@ export async function loginAccount(email, password) {
   const sdk = await initFirebase();
   if (sdk) {
     try {
-      const cred = await sdk.authMod.signInWithEmailAndPassword(sdk.auth, normalized, password);
+      const cred = await withConnectionTimeout(sdk.authMod.signInWithEmailAndPassword(sdk.auth, normalized, password),12000,'Đăng nhập Firebase');
       _currentUser = cred.user;
+      _claimedUid=null;
       return { ok: true, msg: 'Đăng nhập thành công!', user: cred.user };
     } catch (err) {
       return { ok: false, msg: friendlyAuthError(err) };
@@ -229,6 +250,7 @@ export async function logoutAccount() {
     _unsubPresence = null;
   }
   _currentUser = null;
+  _claimedUid = null;
   try { localStorage.removeItem(LOCAL_ACC_KEY); sessionStorage.removeItem('mklv_is_admin'); } catch {}
   return { ok: true, msg: 'Đã đăng xuất.' };
 }
@@ -273,7 +295,7 @@ export async function loadCloudProfile() {
   try {
     const sdk=await initFirebase(),uid=sdk?.auth?.currentUser?.uid;
     if(!uid)return {ok:false,msg:'Chưa đăng nhập Firebase.'};
-    const snap=await sdk.dbMod.getDoc(sdk.dbMod.doc(sdk.db,'players',uid)),remote=snap.data();
+    const snap=await withConnectionTimeout(sdk.dbMod.getDocFromServer(sdk.dbMod.doc(sdk.db,'players',uid)),7000,'Tải nhân vật Cloud'),remote=snap.data();
     if(!remote?.profile)return {ok:false,missing:true,msg:'Chưa có nhân vật trên Cloud.'};
     const revision=Number(remote.revision)||0;
     const local=loadAccountLocalProfile(uid);
@@ -283,7 +305,7 @@ export async function loadCloudProfile() {
     if(!p)return {ok:false,msg:'Dữ liệu Cloud không hợp lệ.'};
     saveProfile(p);
     return {ok:true,profile:p,msg:recover?'Đã khôi phục tiến trình cục bộ chưa đồng bộ.':'Đã tải bản lưu từ Cloud!'};
-  }catch(err){return {ok:false,msg:err?.message||'Tải Cloud thất bại.'};}
+  }catch(err){return {ok:false,unavailable:isConnectionFailure(err),msg:err?.message||'Tải Cloud thất bại.'};}
 }
 // ===== Friends Helpers (Firestore + Local Demo Fallback) =====
 function readLocalFriends() {

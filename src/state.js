@@ -1,5 +1,6 @@
 import { normalizeDepth, depthBonuses, ADVANCED_RECIPES, useDepthItem } from './cultivationDepth.js';
 import { createChronicleState, normalizeChronicle } from './chronicle.js';
+import { createInheritanceState, normalizeInheritance, lineageBonus } from './inheritance.js';
 import { normalizeForge, normalizeTribulation, runeBonus } from './forgeTribulation.js';
 import { computeGearSetBonuses, playEnhanceMilestoneFx } from './gameplayDepth.js';
 import {
@@ -149,6 +150,7 @@ export function createDefaultProfile(custom = {}) {
     kills: 0,
     beastKills: {},
     chronicle: createChronicleState(),
+    inheritance: createInheritanceState(),
     forge: {dust:0,runes:{}},
     tribulationHistory: {records:{},active:null},
     autoPotion: true,
@@ -310,6 +312,7 @@ export function normalizeLoadedProfile(p) {
     p.questProgress=Math.max(0,Math.min((QUEST_CHAIN[p.questIdx]?.goal||1)-1,Math.floor(Number(p.questProgress)||0)));
     if(p.equipPromptAutoDismiss===undefined)p.equipPromptAutoDismiss=true;
     normalizeChronicle(p);
+    normalizeInheritance(p);
     normalizeForge(p);
     normalizeTribulation(p,true);
     return p;
@@ -532,8 +535,13 @@ export function computeStats(profile) {
   if(rune.atk)atk=Math.round(atk*(1+rune.atk));
   if(rune.hp)maxHp=Math.round(maxHp*(1+rune.hp));
   if(rune.def)def=Math.round(def*(1+rune.def));
-  const finalCrit = Math.min(isAdminPanelAllowed() ? 100 : 80, cappedCrit + (setBonus.critAdd || 0));
-  const finalSkillDmgMult = skillDmgMult + (setBonus.skillDmgAdd || 0);
+  const lineage=lineageBonus(profile);
+  if(lineage.atk)atk=Math.round(atk*(1+lineage.atk));
+  if(lineage.hp)maxHp=Math.round(maxHp*(1+lineage.hp));
+  if(lineage.mp)maxMp=Math.round(maxMp*(1+lineage.mp));
+  if(lineage.def)def=Math.round(def*(1+lineage.def));
+  const finalCrit = Math.min(isAdminPanelAllowed() ? 100 : 80, cappedCrit + (setBonus.critAdd || 0) + (lineage.crit||0));
+  const finalSkillDmgMult = skillDmgMult + (setBonus.skillDmgAdd || 0) + (lineage.skill||0);
 
   const baseCP = (atk * 8) + (maxHp * 0.9) + (def * 6) + (maxMp * 1.2);
   const pctCP =

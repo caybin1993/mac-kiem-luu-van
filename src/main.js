@@ -4,8 +4,9 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, checkFirebaseAdminStatus } from './firebaseService.js?v=20261226r';
-import { isRtdbConfigured } from './firebaseConfig.js';
+import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile } from './firebaseService.js?v=20261226t';
+import { isRtdbConfigured, enterLocalOfflineMode, isLocalOfflineMode } from './firebaseConfig.js';
+import { withConnectionTimeout } from './connectionGuard.js';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
@@ -14,10 +15,10 @@ import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226r';
+import { renderModalContent } from './modals.js?v=20261226s';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js?v=20261226r';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261226t';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -237,11 +238,38 @@ function initOnboarding() {
     authMsg.classList.toggle('is-err', isErr);
     authMsg.classList.remove('hidden');
   };
+  const localResume=$('#btn-local-resume'),authLocal=$('#btn-auth-local');
+  const resumeOffline=async()=>{
+    const p=await getAuthenticatedLocalProfile();
+    if(!p){showAuthMsg('Không tìm thấy bản lưu đúng tài khoản trên máy. Hãy kết nối lại máy chủ.',true);return;}
+    if(!enterLocalOfflineMode())return;
+    try{sessionStorage.removeItem('mklv_is_admin');}catch{}
+    titleScreen.classList.remove('creating-mode');
+    startGame(p);
+    showAlert('Chế độ ngoại tuyến: lưu trên máy, không kết nối máy chủ. Tải lại trang để chơi online.');
+  };
+  const offerOffline=async(msg)=>{
+    const p=await getAuthenticatedLocalProfile();
+    authLocal?.classList.toggle('hidden',!p);
+    showAuthMsg(p?`${msg} Có bản lưu đúng tài khoản trên máy; bạn có thể chơi ngoại tuyến.`:msg,true);
+  };
+  if(localResume&&!isAdminTestMode()){localResume.onclick=resumeOffline;getAuthenticatedLocalProfile().then(p=>localResume.classList.toggle('hidden',!p)).catch(()=>{});}
+  if(authLocal)authLocal.onclick=resumeOffline;
+  const localTest=$('#btn-local-test');
+  if(localTest&&isAdminTestMode()){
+    localTest.classList.remove('hidden');
+    localTest.onclick=()=>{
+      if(!enterLocalOfflineMode())return;
+      const p=loadProfile()||createDefaultProfile({name:'Admin Test',weapon:'sword'});
+      saveProfile(p);startGame(p);
+    };
+  }
   const openAuthWithMode = (mode) => {
     loginCard.classList.add('hidden');
     authCard?.classList.remove('hidden');
     titleScreen.classList.add('creating-mode');
     setAuthMode(mode);
+    authLocal?.classList.add('hidden');
   };
   $('#btn-open-login')?.addEventListener('click', () => openAuthWithMode('login'));
   $('#btn-open-register')?.addEventListener('click', () => openAuthWithMode('register'));
@@ -262,10 +290,11 @@ function initOnboarding() {
     if (authMode === 'register' && pass !== pass2) return showAuthMsg('Mật khẩu nhập lại không khớp.', true);
 
     authSubmit.disabled = true;
+    authLocal?.classList.add('hidden');
     showAuthMsg('Đang kết nối máy chủ Tiên Giới...');
     try {
       if (authMode === 'register') {
-        const res = await registerAccount(email, pass, null);
+        const res = await withConnectionTimeout(registerAccount(email, pass, null),15000,'Đăng ký Firebase');
         if (!res.ok) return showAuthMsg(res.msg, true);
         persistRememberedAccount(email);
         showAuthMsg('Đăng ký thành công! Mời tạo nhân vật mới...');
@@ -283,6 +312,8 @@ function initOnboarding() {
         const res = await loginAccount(email, pass);
         if (!res.ok) return showAuthMsg(res.msg, true);
         persistRememberedAccount(email);
+        try { sessionStorage.removeItem('mklv_is_admin'); } catch {}
+        showAuthMsg('Đã xác thực tài khoản. Đang kiểm tra quyền và tải nhân vật...');
         const admStatus = await checkFirebaseAdminStatus(res.user?.uid);
         if (admStatus.ok) {
           try { sessionStorage.setItem('mklv_is_admin', '1'); } catch {}
@@ -297,15 +328,17 @@ function initOnboarding() {
           return;
         }
         if (email.trim().toLowerCase() === 'admin' || email.trim().toLowerCase() === 'admin@mklv.game') {
-          const hint = admStatus.reason === 'permission-denied'
+          const hint = admStatus.reason === 'unavailable'?'Máy chủ không phản hồi kiểm tra quyền Admin. Hãy thử lại.':admStatus.reason === 'permission-denied'
             ? `Firestore Rules đang chặn đọc admins/${res.user?.uid}. Hãy Publish tab Rules theo firestore.rules!`
             : `Tài khoản admin đã đăng nhập nhưng chưa có document admins/${res.user?.uid} (enabled: true) trong Firestore.`;
           return showAuthMsg(hint, true);
         }
-        try { sessionStorage.removeItem('mklv_is_admin'); } catch {}
-        await claimActiveSession();
+        showAuthMsg('Đang tải nhân vật từ Cloud...');
         const cloud = await loadCloudProfile();
         if (cloud.ok && cloud.profile) {
+          showAuthMsg('Đang xác nhận phiên đăng nhập...');
+          const sid=await claimActiveSession();
+          if(!sid)return await offerOffline('Không thể xác nhận phiên chơi online.');
           showAuthMsg(cloud.msg || 'Đã đăng nhập & tải nhân vật từ Cloud!');
           setTimeout(() => {
             authCard?.classList.add('hidden');
@@ -313,7 +346,7 @@ function initOnboarding() {
             startGame(cloud.profile);
           }, 500);
         } else {
-          if (!cloud.missing) return showAuthMsg(cloud.msg || 'Không thể tải bản lưu.', true);
+          if (!cloud.missing) return await offerOffline(cloud.msg || 'Không thể tải bản lưu.');
           showAuthMsg('Tài khoản chưa có nhân vật — mời tạo mới!');
           setTimeout(() => {
             authCard?.classList.add('hidden');
@@ -325,7 +358,7 @@ function initOnboarding() {
         }
       }
     } catch (err) {
-      showAuthMsg(err?.message || "Không thể kết nối máy chủ.", true);
+      await offerOffline(err?.message || 'Không thể kết nối máy chủ.');
     } finally {
       authSubmit.disabled = false;
     }
@@ -635,6 +668,7 @@ function syncHud() {
 
 function openModal(type) {
   if (!world) return;
+  if(isLocalOfflineMode()&&['online','chat','friends','mail','welfare','rank','worldBoss','serverEvents','giftcode','feedback'].includes(type)){showAlert('Chức năng này cần kết nối máy chủ.');return;}
   if(type==='admin'&&!isAdminUnlocked())return;
   if(type==='bag') {world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';world._bagSearch='';}
   activeModalType = type;
@@ -665,6 +699,10 @@ function startGame(profile) {
   titleScreen.classList.remove('active');
   titleScreen.classList.add('hidden');
   gameScreen.classList.remove('hidden');
+  if(isLocalOfflineMode()){
+    $('#hud-player-name')?.setAttribute('title','Chế độ ngoại tuyến · lưu trên máy');
+    ['btn-hud-mail','btn-hud-welfare','btn-hud-rank','btn-hud-boss','btn-hud-chat','mini-chat-open'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+  }
 
   world = new GameWorld({
     canvas: $('#world-canvas'),
@@ -680,7 +718,7 @@ function startGame(profile) {
   // The localhost draft is only consumed by the isolated Admin Test save.
   let nextOps=0,opsPending=false,opsSignature='';
   const refreshOps=async()=>{if(opsPending)return;opsPending=true;try{
-    const data=isAdminTestMode()?loadLocalOps():await fetchPublishedGameOps();
+    const data=isLocalOfflineMode()?null:isAdminPanelAllowed()?(canUseAdminTest()?loadLocalOps():null):await fetchPublishedGameOps();
     if(!data||!world)return;world.gameOps=data;
     const events=activeEvents(data),rates=eventRates(data),signature=JSON.stringify([data.settings.notice,data.settings.status,events.map(e=>e.id),rates]);
     if(signature!==opsSignature){opsSignature=signature;if(data.settings.notice)pushLootLog(data.settings.notice);if(data.settings.status==='maintenance')pushLootLog('Máy chủ: thông báo bảo trì');for(const e of events.slice(0,3))pushLootLog('Sự kiện: '+e.title);}
@@ -716,7 +754,7 @@ function startGame(profile) {
   let nextCloudAt = performance.now() + 90000;
   let cloudPending = false;
   const flushCloud = async () => {
-    if (cloudPending || isAdminPanelAllowed() || !world?.profile?.cloudOwnerUid) return;
+    if (cloudPending || isAdminPanelAllowed() || isLocalOfflineMode() || !world?.profile?.cloudOwnerUid) return;
     cloudPending=true;
     try { const result=await saveCloudProfile(world.profile,{auto:true}); if(!result.ok) console.warn(result.msg); } finally { cloudPending=false; }
   };
@@ -730,8 +768,8 @@ function startGame(profile) {
     last = now;
     world.update(dt);
     // Cập nhật bộ đếm Quà Online (phút online trong ngày)
-    if (world.profile) tickOnlineGiftSeconds(world.profile, dt);
-    if (now >= (loop._nextOnlineUiAt || 0)) {
+    if (world.profile&&!isLocalOfflineMode()) tickOnlineGiftSeconds(world.profile, dt);
+    if (!isLocalOfflineMode()&&now >= (loop._nextOnlineUiAt || 0)) {
       loop._nextOnlineUiAt = now + 5000;
       $('#hud-welfare-dot')?.classList.toggle('hidden', !hasWelfareDot(world.profile));
       fetchMails(world.profile).then(({ mails }) => {
@@ -751,7 +789,7 @@ function startGame(profile) {
     if(now>=nextOps){nextOps=now+(isAdminPanelAllowed()?2000:120000);refreshOps();}
     if(now>=nextCloudAt){nextCloudAt=now+90000;flushCloud();}
     // 1. Khi đã bật RTDB (asia-southeast1): tách riêng đồng bộ vị trí sang Realtime Database
-    if (isAdminPanelAllowed()) {world.otherPlayers=[];world.rtdbPositions=[];} else if (useRtdb) {
+    if (isAdminPanelAllowed()||isLocalOfflineMode()) {world.otherPlayers=[];world.rtdbPositions=[];} else if (useRtdb) {
       if (world.zone && !world.zone.instance) {
         if (subscribedZoneId !== world.zone.id) {
           subscribedZoneId = world.zone.id;
@@ -1007,11 +1045,10 @@ function bindGameplayControls() {
     const bodyEl = $('#modal-body');
     if (bodyEl) bodyEl._dualFilterMode = world.profile?.activeWeaponSlot === 'weapon2' ? 'w2' : 'w1';
     if (activeModalType === 'weapons' && !$('#modal-backdrop').classList.contains('hidden')) {
-      closeModal();
-      return;
+      if(world._vbcPane==='loadout'&&world._weaponsSubTab!=='codex'){closeModal();return;}
     }
+    world._weaponsSubTab='active';world._vbcPane='loadout';
     openModal('weapons');
-    setTimeout(() => bodyEl?.querySelector('#dual-hall-root')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
   };
   $('#btn-skill-edit').onclick = openQuickSkillEdit;
   $('#btn-hud-mail')?.addEventListener('click', () => openModal('mail'));
@@ -1027,7 +1064,7 @@ function bindGameplayControls() {
   });
   $('#btn-legend-toggle').onclick = () => { const row=$('#legend-row'),open=row.hidden;row.hidden=!open;$('#btn-legend-toggle').setAttribute('aria-expanded',String(open));$('#btn-legend-toggle').classList.toggle('is-open',open); };
   document.querySelectorAll('.skill-btn').forEach((btn) => {
-    btn.onclick = () => {const i=Number(btn.dataset.skill);if(!skillAtSlot(world.profile,i)){openModal('weapons');return;}world.useSkill(i);};
+    btn.onclick = () => {const i=Number(btn.dataset.skill);if(!skillAtSlot(world.profile,i)){world._weaponsSubTab='active';world._vbcPane='loadout';openModal('weapons');return;}world.useSkill(i);};
   });
 
   document.querySelectorAll('.nav-tab-btn').forEach((btn) => {

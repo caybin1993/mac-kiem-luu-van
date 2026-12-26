@@ -12,7 +12,16 @@ export const FIREBASE_CONFIG = {
   measurementId: "G-6C02J2FZ1M"
 };
 
+let localOfflineMode=false;
+export function isLocalOfflineMode(){return localOfflineMode;}
+// In-memory only; refresh returns to normal online mode. Never enable on production.
+export function enterLocalOfflineMode(loc=globalThis.location){
+  if(!loc||!['localhost','127.0.0.1','[::1]','::1'].includes(loc.hostname))return false;
+  localOfflineMode=true;return true;
+}
+
 export function isFirebaseConfigured() {
+  if(localOfflineMode)return false;
   return Boolean(
     FIREBASE_CONFIG.apiKey &&
     FIREBASE_CONFIG.projectId &&
@@ -23,6 +32,7 @@ export function isFirebaseConfigured() {
 
 // Kiểm tra đã cấu hình URL Firebase Realtime Database (RTDB) hay chưa
 export function isRtdbConfigured() {
+  if(localOfflineMode)return false;
   const url = String(FIREBASE_CONFIG.databaseURL || '').trim();
   return /^https:\/\/.+\.(firebaseio\.com|firebasedatabase\.app)\/?$/i.test(url);
 }

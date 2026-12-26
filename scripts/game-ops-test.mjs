@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { normalizeOpsSettings, normalizeOpsEvent, normalizeOps, saveLocalOps, loadLocalOps, eventRates, activeEvents, eventStatus, vnDateInput, parseVnDate } from '../src/gameOps.js';
+const now=Date.parse('2026-12-26T12:00:00Z');
+const raw={id:'demo',title:'Linh khí hội tụ',description:'Thử',type:'xp',start:now-1000,end:now+1000,multiplier:250,enabled:true};
+const e=normalizeOpsEvent(raw);assert(e);assert.equal(eventStatus(e,now),'active');assert.equal(eventStatus(e,now-10000),'scheduled');assert.equal(eventStatus(e,now+1000),'ended');assert.equal(eventStatus({...e,enabled:false},now),'disabled');
+assert(!normalizeOpsEvent({...raw,end:raw.start}));assert(!normalizeOpsEvent({...raw,end:now+31*86400000}));assert(!normalizeOpsEvent({...raw,id:'../x'}));assert.equal(normalizeOpsEvent({...raw,multiplier:999}).multiplier,300);assert.equal(normalizeOpsEvent({...raw,type:'announcement'}).multiplier,100);
+const m=normalizeOps({settings:{xpRate:180,jadeRate:200},events:[e,{...e,id:'other',multiplier:170},{...e,id:'gold',type:'jade',multiplier:300},e,{...e,id:'future',start:now+1000,end:now+2000}]});
+assert.equal(m.events.length,4);assert.equal(activeEvents(m,now).length,3);assert.deepEqual(eventRates(m,now),{xp:2.5,jade:3});assert.deepEqual(eventRates(m,now+2000),{xp:1.8,jade:2});assert.deepEqual(eventRates(null,now),{xp:1,jade:1});
+assert.equal(normalizeOpsSettings({xpRate:999,jadeRate:-10}).xpRate,200);assert.equal(vnDateInput(now),'2026-12-26T19:00');assert.equal(parseVnDate('2026-12-26T19:00'),now);assert(Number.isNaN(parseVnDate('2026-02-30T12:00')));
+const map=new Map(),storage={setItem:(k,v)=>map.set(k,v),getItem:k=>map.get(k)},local={hostname:'127.0.0.1'},online={hostname:'mac-kiem-luu-van.web.app'};
+saveLocalOps(m,storage,local);assert.deepEqual(loadLocalOps(storage,local),m);assert.deepEqual(eventRates(loadLocalOps(storage,online),now),{xp:1,jade:1});assert.throws(()=>saveLocalOps(m,storage,online));
+console.log('PASS: validated schedule, Vietnam timezone, bounded rates, no stacking, local storage separate from online.');

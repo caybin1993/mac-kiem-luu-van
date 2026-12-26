@@ -1,5 +1,7 @@
 import { renderOnlineHub } from './onlineHub.js';
 import { renderChronicleModal } from './chronicleUI.js';
+import { renderInheritancePanel } from './inheritanceUI.js';
+import { evolvedSkill, branchDetail } from './inheritance.js';
 import { getChronicleTitle } from './chronicle.js';
 import { renderForgeModal, tribulationMarkup } from './forgeTribulationUI.js';
 import { OPS_DEFAULT, activeEvents, eventRates, EVENT_TYPES, formatVnDate } from './gameOps.js';
@@ -94,7 +96,7 @@ import { sound, audioSettingsMarkup, bindAudioSettings } from './audio.js';
 import { MAX_ENHANCE_LEVEL, getEnhanceConfig, getEffectiveEnhanceRate, getEnhanceVisualTier } from './enhanceSystem.js';
 
 const MODAL_TITLES = {
-  weapons: 'Vạn Binh Các · Chuyển Đổi Binh Khí',
+  weapons: 'Vạn Binh Các',
   cultivation: 'Tu Hành · Cảnh Giới & Ngũ Hành',
   bag: 'Trang Bị & Hành Trang',
   mounts: 'Ngự Kiếm & Vũ Dực',
@@ -124,6 +126,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   const st = computeStats(p);
   bodyEl.classList.toggle("atlas-body",type==="map");
   bodyEl.classList.toggle("wardrobe-body",type==="bag");
+  bodyEl.classList.toggle("arsenal-body",type==="weapons");
+  bodyEl.classList.toggle("library-body",type==="inheritance");
   bodyEl.closest(".modal-sheet")?.classList.toggle("wardrobe-sheet",type==="bag");
   titleEl.closest(".modal-header")?.classList.toggle("dudo-header",type==="map");
   bodyEl.closest(".modal-sheet")?.classList.toggle("atlas-sheet",type==="map");
@@ -143,10 +147,16 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   if(type==='online'){renderOnlineHub({world,bodyEl,titleEl});return;}
   if(type==='chronicle'){renderChronicleModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='forge'){renderForgeModal({world,bodyEl,titleEl,onRefreshHud});return;}
+  if(type==='inheritance'){
+    titleEl.textContent='Tàng Kinh Các';
+    bodyEl.innerHTML='<div class="mklv-return"><button type="button" class="ui-btn-sm" id="inh-return">‹ Quay lại</button></div><div id="inheritance-panel"></div>';
+    bodyEl.querySelector('#inh-return').onclick=()=>{const from=world._inheritanceFrom==='weapons'?'weapons':'cultivation';if(from==='cultivation')world._cultSubTab='realm';world.onOpenModal(from);};
+    renderInheritancePanel(bodyEl.querySelector('#inheritance-panel'),p,world,onRefreshHud);return;
+  }
   if(type==='serverEvents'){
     titleEl.textContent='Sự kiện máy chủ';
     const d=world.gameOps,s=d?.settings||OPS_DEFAULT,r=eventRates(d),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    bodyEl.innerHTML=`<div class="chronicle-panel"><div class="ui-card"><b style="color:#f4d382">${esc(s.name)}</b><p>${s.status==='maintenance'?'Thông báo bảo trì':'Máy chủ hoạt động'}</p><p>${esc(s.notice||'Không có thông báo mới.')}</p><div class="chronicle-count">Tu Vi ${Math.round(r.xp*100)}% · Linh Ngọc ${Math.round(r.jade*100)}%</div></div>${activeEvents(d).map(e=>`<div class="chronicle-entry"><strong style="color:#f4d382">${esc(e.title)}</strong><div class="chronicle-detail">${EVENT_TYPES[e.type]} · Kết thúc ${formatVnDate(e.end)}</div><div>${esc(e.description)}</div></div>`).join('')||'<div class="ui-card">Chưa có sự kiện đang diễn ra.</div>'}<button class="ui-btn-sm" id="server-events-back">Quay lại cài đặt</button></div>`;
+    bodyEl.innerHTML=`<div class="chronicle-panel"><div class="ui-card"><b style="color:#f4d382">${esc(s.name)}</b><p>${s.status==='maintenance'?'Thông báo bảo trì':'Máy chủ hoạt động'}</p><p>${esc(s.notice||'Không có thông báo mới.')}</p><div class="chronicle-count">Tu Vi ${Math.round(r.xp*100)}% · Nguyên Bảo ${Math.round(r.jade*100)}%</div></div>${activeEvents(d).map(e=>`<div class="chronicle-entry"><strong style="color:#f4d382">${esc(e.title)}</strong><div class="chronicle-detail">${EVENT_TYPES[e.type]} · Kết thúc ${formatVnDate(e.end)}</div><div>${esc(e.description)}</div></div>`).join('')||'<div class="ui-card">Chưa có sự kiện đang diễn ra.</div>'}<button class="ui-btn-sm" id="server-events-back">Quay lại cài đặt</button></div>`;
     bodyEl.querySelector('#server-events-back').onclick=()=>world.onOpenModal('settings');return;
   }
   if(type==='inspectPlayer'){renderPlayerInspectModal({world,target:world._inspectPlayer,bodyEl,titleEl,closeModal,onRefreshHud});return;}
@@ -233,6 +243,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             <button type="button" class="settings-action-btn is-gold" id="settings-open-friends">👥 Tài Khoản &amp; Bạn Bè</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-open-online">Tiên Hội · Trực tuyến</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-server-events">Sự kiện máy chủ</button>
+            ${(canUseAdminTest() || isAdminPanelAllowed())?'<a class="settings-action-btn is-gold" href="game-ops.html" target="_blank" rel="noopener">Điều hành sự kiện & danh mục ↗</a>':''}
             ${(canUseAdminTest() || isAdminPanelAllowed())?'<a class="settings-action-btn is-gold" href="admin.html" target="_blank" rel="noopener">Trang quản trị game ↗</a>':''}
             ${isAdminPanelAllowed()?`<button type="button" class="settings-action-btn is-gold" id="settings-open-admin">🛠 Bảng Test Admin</button>`:''}
           </div>
@@ -343,6 +354,10 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       { slotKey: 'weapon2', weaponId: dualCfg.weapons.slot2, isHeld: heldSlot === 'weapon2' }
     ];
     const dualIdsSet = new Set([dualCfg.weapons.slot1, dualCfg.weapons.slot2]);
+    const focusedSlot = world._vbcFocusSlot === 'weapon2' ? 'weapon2' : world._vbcFocusSlot==='weapon'?'weapon':heldSlot;
+    const pane = ['enhance','forge','skills','loadout'].includes(world._vbcPane)?world._vbcPane:'enhance';
+    const focus=pairSlots.find(slot=>slot.slotKey===focusedSlot);
+    const codexWeapon=WEAPONS[world._vbcCodexWeapon]||WEAPONS[p.weaponId]||WEAPONS.sword;
     const wrongItemsPreview = (p.bag || []).filter((x) => !x.locked && isWeaponSlot(x.slot) && (x.weaponType || x.requiredWeapon || x.weaponId) && !dualIdsSet.has(x.weaponType || x.requiredWeapon || x.weaponId));
     const wrongGainPreview = wrongItemsPreview.reduce((s, x) => s + calcSalvageSilver(x), 0);
 
@@ -464,15 +479,9 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             </div>
             ${isCodex ? `<button class="ui-btn-sm ${active ? '' : 'red'}" data-equip-w="${w.id}" ${active ? 'disabled' : ''}>${active ? 'Đang Dùng' : 'Trang Bị'}</button>` : (!isHeld ? `<button class="ui-btn-sm gold" data-vbc-hold="${slotKey}">Cầm tay</button>` : '')}
           </div>
-          ${enhBlock}
-          ${levelStrip}
-          <details class="advanced-techniques">
-            <summary>Xem kỹ năng &amp; bí kíp (1–10)</summary>
-            <div style="margin:4px 0;display:flex;flex-wrap:wrap;gap:4px">
-              ${w.skills.map((s) => `<span class="tag-elem ${skillUnlocked(p,s,w.id)?'':'locked-technique'}" title="${s.desc||''} · ${s.cd}s · ${s.mp} MP ${skillRequirement(s)}">${pxImg(getUiIconUrl(s.pxIcon || 'sword'), 'xs')} ${s.name}${s.minRealm&&!skillUnlocked(p,s,w.id)?' 🔒':''}</span>`).join('')}
-            </div>
-            ${w.skills.slice(4).map((s,i)=>`<div class="technique-detail ${s.legend?'legend-detail':''}">${s.rank?`<span class="legend-rank-label rank-${s.legend}">${s.rank}</span>`:''}<b style="color:${w.color}">${i+5}. ${s.name}</b> · ${s.mp} MP · ${s.cd}s<div>${s.desc}</div><small>${skillUnlocked(p,s,w.id)?'Đã mở':'Khóa: '+skillRequirement(s)}</small></div>`).join('')}
-          </details>
+          ${pane==='enhance'&&!isCodex?enhBlock:''}
+          ${pane==='forge'||isCodex?levelStrip:''}
+          ${pane==='skills'||isCodex?`<div class="arsenal-skill-head"><b>Chiêu thức</b><span>${w.skills.filter(s=>skillUnlocked(p,s,w.id)).length}/${w.skills.length} đã mở</span></div><div class="arsenal-skill-list">${w.skills.map((s,i)=>{const e=evolvedSkill(p,s,w.id),unlocked=skillUnlocked(p,s,w.id);return `<details class="arsenal-skill ${unlocked?'':'is-locked'}" ${i===6?'open':''}><summary><span class="arsenal-skill-icon"><img src="${getSkillIconUrl(s)}" alt=""/><i>${i+1}</i></span><span class="arsenal-skill-meta"><b>${s.name}</b><small>${s.rank||'Cơ bản'} · ${s.mp} MP · ${s.cd}s</small></span><span class="arsenal-skill-state ${unlocked?'is-open':''}">${unlocked?'Đã mở':'Khóa'}</span></summary><div class="arsenal-skill-info">${s.desc||''}<small>${unlocked?'':'Điều kiện: '+skillRequirement(s)}</small>${e.manualName?`<div class="arsenal-manual-note">${e.manualName} Tầng ${e.manualLevel} · ${branchDetail(e.manualBranch,e.manualLevel)}</div>`:''}${i===6?`<button type="button" class="ui-btn-sm arsenal-library-link" data-vbc-library="${w.id}">Tàng Kinh Các ›</button>`:''}</div></details>`;}).join('')}</div>`:''}
         </div>`;
     };
 
@@ -485,7 +494,6 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       ['ascensionShard', 'Phi Thăng', '#ff8ec9']
     ].map(([k, label, col]) => `<span class="vbc-mat-chip">${pxImg(getUiIconUrl(k), 'xs')} <small>${label}</small> <b style="color:${col}">${p.items?.[k] || 0}</b></span>`).join('');
 
-    const focusedSlot = world._vbcFocusSlot === 'weapon2' ? 'weapon2' : 'weapon';
     const buildHeroCard = (slot) => {
       const w = WEAPONS[slot.weaponId] || WEAPONS.sword;
       const leveled = hasWeaponLevels(w.id);
@@ -498,43 +506,21 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       const auraCls = leveled && chosenLv >= 6 ? `weapon-vfx-host vfx-lv-${chosenLv}` : '';
       const shortSchool = String(w.school || '').split('·')[0]?.trim().replace(/ Tu$/i, '') || w.elem;
       return `
-        <div class="vbc-hero-card ${slot.isHeld ? 'is-primary' : 'is-secondary'} ${focusedSlot === slot.slotKey ? 'is-selected' : ''}">
-          <div class="dual-card-top">
-            <span class="dual-card-cap">${slot.isHeld ? 'Chính · 100%' : 'Phụ · +30%'}</span>
-            <span class="dual-card-pill ${slot.isHeld ? 'is-on' : ''}">${slot.isHeld ? 'Đang dùng' : 'Đổi nhanh'}</span>
-          </div>
-          <div class="dual-card-body">
-            <span class="dual-card-icon ${auraCls}" style="${auraCls ? vfxStyle : ''}">
-              <img src="${art}" alt="${w.name}" />
-              ${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}
-            </span>
-            <div class="dual-card-text">
-              <strong>${w.name}</strong>
-              <div class="vbc-hero-sub">
-                <em class="dual-elem-tag ${slot.isHeld ? 'is-g1' : 'is-g2'}">${shortSchool} · ${w.elem}</em>
-                ${lvInfo ? `<span class="vbc-lv-chip" style="color:${lvInfo.color};border-color:${lvInfo.color}66">Lv.${chosenLv}</span>` : ''}
-              </div>
-            </div>
-          </div>
-          <div class="vbc-hero-actions">
-            <button type="button" class="vbc-upgrade-btn ${slot.isHeld ? 'is-gold' : 'is-jade'}" data-vbc-jump="${slot.slotKey}">
-              ⚒ Nâng Cấp
-            </button>
-          </div>
-        </div>`;
+        <button type="button" class="arsenal-weapon ${slot.isHeld?'is-held':''} ${focusedSlot===slot.slotKey?'is-selected':''}" data-vbc-jump="${slot.slotKey}" aria-pressed="${focusedSlot===slot.slotKey}" style="--weapon-accent:${w.color}">
+          <span class="arsenal-weapon-top"><span>${slot.slotKey==='weapon'?'Binh khí I':'Binh khí II'}</span><span class="arsenal-held">${slot.isHeld?'Đang cầm':'Dự trữ'}</span></span>
+          <span class="arsenal-art ${auraCls}" style="${auraCls?vfxStyle:''}"><img src="${art}" alt=""/>${slotLv?`<span class="enh-badge">+${slotLv}</span>`:''}</span>
+          <strong>${w.name}</strong><small>${shortSchool} · ${w.elem}${lvInfo?` · Lv.${chosenLv}`:''}</small>
+          <span class="arsenal-weapon-foot">Thuần thục ${p.mastery[w.id]?.level||1}<i>${focusedSlot===slot.slotKey?'Đang xem':'Chọn'}</i></span>
+        </button>`;
     };
 
     bodyEl.innerHTML = `
-      <div class="vbc-top-bar">
+      <div class="arsenal-screen"><div class="vbc-top-bar">
         <div class="vbc-curr-row">
           <span class="curr-chip is-gold" title="Nguyên Bảo: ${Number(p.nguyenBao||0).toLocaleString('vi-VN')}"><img src="assets/ui/nguyen-bao.png" alt="" style="width:13px;height:13px;image-rendering:pixelated" /><b>${formatCompactNumber(p.nguyenBao||0)}</b> Nguyên Bảo</span>
           <span class="curr-chip is-jade" title="Linh Ngọc: ${Number(p.jade||0).toLocaleString('vi-VN')}"><i class="curr-dot is-jade"></i><b>${formatCompactNumber(p.jade)}</b> Linh Ngọc</span>
         </div>
-        <div class="vbc-mat-strip">${matChips}</div>
-        <div class="vbc-quick-actions">
-          <button type="button" class="ui-btn-sm gold" id="vbc-swap-hand">⇄ Đổi tay Song Binh</button>
-          <button type="button" class="ui-btn-sm red" id="vbc-salvage-wrong">♻ Rã nhanh khác hệ (${wrongItemsPreview.length})</button>
-        </div>
+        <details class="arsenal-materials"><summary>Nguyên liệu rèn <span>›</span></summary><div class="vbc-mat-strip">${matChips}</div></details>
       </div>
 
       ${isAdmin ? `
@@ -545,40 +531,25 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       ` : ''}
 
       ${weaponsTab === 'active' ? `
-        <section class="vbc-hero-panel">
-          <div class="vbc-hero-head">
-            <h3>✦ Bộ Song Binh Khí</h3>
-            <small style="color:#b8d2e0;font-size:10px">Chạm <b>Nâng Cấp</b> để cường hóa &amp; rèn</small>
-          </div>
-          <div class="dual-pair-row">
+        ${pane==='loadout'?'':`<section class="arsenal-hero">
+          <div class="arsenal-heading"><h3>Song Binh Khí</h3><button type="button" class="ui-btn-sm" id="vbc-swap-hand">⇄ Đổi tay</button></div>
+          <div class="arsenal-pair">
             ${buildHeroCard(pairSlots[0])}
-            <div class="vbc-swap-center">
-              <button type="button" class="dual-swap-orb" id="vbc-swap-orb" title="Hoán đổi Chính ↔ Phụ">⇄</button>
-            </div>
             ${buildHeroCard(pairSlots[1])}
           </div>
-        </section>
-
-        <div class="vbc-pair-stack">
-          ${pairSlots.map((slot) => {
-            const cardHtml = buildWeaponCard(WEAPONS[slot.weaponId] || WEAPONS.sword, { slotKey: slot.slotKey, isHeld: slot.isHeld, isCodex: false });
-            return `<div id="vbc-card-${slot.slotKey}" class="vbc-card-anchor">${cardHtml}</div>`;
-          }).join('')}
-        </div>
-        <details class="dual-codex-details" style="margin-top:8px">
-          <summary>Gán kỹ năng Song Binh (10 ô · Chia đều 5–5)</summary>
-          ${dualLoadoutMarkup(p, (sk) => getSkillIconUrl(sk), bodyEl._dualFilterMode || 'all', getWeaponArtUrl)}
-        </details>
+        </section>`}
+        <nav class="mklv-tabs arsenal-tabs" aria-label="Binh khí">${[['enhance','Cường hóa'],['forge','Tiến hóa'],['skills','Chiêu thức'],['loadout','Gán phím']].map(([id,label])=>`<button type="button" data-vbc-pane="${id}" class="${pane===id?'is-current':''}" aria-pressed="${pane===id}">${label}</button>`).join('')}</nav>
+        ${pane==='loadout'?`<div class="arsenal-loadout">${dualLoadoutMarkup(p,(sk)=>getSkillIconUrl(sk),bodyEl._dualFilterMode||'all',getWeaponArtUrl)}</div>`:`<div class="vbc-pair-stack">${buildWeaponCard(WEAPONS[focus.weaponId]||WEAPONS.sword,{slotKey:focus.slotKey,isHeld:focus.isHeld})}</div>`}
+        <div class="arsenal-utility"><button type="button" class="ui-btn-sm" data-vbc-library="${focus.weaponId}">Tàng Kinh Các ›</button><button type="button" class="ui-btn-sm" id="vbc-salvage-wrong">Rã khác hệ (${wrongItemsPreview.length})</button></div>
       ` : `
-        <div class="vbc-pair-stack">
-          ${Object.values(WEAPONS).map((w) => buildWeaponCard(w, { isCodex: true })).join('')}
-        </div>
+        <div class="arsenal-codex">${Object.values(WEAPONS).map(w=>`<button type="button" data-vbc-codex="${w.id}" class="${w.id===codexWeapon.id?'is-current':''}"><img src="${getWeaponArtUrl(w.id)}" alt=""/><span>${w.name}</span></button>`).join('')}</div><div class="vbc-pair-stack">${buildWeaponCard(codexWeapon,{isCodex:true})}</div>
       `}
       ${FEATURE_TEST_ARENA ? skillPreviewMarkup(p.weaponId) : ''}
+      </div>
     `;
 
     if (FEATURE_TEST_ARENA) bindSkillPreview(bodyEl, p);
-    if (weaponsTab === 'active') {
+    if (weaponsTab === 'active' && pane === 'loadout') {
       bindDualLoadout(bodyEl, p, {
         icon: (sk) => getSkillIconUrl(sk),
         weaponArt: getWeaponArtUrl,
@@ -587,32 +558,10 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         onAlert: (m) => world.onAlert?.(m)
       });
     }
-    bodyEl.querySelector('#vbc-swap-orb')?.addEventListener('click', () => {
-      const next = heldSlot === 'weapon2' ? 'weapon' : 'weapon2';
-      world.switchDualSlot(next);
-      saveProfile(p);
-      onRefreshHud?.();
-      rerender();
-    });
-    bodyEl.querySelectorAll('[data-vbc-jump]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sk = btn.dataset.vbcJump;
-        world._vbcFocusSlot = sk;
-        const target = bodyEl.querySelector(`#vbc-card-${sk}`);
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          const inner = target.querySelector('.vbc-wep-card');
-          if (inner) {
-            inner.classList.remove('is-focus-pulse');
-            void inner.offsetWidth;
-            inner.classList.add('is-focus-pulse');
-          }
-        }
-        bodyEl.querySelectorAll('.vbc-hero-card').forEach((c, idx) => {
-          c.classList.toggle('is-selected', (idx === 0 && sk === 'weapon') || (idx === 1 && sk === 'weapon2'));
-        });
-      });
-    });
+    bodyEl.querySelectorAll('[data-vbc-jump]').forEach(btn=>btn.onclick=()=>{world._vbcFocusSlot=btn.dataset.vbcJump;rerender();});
+    bodyEl.querySelectorAll('[data-vbc-pane]').forEach(btn=>btn.onclick=()=>{world._vbcPane=btn.dataset.vbcPane;rerender();});
+    bodyEl.querySelectorAll('[data-vbc-codex]').forEach(btn=>btn.onclick=()=>{if(isAdmin){world._vbcCodexWeapon=btn.dataset.vbcCodex;rerender();}});
+    bodyEl.querySelectorAll('[data-vbc-library]').forEach(btn=>btn.onclick=()=>{world._inheritanceWeapon=btn.dataset.vbcLibrary;world._inheritanceFrom='weapons';world._inheritanceTab='manuals';world.onOpenModal('inheritance');});
     bodyEl.querySelectorAll('[data-wtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!isAdmin) return;
@@ -623,6 +572,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     bodyEl.querySelector('#vbc-swap-hand')?.addEventListener('click', () => {
       const next = heldSlot === 'weapon2' ? 'weapon' : 'weapon2';
       world.switchDualSlot(next);
+      world._vbcFocusSlot=next;
       saveProfile(p);
       onRefreshHud?.();
       rerender();
@@ -776,7 +726,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       <button class="ui-btn-sm ${cultTab === 'sect' ? 'red' : ''}" data-ctab="sect" style="flex:1">Tông Môn & Pháp Trận</button>
     </div><div class="ui-row" style="gap:5px;margin-bottom:8px">
       ${[['pets','Linh Sủng'],['blood','Huyết Mạch'],['talents','Thiên Phú']].map(([id,label])=>`<button class="ui-btn-sm ${cultTab===id?'red':''}" style="flex:1" data-ctab="${id}">${label}</button>`).join('')}
-      </div>`;
+      </div><div class="ui-row" style="margin-bottom:8px"><button class="ui-btn-sm ${cultTab==='inheritance'?'red':''}" style="flex:1" data-ctab="inheritance">Tàng Kinh Các · Bí Tịch & Truyền Thừa</button></div>`;
+    if(cultTab==='inheritance'){
+      world._inheritanceFrom='cultivation';world._inheritanceWeapon=p.weaponId;world._cultSubTab='realm';world.onOpenModal('inheritance');
+      return;
+    }
     if (['pets','blood','talents'].includes(cultTab)) {
       bodyEl.innerHTML=tabBar;
       renderDepthPanel(bodyEl,p,cultTab,world,rerender,onRefreshHud);

@@ -205,27 +205,27 @@ export function dualLoadoutMarkup(p, icon, filterMode = 'all', weaponArt = null)
         <button type="button" class="dual-gold-btn" id="dual-save-btn">Lưu Bộ</button>
       </div>
       <div class="dual-pair-row">
-        <button type="button" class="dual-wep-card is-primary" id="dual-card-1">
+        <div class="dual-wep-card ${cfg.activeSlot===1?'is-primary':'is-secondary'}" id="dual-card-1">
           <div class="dual-card-top">
-            <span class="dual-card-cap">Vũ khí 1 · Chính</span>
-            <span class="dual-card-pill is-on">Đang dùng</span>
+            <span class="dual-card-cap">Binh khí I</span>
+            <span class="dual-card-pill ${cfg.activeSlot===1?'is-on':''}">${cfg.activeSlot===1?'Đang cầm':'Dự trữ'}</span>
           </div>
           <div class="dual-card-body">
             <span class="dual-card-icon">${weaponArt ? `<img src="${weaponArt(w1.id)}" alt="" />` : ''}</span>
             <div class="dual-card-text"><strong>${w1.name}</strong><em class="dual-elem-tag is-g1">${t1} · ${w1.elem}</em></div>
           </div>
-        </button>
-        <button type="button" class="dual-swap-orb" id="dual-swap-btn" title="Hoán đổi Chính ↔ Phụ">⇄</button>
-        <button type="button" class="dual-wep-card is-secondary" id="dual-card-2">
+        </div>
+        <button type="button" class="dual-swap-orb" id="dual-swap-btn" title="Hoán đổi vị trí hai binh khí">⇄</button>
+        <div class="dual-wep-card ${cfg.activeSlot===2?'is-primary':'is-secondary'}" id="dual-card-2">
           <div class="dual-card-top">
-            <span class="dual-card-cap">Vũ khí 2 · Phụ</span>
-            <span class="dual-card-pill">Đổi nhanh</span>
+            <span class="dual-card-cap">Binh khí II</span>
+            <span class="dual-card-pill ${cfg.activeSlot===2?'is-on':''}">${cfg.activeSlot===2?'Đang cầm':'Dự trữ'}</span>
           </div>
           <div class="dual-card-body">
             <span class="dual-card-icon">${weaponArt ? `<img src="${weaponArt(w2.id)}" alt="" />` : ''}</span>
             <div class="dual-card-text"><strong>${w2.name}</strong><em class="dual-elem-tag is-g2">${t2} · ${w2.elem}</em></div>
           </div>
-        </button>
+        </div>
       </div>
       <p class="dual-pair-note">Trang bị cùng lúc 2 binh khí · 10 ô kỹ năng chia đều 5–5</p>
     </div>

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles/theme.css?v=20261226r" />
   <link rel="stylesheet" href="styles/hud-classic.css" />
   <link rel="stylesheet" href="styles/hud-ornate.css?v=20261226l" />
+  <link rel="stylesheet" href="styles/arsenal-library.css?v=20261226s" />
 </head>
 <body>
   <div id="ambient-bg"></div>
@@ -41,6 +42,8 @@
         <div class="login-actions mklv-only-auth">
           <button id="btn-open-login" type="button" class="btn-primary-cinnabar mklv-btn-primary">Đăng Nhập</button>
           <button id="btn-open-register" type="button" class="btn-secondary-jade mklv-btn-ghost">Đăng Ký</button>
+          <button id="btn-local-resume" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Tiếp tục bản lưu trên máy</button>
+          <button id="btn-local-test" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Vào game kiểm thử local</button>
         </div>
       </div>
 
@@ -66,6 +69,7 @@
             <span>Ghi nhớ tài khoản</span>
           </label>
           <div id="auth-status-msg" class="auth-status-msg hidden"></div>
+          <button id="btn-auth-local" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Chơi ngoại tuyến bằng bản lưu tài khoản</button>
         </div>
         <div class="create-footer mklv-footer">
           <button id="btn-auth-back" type="button" class="btn-secondary-jade mklv-btn-ghost">Quay Lại</button>
@@ -358,6 +362,6 @@
     </main>
   </div>
 
-  <script type="module" src="src/main.js?v=20261226r"></script>
+  <script type="module" src="src/main.js?v=20261226t"></script>
 </body>
 </html>

@@ -5,9 +5,9 @@ const str=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 const int=(v,lo,hi,fallback)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Math.round(Number(v)))):fallback;
 export const localOpsAllowed=(loc=globalThis.location)=>!!loc&&['localhost','127.0.0.1','[::1]','::1'].includes(loc.hostname);
 export function normalizeOpsSettings(d){return {name:str(d?.name,60)||OPS_DEFAULT.name,status:d?.status==='maintenance'?'maintenance':'open',notice:str(d?.notice,250),xpRate:int(d?.xpRate,100,200,100),jadeRate:int(d?.jadeRate,100,200,100)};}
-export const EVENT_TYPES={announcement:'Thông báo',xp:'Tăng Tu Vi',jade:'Tăng Linh Ngọc'};
+export const EVENT_TYPES={announcement:'Thông báo',xp:'Tăng Tu Vi',jade:'Tăng Nguyên Bảo'};
 export function normalizeOpsEvent(d){
- if(!d||typeof d.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(d.id)||!Object.hasOwn(EVENT_TYPES,d.type)||!str(d.title,80)||!Number.isSafeInteger(d.start)||!Number.isSafeInteger(d.end)||d.start<=0||d.end<=d.start||d.end-d.start>30*86400000)return null;
+ if(!d||typeof d.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(d.id)||!Object.hasOwn(EVENT_TYPES,d.type)||!str(d.title,80)||!Number.isSafeInteger(d.start)||!Number.isSafeInteger(d.end)||d.start<=0||d.end>4102444800000||d.end<=d.start||d.end-d.start>30*86400000)return null;
  return {id:d.id,title:str(d.title,80),description:str(d.description,250),type:d.type,multiplier:d.type==='announcement'?100:int(d.multiplier,100,300,100),start:d.start,end:d.end,enabled:d.enabled===true};
 }
 export function normalizeOps(d){return {settings:normalizeOpsSettings(d?.settings),events:(Array.isArray(d?.events)?d.events:[]).map(normalizeOpsEvent).filter(Boolean).filter((e,i,a)=>a.findIndex(x=>x.id===e.id)===i).slice(0,100),history:(Array.isArray(d?.history)?d.history:[]).filter(x=>typeof x?.text==='string'&&Number.isFinite(x.time)).slice(0,50)};}
