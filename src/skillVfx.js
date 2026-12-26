@@ -1,6 +1,6 @@
 /* Original effects for the 13 weapon schools. Rendering only: the existing combat rules remain authoritative. */
 import { drawMythicVfx, drawMythicImpacts } from './mythicVfx.js';
-import { drawRealisticFlame, drawRealisticIceCrystal, drawRealisticFlameBurst, drawRealisticIceBurst } from './elementalVfxArt.js';
+import { drawRealisticFlame, drawRealisticIceCrystal, drawRealisticFlameBurst, drawRealisticIceBurst, drawRealisticLightning } from './elementalVfxArt.js';
 const TAU=Math.PI*2;
 const STYLE={
  sword:{color:'#79e8ff',edge:'#e8fdff',deep:'#2381dd',symbol:'blade',field:'swords'},
@@ -147,6 +147,7 @@ function lightning(g,fx,t,x,y,scale=1){
     const a=pts[3],b=pts[4];stroke(g,[a,[a[0]+(j%2?36:-36),a[1]-12],[b[0]+(j%2?48:-48),b[1]]],s.color,2.4,f*flash*.85);
   }
   radial(g,x,y,54*scale,s.color,f*flash*.5);
+  drawRealisticLightning(g,x,y-26*scale,58*scale,t,f*flash);
 }
 function beam(g,fx,t){
   const s=fx.style,f=fade(t),a=fx.angle;

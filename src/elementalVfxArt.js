@@ -177,3 +177,16 @@ export function drawRealisticIceBurst(g, x, y, r, t, alpha = 1) {
     drawRealisticIceCrystal(g, ix, iy, sz, t * 4 + i, alpha * (1 - t * 0.6));
   }
 }
+
+export function drawRealisticLightning(g, x, y, size, phase, alpha = 1) {
+  const frame = getVfxSheetFrame('lightning', phase);
+  if (!frame) return false;
+  g.save();
+  g.translate(x, y);
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = Math.min(1, alpha);
+  const s = size * 2.2;
+  g.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh, -s / 2, -s * 0.58, s, s);
+  g.restore();
+  return true;
+}
