@@ -182,6 +182,7 @@ export function getOrbIconUrl(orbId) {
 }
 
 export function getUiIconUrl(kind) {
+  if (kind === 'nguyenBao') return 'assets/ui/nguyen-bao.png';
   if (gameAssets.ready) {
     if (gameAssets.itemIcons && gameAssets.itemIcons[kind]) return gameAssets.itemIcons[kind];
     if (gameAssets.uiTabIcons && gameAssets.uiTabIcons[kind]) return gameAssets.uiTabIcons[kind];

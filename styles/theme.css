@@ -4945,9 +4945,13 @@ html, body {
   box-shadow: 0 0 3px rgba(190, 224, 255, 0.45);
 }
 .curr-dot.is-gold {
-  background: linear-gradient(180deg, #fff6b8 0%, #ffd452 55%, #c78312 100%);
-  border: 1px solid #ffebb0;
-  box-shadow: 0 0 4px rgba(255, 212, 82, 0.55);
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: url('../assets/ui/nguyen-bao.png') center / contain no-repeat;
+  image-rendering: pixelated;
 }
 .curr-chip {
   display: inline-flex;

@@ -434,6 +434,8 @@ export async function preloadGameAssets() {
   });
 
   if (gameAssets.itemIcons.jade) gameAssets.icons.jade = gameAssets.itemIcons.jade;
+  gameAssets.icons.nguyenBao = 'assets/ui/nguyen-bao.png';
+  gameAssets.itemIcons.nguyenBao = 'assets/ui/nguyen-bao.png';
   if (gameAssets.itemIcons.hpPot) gameAssets.icons.potion = gameAssets.itemIcons.hpPot;
   if (gameAssets.uiTabIcons.tab_all) gameAssets.icons.bag = gameAssets.uiTabIcons.tab_all;
 

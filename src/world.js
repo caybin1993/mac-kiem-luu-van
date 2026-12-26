@@ -3186,17 +3186,28 @@ export class GameWorld {
             fieldLabels.push({kind:'ground-loot',loot:true,text:d.gear.name,x:d.x,y:dy-29,
               color:rarTextColors[d.gear.rarityIdx]||'#fff',priority:30+(d.gear.rarityIdx||0)});
           } else if (d.kind === 'nguyenBao' || d.kind === 'jade') {
-            // Vẽ thỏi vàng Nguyên Bảo ánh kim nổi bật trên mặt đất
-            ctx.fillStyle = '#d98f18';
-            ctx.beginPath();
-            ctx.ellipse(d.x, dy - 7, 8, 5, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffd95e';
-            ctx.beginPath();
-            ctx.ellipse(d.x, dy - 9, 6.5, 3.8, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#fff5b8';
-            ctx.fillRect(d.x - 3, dy - 11, 6, 2);
+            // Vẽ sprite pixel-art Kim Nguyên Bảo trên mặt đất (có fallback khi ảnh đang tải)
+            const nbUrl = 'assets/ui/nguyen-bao.png';
+            if (!this._dropImgCache) this._dropImgCache = {};
+            if (!this._dropImgCache[nbUrl]) {
+              const im = new Image();
+              im.src = nbUrl;
+              this._dropImgCache[nbUrl] = im;
+            }
+            const nbImg = this._dropImgCache[nbUrl];
+            if (nbImg.complete && nbImg.naturalWidth > 0) {
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(nbImg, Math.round(d.x - 10), Math.round(dy - 18), 20, 20);
+            } else {
+              ctx.fillStyle = '#d98f18';
+              ctx.beginPath();
+              ctx.ellipse(d.x, dy - 7, 8, 5, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#ffd95e';
+              ctx.beginPath();
+              ctx.ellipse(d.x, dy - 9, 6.5, 3.8, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
           } else {
             const iconUrl = getUiIconUrl(d.itemId);
             if (iconUrl) {
