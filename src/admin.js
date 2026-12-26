@@ -15,7 +15,7 @@ const MOCK_LOGS_KEY = 'mklv_mock_audit_logs_v1';
 
 const $ = (s) => document.querySelector(s);
 let _sdk = null;
-let _activeTab = 'anticheat';
+let _activeTab = 'stats';
 
 function readJson(k, fb) {
   try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch { return fb; }
@@ -162,6 +162,7 @@ async function renderTab(tab) {
   document.querySelectorAll('.adm-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   const view = $('#adm-view');
   const titleMap = {
+    stats: ['Thống kê tài khoản hôm nay', 'Danh sách tài khoản mới tạo và tài khoản đã vào chơi hôm nay'],
     anticheat: ['Cảnh báo Anti-Cheat', 'Quét bất thường Linh Ngọc / Tu Vi / Lực Chiến so với đầu ngày'],
     backup: ['Người chơi & Backup JSON', 'Tải bản sao lưu, tạo snapshot tự động và khôi phục an toàn'],
     tickets: ['Báo lỗi & Góp ý (Tickets)', 'Xử lý phản hồi người chơi và gửi thư đền bù thẳng về Hòm Thư'],
@@ -177,11 +178,82 @@ async function renderTab(tab) {
   badge.textContent = isLive ? '🟢 Đã kết nối Firestore' : '🟡 Mock Mode (Local)';
   badge.classList.toggle('live', isLive);
 
-  if (tab === 'anticheat') renderAntiCheat(view);
+  if (tab === 'stats') await renderDailyStats(view);
+  else if (tab === 'anticheat') renderAntiCheat(view);
   else if (tab === 'backup') renderBackup(view);
   else if (tab === 'tickets') renderTickets(view);
   else if (tab === 'chat') renderChat(view);
   else if (tab === 'ops') renderOps(view);
+}
+
+async function renderDailyStats(view) {
+  const today0 = startOfTodayMs();
+  const now = Date.now();
+  let rows = [];
+  const onlineSet = new Set();
+  const sdk = await getFs();
+  if (sdk && sdk.auth.currentUser) {
+    try {
+      const snap = await sdk.dbMod.getDocs(sdk.dbMod.collection(sdk.db, 'publicProfiles'));
+      rows = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+    } catch {}
+    try {
+      const oSnap = await sdk.dbMod.getDocs(sdk.dbMod.collection(sdk.db, 'onlinePlayers'));
+      oSnap.forEach((d) => {
+        const x = d.data() || {};
+        if ((x.updatedAt || 0) >= now - 60000) onlineSet.add(d.id);
+      });
+    } catch {}
+  } else {
+    rows = getMockPlayers().map((p) => ({
+      uid: p.uid,
+      name: p.name,
+      realmName: p.realmName,
+      cp: p.cp,
+      createdAt: p.createdAt || today0 + 3600000,
+      lastActiveAt: p.lastActiveAt || now
+    }));
+    if (rows[0]) onlineSet.add(rows[0].uid);
+  }
+
+  const createdToday = rows.filter((r) => (r.createdAt || 0) >= today0).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const activeToday = rows.filter((r) => (r.lastActiveAt || r.updatedAt || 0) >= today0).sort((a, b) => (b.lastActiveAt || b.updatedAt || 0) - (a.lastActiveAt || a.updatedAt || 0));
+
+  const renderRows = (list, timeField) => list.length ? `
+    <table class="adm-table">
+      <thead><tr><th>Nhân vật</th><th>Cảnh giới / LC</th><th>Thời gian</th><th>Trạng thái</th></tr></thead>
+      <tbody>
+        ${list.map((r) => `
+          <tr>
+            <td><b>${esc(r.name || 'Đạo Hữu')}</b><br><small style="color:var(--muted)">${esc(r.uid)}</small></td>
+            <td>${esc(r.realmName || '—')} · LC ${(Number(r.cp) || 0).toLocaleString('vi-VN')}</td>
+            <td>${fmtTime(timeField === 'created' ? r.createdAt : (r.lastActiveAt || r.updatedAt))}</td>
+            <td>${onlineSet.has(r.uid) ? '<span class="ok-pill">Đang online</span>' : '<small style="color:var(--muted)">Offline</small>'}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  ` : '<p style="color:var(--muted)">Chưa có tài khoản nào trong danh sách hôm nay.</p>';
+
+  view.innerHTML = `
+    <div class="adm-card">
+      <div class="adm-row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">🆕 Tài khoản đã tạo hôm nay (${createdToday.length})</h2>
+        <button id="st-refresh-btn" class="adm-btn gold">↻ Làm mới dữ liệu</button>
+      </div>
+      ${renderRows(createdToday, 'created')}
+    </div>
+    <div class="adm-card">
+      <h2>🎮 Tài khoản đã chơi hôm nay (${activeToday.length})</h2>
+      ${renderRows(activeToday, 'active')}
+    </div>
+  `;
+
+  $('#st-refresh-btn')?.addEventListener('click', async () => {
+    await refreshStatsBar();
+    await renderDailyStats(view);
+    toast('Đã làm mới thống kê hôm nay!');
+  });
 }
 
 function renderAntiCheat(view) {
