@@ -276,3 +276,32 @@ export function drawRealisticWindVortex(g, x, y, size, phase, alpha = 1) {
   }
   g.restore();
 }
+
+
+// Linh hồn / hoa sen đa lớp (ưu tiên assets/vfx/spirit_sheet.png)
+export function drawRealisticSpiritBurst(g, x, y, size, phase, alpha = 1) {
+  const frame = getVfxSheetFrame('wisp', phase);
+  if (!frame) return false;
+  g.save();
+  g.translate(x, y);
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = Math.min(1, alpha);
+  const s = size * 2.15;
+  g.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh, -s / 2, -s / 2, s, s);
+  g.restore();
+  return true;
+}
+
+// Mặc Ấn / Bút khí (ưu tiên assets/vfx/ink_sheet.png)
+export function drawRealisticInkSeal(g, x, y, size, phase, alpha = 1) {
+  const frame = getVfxSheetFrame('seal', phase);
+  if (!frame) return false;
+  g.save();
+  g.translate(x, y);
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = Math.min(1, alpha);
+  const s = size * 2.15;
+  g.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh, -s / 2, -s / 2, s, s);
+  g.restore();
+  return true;
+}

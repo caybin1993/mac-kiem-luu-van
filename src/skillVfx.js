@@ -1,6 +1,6 @@
 /* Original effects for the 13 weapon schools. Rendering only: the existing combat rules remain authoritative. */
 import { drawMythicVfx, drawMythicImpacts } from './mythicVfx.js';
-import { drawRealisticFlame, drawRealisticIceCrystal, drawRealisticFlameBurst, drawRealisticIceBurst, drawRealisticLightning, drawRealisticSwordQi, drawRealisticBloodSlash, drawRealisticWindVortex } from './elementalVfxArt.js';
+import { drawRealisticFlame, drawRealisticIceCrystal, drawRealisticFlameBurst, drawRealisticIceBurst, drawRealisticLightning, drawRealisticSwordQi, drawRealisticBloodSlash, drawRealisticWindVortex, drawRealisticSpiritBurst, drawRealisticInkSeal } from './elementalVfxArt.js';
 const TAU=Math.PI*2;
 const STYLE={
  sword:{color:'#79e8ff',edge:'#e8fdff',deep:'#2381dd',symbol:'blade',field:'swords'},
@@ -197,9 +197,11 @@ function field(g,fx,t){
   const count=large?20+Math.max(0,fx.slot-3)*2:11+fx.slot*2,rotation=t*(large?2.3:1.4);
   if(style==='fire'){drawRealisticFlameBurst(g,x,y,r,t,f);}
   else if(style==='ice'){drawRealisticIceBurst(g,x,y,r,t,f);}
-  else if(style==='wind'||style==='leaves'||style==='petals'){drawRealisticWindVortex(g,x,y,Math.min(90,r*.78),t,f);}
-  else if(style==='swords'){drawRealisticSwordQi(g,x,y,fx.angle||0,Math.min(82,r*.65),t,f);}
-  else if(style==='blood'||style==='slash'){drawRealisticBloodSlash(g,x,y,fx.angle||0,Math.min(84,r*.68),t,f);}
+  else if(style==='wind'||style==='leaves'||style==='petals'||style==='vortex'){drawRealisticWindVortex(g,x,y,Math.min(92,r*.8),t,f);}
+  else if(style==='swords'){drawRealisticSwordQi(g,x,y,fx.angle||0,Math.min(86,r*.68),t,f);}
+  else if(style==='blood'||style==='slash'||style==='moons'||style==='rifts'){drawRealisticBloodSlash(g,x,y,fx.angle||0,Math.min(88,r*.7),t,f);}
+  else if(style==='spirits'||style==='canopy'){drawRealisticSpiritBurst(g,x,y,Math.min(92,r*.78),t,f);}
+  else if(style==='runes'||style==='waves'){drawRealisticInkSeal(g,x,y,Math.min(92,r*.78),t,f);}
   if(style==='swords'||style==='arrows'||style==='ice'||style==='fire'||style==='earth'){
     for(let i=0;i<count;i++){
       const delay=i*(large?.018:.023),p=clamp((t-delay)*1.6);if(t<delay)continue;
