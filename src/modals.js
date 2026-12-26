@@ -1522,7 +1522,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
 
     bodyEl.querySelector('#m-chronicle')?.addEventListener('click',()=>world.onOpenModal('chronicle'));
     bodyEl.querySelector('#m-auto-quest')?.addEventListener('click', () => {
-      if(world.startAutoQuest())closeModal();
+      if(world.startAutoQuest({ fly: true, duration: 2.2 }))closeModal();
       else world.onAlert('Hãy hoàn thành thí luyện hoặc hồi phục trước khi làm chính tuyến.');
     });
     bodyEl.querySelectorAll('[data-sq-claim]').forEach((b) => {

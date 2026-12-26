@@ -936,15 +936,224 @@ export class GameWorld {
     this.onHudSync();
   }
 
-  startAutoQuest(){
-    const q=getActiveQuest(this.profile);
-    if(!q||this.trial||this.tribulation||this.player.defeatTimer>0)return false;
-    if(this.zone.id!==q.targetZone)this.loadZone(q.targetZone,true);
+  startAutoQuest({ fly = false, duration = 2.2 } = {}) {
+    const q = getActiveQuest(this.profile);
+    if (!q || this.trial || this.tribulation || this.player.defeatTimer > 0) return false;
+    this.autoQuestMode = true;
+    this.questTravelAt = 0;
+    if (this.zone.id !== q.targetZone) {
+      if (fly) {
+        this.beginQuestFlight(q.targetZone, { duration, autoQuest: true });
+        this.onLootLog(`Ngự kiếm phi hành tới: ${ZONES[q.targetZone]?.name || q.targetZone}`);
+        return true;
+      }
+      this.loadZone(q.targetZone, true);
+    }
     this.toggleAutoHunt(true);
-    this.autoQuestMode=true;
-    this.questTravelAt=0;
+    this.autoQuestMode = true;
+    this.questTravelAt = 0;
     this.onLootLog(`Theo chính tuyến: ${q.title}`);
     return true;
+  }
+
+  // Bay ngự kiếm chuyển map mượt thay vì dịch chuyển tức thời
+  beginQuestFlight(targetZone, { duration = 2.2, autoQuest = true } = {}) {
+    if (!targetZone || !ZONES[targetZone] || this.zone.id === targetZone) return false;
+    const fromName = this.zone.name || this.zone.id;
+    const toName = ZONES[targetZone].name || targetZone;
+    this.keys.clear();
+    this.joyVec = { x: 0, y: 0 };
+    this.moveTarget = null;
+    this.targetEnemyId = null;
+    this.autoFighting = false;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.meditating = false;
+    this.player.dashActive = 0;
+    this.questFlight = {
+      fromName,
+      toName,
+      targetZone,
+      elapsed: 0,
+      duration: Math.max(0.8, duration),
+      swapped: false,
+      autoQuest
+    };
+    sound.playSkill('Phong');
+    this.spawnRing(this.player.x, this.player.y, '#7ef0ff', 54);
+    this.onHudSync?.();
+    return true;
+  }
+
+  tickQuestFlight(dt) {
+    const fl = this.questFlight;
+    if (!fl) return false;
+    fl.elapsed += dt;
+    const p = Math.min(1, fl.elapsed / fl.duration);
+    // Đổi map ở giữa chuyến bay khi mây che kín màn hình -> không bị giật hình
+    if (!fl.swapped && p >= 0.5) {
+      fl.swapped = true;
+      this.loadZone(fl.targetZone, true);
+      if (fl.autoQuest) {
+        this.autoHunt = true;
+        this.autoQuestMode = true;
+      }
+      this.spawnRing(this.player.x, this.player.y, '#ffe58f', 68);
+    }
+    if (p >= 1) {
+      const destName = fl.toName;
+      const keepAuto = fl.autoQuest;
+      this.questFlight = null;
+      if (keepAuto) {
+        this.autoHunt = true;
+        this.autoQuestMode = true;
+      }
+      this.spawnRing(this.player.x, this.player.y, '#ffe58f', 82);
+      this.spawnText(this.player.x, this.player.y - 46, destName, '#ffe58f', true);
+      this.onLootLog(`Đã phi hành tới ${destName}!`);
+      sound.playSkill('Kim');
+      this.onHudSync?.();
+    }
+    return true;
+  }
+
+  drawQuestFlightOverlay(ctx, w, h) {
+    const fl = this.questFlight;
+    if (!fl) return;
+    const p = Math.min(1, fl.elapsed / fl.duration);
+    // Độ che mờ mây: lên mượt 0->1 ở nửa đầu, mở ra mượt 1->0 ở nửa sau
+    const cloudAlpha = p < 0.25 ? p / 0.25 : p > 0.78 ? (1 - p) / 0.22 : 1;
+    const t = this.time;
+
+    ctx.save();
+    // 1. Nền trời mây tiên hiệp
+    ctx.globalAlpha = cloudAlpha * 0.9;
+    const sky = ctx.createLinearGradient(0, 0, w, h);
+    sky.addColorStop(0, '#071b2d');
+    sky.addColorStop(0.45, '#123e56');
+    sky.addColorStop(1, '#0b2235');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Các dải mây trôi parallax nhanh
+    ctx.globalAlpha = cloudAlpha * 0.34;
+    for (let i = 0; i < 9; i++) {
+      const spd = 220 + (i % 3) * 110;
+      const cx = w - (((t * spd + i * 240) % (w + 320)) - 160);
+      const cy = ((i * 107 + 60) % h);
+      const rw = 120 + (i % 4) * 45;
+      const rh = 24 + (i % 3) * 12;
+      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rw);
+      cg.addColorStop(0, 'rgba(220, 245, 255, 0.75)');
+      cg.addColorStop(1, 'rgba(130, 195, 225, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rw, rh, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Tia kiếm khí & luồng gió xẹt chéo
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = cloudAlpha * 0.72;
+    for (let i = 0; i < 16; i++) {
+      const spd = 560 + (i % 4) * 180;
+      const sx = w - (((t * spd + i * 190) % (w + 260)) - 100);
+      const sy = ((i * 73 + t * 140) % h);
+      const len = 64 + (i % 3) * 44;
+      const sg = ctx.createLinearGradient(sx, sy, sx + len, sy - len * 0.24);
+      sg.addColorStop(0, 'rgba(126, 240, 255, 0)');
+      sg.addColorStop(0.5, i % 3 === 0 ? 'rgba(255, 225, 130, 0.85)' : 'rgba(126, 240, 255, 0.85)');
+      sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = i % 3 === 0 ? 2.5 : 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + len, sy - len * 0.24);
+      ctx.stroke();
+    }
+
+    // 4. Nhân vật cưỡi phi kiếm lao ngang bầu trời
+    const easeX = w * (0.28 + 0.44 * p);
+    const liftY = h * (0.56 - Math.sin(p * Math.PI) * 0.14);
+    const bob = Math.sin(t * 10) * 5;
+    // Đuôi kiếm khí dài màu vàng lam
+    const tail = ctx.createLinearGradient(easeX - 190, liftY + bob + 26, easeX + 10, liftY + bob + 4);
+    tail.addColorStop(0, 'rgba(126, 240, 255, 0)');
+    tail.addColorStop(0.6, 'rgba(126, 240, 255, 0.65)');
+    tail.addColorStop(1, 'rgba(255, 232, 150, 0.95)');
+    ctx.strokeStyle = tail;
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(easeX - 190, liftY + bob + 28);
+    ctx.lineTo(easeX - 6, liftY + bob + 10);
+    ctx.stroke();
+
+    // Lưỡi phi kiếm dưới chân
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = cloudAlpha;
+    ctx.save();
+    ctx.translate(easeX, liftY + bob + 12);
+    ctx.rotate(-0.14);
+    ctx.fillStyle = '#d7f7ff';
+    ctx.beginPath();
+    ctx.moveTo(-42, 0);
+    ctx.lineTo(36, -5);
+    ctx.lineTo(54, 0);
+    ctx.lineTo(36, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e8c468';
+    ctx.fillRect(-30, -8, 6, 16);
+    ctx.restore();
+
+    drawCharacterSprite(ctx, Math.round(easeX), Math.round(liftY + bob), {
+      gender: this.profile.gender || 'female',
+      hat: this.profile.hat || 'bamboo',
+      robe: this.profile.robe || 'jade',
+      weapon: this.profile.weaponId || 'sword',
+      showWeapon: true,
+      dirMode: 'right',
+      aimAngle: -0.14,
+      walkPhase: t * 9,
+      isMoving: true,
+      facing: 1,
+      scale: 2.15,
+      wingId: this.profile.wings?.equipped || null
+    });
+
+    // 5. Biển hiệu tiến độ phi hành
+    const panelW = Math.min(310, w - 36);
+    const panelX = (w - panelW) / 2;
+    const panelY = Math.min(h - 140, h * 0.72);
+    ctx.fillStyle = 'rgba(7, 19, 29, 0.86)';
+    ctx.strokeStyle = 'rgba(232, 199, 114, 0.78)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(panelX, panelY, panelW, 64, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe58f';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillText('⚔ Ngự Kiếm Phi Hành', w / 2, panelY + 20);
+    ctx.fillStyle = '#d7eef9';
+    ctx.font = '12px system-ui, sans-serif';
+    const remain = Math.max(0, fl.duration - fl.elapsed).toFixed(1);
+    ctx.fillText(`${fl.fromName}  ⟶  ${fl.toName} (${remain}s)`, w / 2, panelY + 38);
+
+    const barX = panelX + 18;
+    const barW = panelW - 36;
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(barX, panelY + 48, barW, 6);
+    const bg = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    bg.addColorStop(0, '#5ce1e6');
+    bg.addColorStop(1, '#ffd466');
+    ctx.fillStyle = bg;
+    ctx.fillRect(barX, panelY + 48, barW * p, 6);
+
+    ctx.restore();
   }
 
   completeQuest(result){
@@ -1692,6 +1901,9 @@ export class GameWorld {
     this._wingSkillCd = Math.max(0, (this._wingSkillCd || 0) - dt);
     this._wingBuffTimer = Math.max(0, (this._wingBuffTimer || 0) - dt);
     this.tickArenaMatch(dt);
+    if (this.tickQuestFlight(dt)) {
+      return;
+    }
     this.syncMovementCollision();
     this.weatherTimer -= dt;
     if (this.weatherTimer <= 0) {
@@ -1788,11 +2000,11 @@ export class GameWorld {
       if(routePending){
         this.moveTarget=null;this.targetEnemyId=null;
         if(this.time>=this.questTravelAt){
-          if(q)this.loadZone(q.targetZone,true);
+          if(q) this.beginQuestFlight(q.targetZone, { duration: 1.2, autoQuest: true });
           else {this.toggleAutoHunt(false);this.onAlert('Hoàn thành toàn bộ Thiên Lộ Phi Thăng!');}
         }
       } else if (!this.trial && !this.zone.arena && q && q.targetZone !== this.zone.id && (this.zone.safe || !hasLivingMobs)) {
-        this.loadZone(q.targetZone, true);
+        this.beginQuestFlight(q.targetZone, { duration: 1.2, autoQuest: true });
       } else {
         let movingToHerb = false;
         if (q && q.targetKind === 'herb' && q.targetZone === this.zone.id) {
@@ -3092,6 +3304,7 @@ export class GameWorld {
     v.addColorStop(0,'rgba(4,12,25,0)'); v.addColorStop(1,'rgba(3,9,18,.34)');
     ctx.fillStyle=v; ctx.fillRect(0,0,vw,vh);
     this.drawZoneAtmosphere(ctx,vw,vh);
+    this.drawQuestFlightOverlay(ctx,vw,vh);
     this.renderMinimap();
   }
 
