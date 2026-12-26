@@ -7,7 +7,24 @@
   <link rel="stylesheet" href="styles/admin.css">
 </head>
 <body>
-  <div class="adm-shell">
+  <div id="adm-login-gate" class="adm-login-gate">
+    <form id="adm-login-form" class="adm-login-card" autocomplete="off">
+      <div class="adm-brand" style="border:0;padding:0;justify-content:center">
+        <span class="adm-emblem">墨</span>
+        <div>
+          <b>Mặc Kiếm Lưu Vân</b>
+          <small>Cổng Quản Trị Vận Hành</small>
+        </div>
+      </div>
+      <label><small>Tài khoản / Email</small><input id="adm-login-user" class="adm-input" type="text" placeholder="admin hoặc email..." required></label>
+      <label><small>Mật khẩu</small><input id="adm-login-pass" class="adm-input" type="password" placeholder="Nhập mật khẩu..." required></label>
+      <div id="adm-login-err" class="adm-login-err hidden"></div>
+      <button type="submit" class="adm-btn gold" style="width:100%;padding:10px">Đăng Nhập Quản Trị</button>
+      <a href="./index.html" style="text-align:center;color:var(--muted);font-size:12px;text-decoration:none">← Quay lại Game</a>
+    </form>
+  </div>
+
+  <div id="adm-shell" class="adm-shell hidden">
     <aside class="adm-sidebar">
       <div class="adm-brand">
         <span class="adm-emblem">墨</span>
@@ -26,6 +43,7 @@
       <div class="adm-side-foot">
         <a href="./index.html" target="_blank" rel="noopener">Mở Game Chính ↗</a>
         <a href="./index.html?admin=1" target="_blank" rel="noopener">Mở Admin Test ↗</a>
+        <button id="adm-logout-btn" class="adm-btn danger" style="margin-top:6px">Đăng xuất</button>
       </div>
     </aside>
 

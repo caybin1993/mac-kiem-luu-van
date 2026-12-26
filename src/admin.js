@@ -51,7 +51,7 @@ async function getFs() {
     const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
     const auth = authMod.getAuth(app);
     const db = dbMod.getFirestore(app);
-    _sdk = { auth, db, dbMod };
+    _sdk = { auth, authMod, db, dbMod };
     return _sdk;
   } catch {
     return null;
@@ -524,4 +524,70 @@ function renderOps(view) {
 document.querySelectorAll('.adm-nav button').forEach((btn) => {
   btn.addEventListener('click', () => renderTab(btn.dataset.tab));
 });
-renderTab(_activeTab);
+
+const ADMIN_SESSION_KEY = 'mklv_admin_auth';
+function showAdminShell(show) {
+  $('#adm-login-gate')?.classList.toggle('hidden', show);
+  $('#adm-shell')?.classList.toggle('hidden', !show);
+  if (show) renderTab(_activeTab);
+}
+
+function normalizeEmail(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s.includes('@')) return s;
+  const safe = s.replace(/[^a-z0-9._-]/g, '');
+  return safe.length >= 3 ? `${safe}@mklv.game` : '';
+}
+
+$('#adm-login-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const userRaw = $('#adm-login-user').value.trim();
+  const pass = $('#adm-login-pass').value;
+  const errEl = $('#adm-login-err');
+  errEl.classList.add('hidden');
+
+  // 1. Thử đăng nhập Firebase Auth (nếu đã tạo tài khoản admin trên Firebase)
+  const sdk = await getFs();
+  const email = normalizeEmail(userRaw);
+  if (sdk && email && pass) {
+    try {
+      await sdk.authMod.signInWithEmailAndPassword(sdk.auth, email, pass);
+      try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch {}
+      showAdminShell(true);
+      return;
+    } catch {
+      // Nếu không phải tài khoản local admin mặc định thì báo lỗi
+    }
+  }
+
+  // 2. Tài khoản Admin local mặc định (Mock Mode / test cục bộ)
+  if (userRaw.toLowerCase() === 'admin' && pass === '0963379550') {
+    try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch {}
+    showAdminShell(true);
+    return;
+  }
+
+  errEl.textContent = 'Sai tài khoản hoặc mật khẩu quản trị!';
+  errEl.classList.remove('hidden');
+});
+
+$('#adm-logout-btn')?.addEventListener('click', async () => {
+  try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
+  const sdk = await getFs();
+  if (sdk) {
+    try { await sdk.authMod.signOut(sdk.auth); } catch {}
+  }
+  showAdminShell(false);
+});
+
+// Kiểm tra phiên đã đăng nhập khi mở trang
+(async () => {
+  let authed = false;
+  try { authed = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1'; } catch {}
+  if (!authed) {
+    const sdk = await getFs();
+    if (sdk?.auth?.currentUser) authed = true;
+  }
+  showAdminShell(authed);
+})();
