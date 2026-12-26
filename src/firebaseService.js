@@ -345,13 +345,10 @@ export async function fetchWorldChatMessages(limitCount = 40) {
   const sdk = await initFirebase();
   if (sdk && sdk.auth.currentUser) {
     try {
-      const q = sdk.dbMod.query(
-        sdk.dbMod.collection(sdk.db, 'worldChat'),
-        sdk.dbMod.orderBy('ts', 'desc'),
-        sdk.dbMod.limit(limitCount)
-      );
-      const snap = await sdk.dbMod.getDocs(q);
-      return snap.docs.map((d) => ({ id: d.id, ...d.data() })).reverse();
+      const snap = await sdk.dbMod.getDocs(sdk.dbMod.collection(sdk.db, 'worldChat'));
+      const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      rows.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      return rows.slice(-limitCount);
     } catch {
       return readLocalChat();
     }
@@ -363,26 +360,38 @@ export async function sendWorldChatMessage(profile, text) {
   const clean = String(text || '').trim().slice(0, 140);
   if (!clean) return { ok: false, msg: 'Chưa nhập nội dung.' };
   const st = computeStats(profile);
+  const sdk = await initFirebase();
+  const uid = sdk?.auth?.currentUser?.uid || _currentUser?.uid || 'local';
   const payload = {
-    uid: _currentUser?.uid || 'local',
+    uid,
     name: profile?.name || 'Đạo Hữu',
     realmName: st.realm?.name || '',
     text: clean,
     ts: Date.now()
   };
-  const sdk = await initFirebase();
   if (sdk && sdk.auth.currentUser) {
     try {
       await sdk.dbMod.addDoc(sdk.dbMod.collection(sdk.db, 'worldChat'), payload);
-      return { ok: true };
+      return { ok: true, mode: 'cloud' };
     } catch (err) {
-      return { ok: false, msg: err?.message || 'Gửi tin thất bại.' };
+      // Fallback to local so chat still responds immediately, while reporting exact reason
+      const arr = readLocalChat();
+      arr.push({ id: `loc_${Date.now()}`, ...payload });
+      try { localStorage.setItem(LOCAL_CHAT_KEY, JSON.stringify(arr.slice(-40))); } catch {}
+      const code = err?.code || '';
+      return {
+        ok: true,
+        mode: 'local',
+        warn: code.includes('permission')
+          ? 'Chưa Publish quyền worldChat trên Firestore Rules (tạm gửi cục bộ).'
+          : (err?.message || 'Lỗi gửi Cloud (tạm gửi cục bộ).')
+      };
     }
   }
   const arr = readLocalChat();
   arr.push({ id: `loc_${Date.now()}`, ...payload });
   try { localStorage.setItem(LOCAL_CHAT_KEY, JSON.stringify(arr.slice(-40))); } catch {}
-  return { ok: true };
+  return { ok: true, mode: 'local', warn: 'Chưa đăng nhập Firebase — đang gửi chế độ cục bộ.' };
 }
 
 export async function addFriendDirect(target) {

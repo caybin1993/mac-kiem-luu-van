@@ -37,6 +37,7 @@ export function renderWorldChatModal({ world, bodyEl, titleEl }) {
 
   bodyEl.innerHTML = `
     <div class="world-chat-modal">
+      <div id="chat-status-line" style="font-size:11px;color:#98b8ca"></div>
       <div id="chat-msg-list" class="chat-msg-list">Đang tải tin nhắn...</div>
       <div class="chat-input-row">
         <input id="chat-input" type="text" maxlength="140" placeholder="Nhập tin nhắn (Enter để gửi)..." />
@@ -53,10 +54,15 @@ export function renderWorldChatModal({ world, bodyEl, titleEl }) {
 
   const send = async () => {
     const inp = bodyEl.querySelector('#chat-input');
+    const stLine = bodyEl.querySelector('#chat-status-line');
     const txt = inp?.value || '';
     if (!txt.trim()) return;
     inp.value = '';
     const res = await sendWorldChatMessage(world.profile, txt);
+    if (stLine) {
+      stLine.style.color = res.warn ? '#ffd466' : '#7ef0be';
+      stLine.textContent = res.warn ? `⚠ ${res.warn}` : (res.mode === 'cloud' ? '🟢 Đã gửi lên Kênh Thế Giới' : '');
+    }
     if (!res.ok) world.onAlert?.(res.msg || 'Gửi tin thất bại.');
     await load();
   };
