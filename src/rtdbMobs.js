@@ -127,8 +127,8 @@ export function syncEnemyState(enemy, { force = false } = {}) {
   return true;
 }
 
-// Phát sự kiện chia EXP / Linh Ngọc / Nguyên liệu Boss cho toàn bộ thành viên Tổ Đội cùng map
-export function publishBossDrop({ bossName, xp, jade, itemId = '', amount = 0, byName = 'Đạo Hữu' }) {
+// Phát sự kiện chia EXP / Nguyên Bảo / Nguyên liệu Boss cho toàn bộ thành viên Tổ Đội cùng map
+export function publishBossDrop({ bossName, xp, nguyenBao = 0, jade = 0, itemId = '', amount = 0, byName = 'Đạo Hữu' }) {
   if (!_roomId || !_sdk || !_myUid) return false;
   const party = _activePartyUids.length ? [...new Set([..._activePartyUids, _myUid])] : [];
   if (party.length < 2) return false; // Đi solo không cần phát chia tổ đội
@@ -136,10 +136,12 @@ export function publishBossDrop({ bossName, xp, jade, itemId = '', amount = 0, b
   const now = Date.now();
   const dropId = `${now}_${_myUid.slice(0, 6)}`;
   const dropRef = _sdk.rtdbMod.ref(_sdk.db, `rooms/${_roomId}/bossDrops/${dropId}`);
+  const gold = Math.max(0, Math.round((nguyenBao || jade || 0) * 0.8));
   _sdk.rtdbMod.set(dropRef, {
     bossName: String(bossName || 'Yêu Vương').slice(0, 48),
-    xp: Math.max(0, Math.round((xp || 0) * 0.8)),     // Tổ đội nhận 80% EXP Boss
-    jade: Math.max(0, Math.round((jade || 0) * 0.8)), // Tổ đội nhận 80% Linh Ngọc Boss
+    xp: Math.max(0, Math.round((xp || 0) * 0.8)), // Tổ đội nhận 80% EXP Boss
+    nguyenBao: gold,                               // Tổ đội nhận 80% Nguyên Bảo Boss (không rơi Linh Ngọc)
+    jade: 0,
     itemId: String(itemId || ''),
     amount: Math.max(0, Math.round(amount || 0)),
     byUid: _myUid,

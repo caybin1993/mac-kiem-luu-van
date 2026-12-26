@@ -186,13 +186,13 @@ export function fightSectBoss(profile, cp = 1000) {
   s.bossHp = Math.max(0, s.bossHp - dmg);
   const killed = s.bossHp <= 0;
   let contrib = 35 + s.level * 6;
-  let jade = 65 + s.level * 12;
+  let jade = Math.max(1, Math.round((65 + s.level * 12) * 0.38));
   let xp = 1200 + s.level * 400;
   let enhStone = 3;
   if (killed) {
     s.bossKills += 1;
     contrib += 90;
-    jade += 220;
+    jade += 84;
     xp += 4500;
     enhStone += 10;
     s.bossHp = s.bossMaxHp;
@@ -239,7 +239,7 @@ export function fightSectWar(profile, targetSectId, cp = 1000) {
   const won = myWins >= 2;
   const pts = won ? 50 : 18;
   const contrib = won ? 85 : 30;
-  const jade = won ? 180 : 60;
+  const jade = won ? 68 : 23;
   const xp = won ? 3200 : 1000;
   s.warPoints += pts;
   if (won) s.warWins += 1;

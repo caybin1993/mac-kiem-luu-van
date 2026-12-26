@@ -1063,26 +1063,26 @@ export const ALCHEMY_RECIPES = [
 ];
 
 export const QUEST_CHAIN = [
-  { id: 'q1', title: 'Xua Đuổi Sương Lang', desc: 'Tiêu diệt 5 Sương Lang tại Thính Tùng Nguyên', targetZone: 'pine', targetKind: 'wolf', goal: 5, rewardXp: 480, rewardJade: 30 },
-  { id: 'q2', title: 'Thu Thập Thanh Lộ Thảo', desc: 'Hái 2 cụm Linh Thảo phát sáng trên bản đồ', targetZone: 'pine', targetKind: 'herb', goal: 2, rewardXp: 550, rewardJade: 35 },
-  { id: 'q3', title: 'Trừ Bạo An Dân', desc: 'Đánh bại Yêu Vương Bạch Lang Vương', targetZone: 'pine', targetKind: 'wolfBoss', goal: 1, rewardXp: 1200, rewardJade: 60 },
-  { id: 'q4', title: 'Thám Hiểm Đoạn Bi Cốc', desc: 'Tiêu diệt 6 Độc Chu tại Đoạn Bi Cốc', targetZone: 'valley', targetKind: 'spider', goal: 6, rewardXp: 1800, rewardJade: 75 },
-  { id: 'q5', title: 'Trấn Áp Hùng Vương', desc: 'Đánh bại Hắc Hùng Vương tại Đoạn Bi Cốc', targetZone: 'valley', targetKind: 'bearBoss', goal: 1, rewardXp: 3000, rewardJade: 110 },
-  { id: 'q6', title: 'Thí Luyện Long Miên Lĩnh', desc: 'Tiêu diệt 6 Long Vệ Thần Tướng tại Long Miên Lĩnh', targetZone: 'dragon', targetKind: 'skeleton', goal: 6, rewardXp: 4500, rewardJade: 150 },
-  { id: 'q7', title: 'Huyền Quy Yêu Tôn', desc: 'Khiêu chiến Huyền Quy Yêu Tôn trên Long Miên Lĩnh', targetZone: 'dragon', targetKind: 'tortoiseBoss', goal: 1, rewardXp: 8000, rewardJade: 260 },
+  { id: 'q1', title: 'Xua Đuổi Sương Lang', desc: 'Tiêu diệt 5 Sương Lang tại Thính Tùng Nguyên', targetZone: 'pine', targetKind: 'wolf', goal: 5, rewardXp: 480, rewardJade: 11 },
+  { id: 'q2', title: 'Thu Thập Thanh Lộ Thảo', desc: 'Hái 2 cụm Linh Thảo phát sáng trên bản đồ', targetZone: 'pine', targetKind: 'herb', goal: 2, rewardXp: 550, rewardJade: 13 },
+  { id: 'q3', title: 'Trừ Bạo An Dân', desc: 'Đánh bại Yêu Vương Bạch Lang Vương', targetZone: 'pine', targetKind: 'wolfBoss', goal: 1, rewardXp: 1200, rewardJade: 23 },
+  { id: 'q4', title: 'Thám Hiểm Đoạn Bi Cốc', desc: 'Tiêu diệt 6 Độc Chu tại Đoạn Bi Cốc', targetZone: 'valley', targetKind: 'spider', goal: 6, rewardXp: 1800, rewardJade: 29 },
+  { id: 'q5', title: 'Trấn Áp Hùng Vương', desc: 'Đánh bại Hắc Hùng Vương tại Đoạn Bi Cốc', targetZone: 'valley', targetKind: 'bearBoss', goal: 1, rewardXp: 3000, rewardJade: 42 },
+  { id: 'q6', title: 'Thí Luyện Long Miên Lĩnh', desc: 'Tiêu diệt 6 Long Vệ Thần Tướng tại Long Miên Lĩnh', targetZone: 'dragon', targetKind: 'skeleton', goal: 6, rewardXp: 4500, rewardJade: 57 },
+  { id: 'q7', title: 'Huyền Quy Yêu Tôn', desc: 'Khiêu chiến Huyền Quy Yêu Tôn trên Long Miên Lĩnh', targetZone: 'dragon', targetKind: 'tortoiseBoss', goal: 1, rewardXp: 8000, rewardJade: 99 },
   // Continue rather than reset old saves: q8 is at index 7.
   ...FRONTIER.map((z,i)=>({
     id:`q${i+8}`, chapter:'Ngoại Vực · Bát Cảnh', title:`Ngoại Vực: ${z.name}`,
     desc:`Hạ ${z.beasts[3][1]} tại ${z.name} để thu thập linh ấn Ngoại Vực.`,
     targetZone:z.id,targetKind:z.beasts[3][0],goal:1,
-    rewardXp:8500+i*3200,rewardJade:300+i*95,
+    rewardXp:8500+i*3200,rewardJade:Math.max(1,Math.round((300+i*95)*0.38)),
     rewardItems:{frontierSeal:2,...(i>=6?{heavenEssence:1}:{})}
   })),
   ...SPIRIT_REALM.map((z,i)=>({
     id:`q${i+16}`,chapter:'Linh Giới · Phi Thăng',title:`Linh Giới: ${z.name}`,
     desc:`Hạ ${z.beasts[4][1]} tại ${z.name}${i===4?' để mở cổng Tiên Lộ.':'.'}`,
     targetZone:z.id,targetKind:z.beasts[4][0],goal:1,
-    rewardXp:36000+i*18000,rewardJade:1200+i*450,
+    rewardXp:36000+i*18000,rewardJade:Math.max(1,Math.round((1200+i*450)*0.38)),
     rewardItems:{spiritCore:2,heavenEssence:1,...(i===4?{ascensionShard:2}:{})}
   })),
   ...NEXT_REALM_MAPS.map((z,i)=>{
@@ -1092,41 +1092,41 @@ export const QUEST_CHAIN = [
       id:`q${i+21}`,chapter:z.chapter,title:`Tiên Lộ: ${z.name}`,
       desc:`Hạ ${boss.name} tại ${z.name}${i===4?' để chứng đạo Lưỡng Nghi.':'.'}`,
       targetZone:z.id,targetKind:boss.id,goal:1,
-      rewardXp:130000+i*42000,rewardJade:3400+i*900,
+      rewardXp:130000+i*42000,rewardJade:Math.max(1,Math.round((3400+i*900)*0.38)),
       rewardItems:{spiritCore:2,heavenEssence:2,ascensionShard:i>=3?2:1}
     };
   })
 ];
 
 export const GIFT_CODES = {
-  'VBVD-SKILL-2026': { jade: 88, xp: 600, label: 'Lễ Bao Vạn Binh (+88 Linh Ngọc, +600 Tu Vi)' },
-  'TAN-THU-MAN-DOC': { jade: 60, hpPot: 6, mpPot: 6, label: 'Quà Tân Thủ Màn Dọc (+60 Ngọc, +6 Đan)' }
+  'VBVD-SKILL-2026': { jade: 34, xp: 600, label: 'Lễ Bao Vạn Binh (+34 Linh Ngọc, +600 Tu Vi)' },
+  'TAN-THU-MAN-DOC': { jade: 23, hpPot: 6, mpPot: 6, label: 'Quà Tân Thủ Màn Dọc (+23 Ngọc, +6 Đan)' }
 };
 
 export const MOUNTS = [
-  {id:'fox',name:'Thanh Ngọc Phi Kiếm',rarityName:'Tinh Lương',rarityCls:'rarity-fine',cost:35,spd:34,hp:180,atk:14,crit:.5,desc:'Kiếm ngọc thanh bích · linh quang xanh và vệt gió.'},
-  {id:'wolf',name:'Hàn Băng Kiếm',rarityName:'Hiếm',rarityCls:'rarity-rare',cost:80,spd:46,hp:360,atk:28,crit:1.5,desc:'Lưỡi kiếm băng tinh · hạt băng xanh lam.'},
-  {id:'qilin',name:'Xích Viêm Kiếm',rarityName:'Huyền Giai',rarityCls:'rarity-mystic',cost:160,spd:60,hp:720,atk:58,crit:3,desc:'Kiếm hỏa linh · vệt lửa đỏ vàng rực sáng.'},
-  {id:'dragon',name:'Tử Lôi Thiên Kiếm',rarityName:'Địa Giai',rarityCls:'rarity-earth',cost:300,spd:78,hp:1350,atk:105,crit:5.5,desc:'Tử điện lưu chuyển · kiếm khí sấm tím.'},
-  {id:'solar',name:'Kim Dương Thần Kiếm',rarityName:'Thiên Giai',rarityCls:'rarity-earth',cost:520,spd:93,hp:1900,atk:148,crit:7,desc:'Kim quang chói rực · hào quang mặt trời.'},
-  {id:'void',name:'U Minh Đoạt Hồn Kiếm',rarityName:'Thiên Giai',rarityCls:'rarity-earth',cost:800,spd:106,hp:2600,atk:195,crit:9,desc:'Hồn quang xanh tím · u linh và khói ma ảnh.'},
-  {id:'taiat',name:'Thái Ất Ngọc Tiêu Kiếm',rarityName:'Thiên Giai',rarityCls:'rarity-earth',cost:1200,spd:116,hp:3380,atk:258,crit:10.5,desc:'Nguyệt quang bạc ngọc · tiêu vận và cung kiếm khí.'},
-  {id:'huyetsat',name:'Huyết Sát Trảm Ma Kiếm',rarityName:'Thánh Giai',rarityCls:'rarity-earth',cost:1750,spd:125,hp:4350,atk:332,crit:12,desc:'Huyết thiết trọng kiếm · vệt trảm đỏ sẫm.'},
-  {id:'langvan',name:'Cửu Thiên Lăng Vân Kiếm',rarityName:'Thần Giai',rarityCls:'rarity-earth',cost:2500,spd:133,hp:5550,atk:425,crit:13.5,desc:'Thiên vũ kim bạch · tinh hà và ánh sao.'},
-  {id:'quynguyen',name:'Quy Nguyên Vạn Kiếm Chủ',rarityName:'Vô Thượng',rarityCls:'rarity-earth',cost:3500,spd:140,hp:7000,atk:535,crit:15,desc:'Hỗn nguyên cổ kiếm · tứ linh kiếm hộ thể và phù trận ngũ sắc.'}
+  {id:'fox',name:'Thanh Ngọc Phi Kiếm',rarityName:'Tinh Lương',rarityCls:'rarity-fine',cost:1400,spd:34,hp:180,atk:14,crit:.5,desc:'Kiếm ngọc thanh bích · linh quang xanh và vệt gió.'},
+  {id:'wolf',name:'Hàn Băng Kiếm',rarityName:'Hiếm',rarityCls:'rarity-rare',cost:3200,spd:46,hp:360,atk:28,crit:1.5,desc:'Lưỡi kiếm băng tinh · hạt băng xanh lam.'},
+  {id:'qilin',name:'Xích Viêm Kiếm',rarityName:'Huyền Giai',rarityCls:'rarity-mystic',cost:6400,spd:60,hp:720,atk:58,crit:3,desc:'Kiếm hỏa linh · vệt lửa đỏ vàng rực sáng.'},
+  {id:'dragon',name:'Tử Lôi Thiên Kiếm',rarityName:'Địa Giai',rarityCls:'rarity-earth',cost:12000,spd:78,hp:1350,atk:105,crit:5.5,desc:'Tử điện lưu chuyển · kiếm khí sấm tím.'},
+  {id:'solar',name:'Kim Dương Thần Kiếm',rarityName:'Thiên Giai',rarityCls:'rarity-earth',cost:20800,spd:93,hp:1900,atk:148,crit:7,desc:'Kim quang chói rực · hào quang mặt trời.'},
+  {id:'void',name:'U Minh Đoạt Hồn Kiếm',rarityName:'Thiên Giai',rarityCls:'rarity-earth',cost:32000,spd:106,hp:2600,atk:195,crit:9,desc:'Hồn quang xanh tím · u linh và khói ma ảnh.'},
+  {id:'taiat',name:'Thái Ất Ngọc Tiêu Kiếm',rarityName:'Thiên Giai',rarityCls:'rarity-earth',cost:48000,spd:116,hp:3380,atk:258,crit:10.5,desc:'Nguyệt quang bạc ngọc · tiêu vận và cung kiếm khí.'},
+  {id:'huyetsat',name:'Huyết Sát Trảm Ma Kiếm',rarityName:'Thánh Giai',rarityCls:'rarity-earth',cost:70000,spd:125,hp:4350,atk:332,crit:12,desc:'Huyết thiết trọng kiếm · vệt trảm đỏ sẫm.'},
+  {id:'langvan',name:'Cửu Thiên Lăng Vân Kiếm',rarityName:'Thần Giai',rarityCls:'rarity-earth',cost:100000,spd:133,hp:5550,atk:425,crit:13.5,desc:'Thiên vũ kim bạch · tinh hà và ánh sao.'},
+  {id:'quynguyen',name:'Quy Nguyên Vạn Kiếm Chủ',rarityName:'Vô Thượng',rarityCls:'rarity-earth',cost:140000,spd:140,hp:7000,atk:535,crit:15,desc:'Hỗn nguyên cổ kiếm · tứ linh kiếm hộ thể và phù trận ngũ sắc.'}
 ];
 
 export const WINGS = [
-  { id: 'feather', name: 'Thanh Vũ Chi Dực', rarityName: 'Tinh Lương', rarityCls: 'rarity-fine', cost: 40, spd: 16, hp: 220, atk: 18, crit: 1.0, skillName: 'Thanh Phong Hộ Thân', skillDesc: 'Tăng 50% tốc độ hồi Sinh Lực tự nhiên', hpRegenMult: 1.5, desc: 'Đôi cánh linh hạc nhẹ nhàng phiêu dật.' },
-  { id: 'frost', name: 'Băng Tinh Phi Dực', rarityName: 'Hiếm', rarityCls: 'rarity-rare', cost: 85, spd: 20, hp: 480, atk: 40, crit: 2.5, skillName: 'Hàn Băng Chi Giáp', skillDesc: 'Làm chậm yêu thú khi bị tấn công', chillOnHit: true, desc: 'Ngưng tụ từ hàn băng vạn năm.' },
-  { id: 'thunder', name: 'Tử Điện Lôi Dực', rarityName: 'Hiếm', rarityCls: 'rarity-rare', cost: 130, spd: 24, hp: 680, atk: 60, crit: 4.0, skillName: 'Lôi Động Cửu Thiên', skillDesc: 'Giảm 10% thời gian hồi chiêu kỹ năng', cdRed: 0.1, desc: 'Đôi cánh lôi điện rực sáng bầu trời.' },
-  { id: 'flame', name: 'Chu Tước Hỏa Dực', rarityName: 'Huyền Giai', rarityCls: 'rarity-mystic', cost: 175, spd: 28, hp: 950, atk: 85, crit: 5.0, skillName: 'Niết Bàn Hỏa Vũ', skillDesc: 'Tăng 10% sát thương toàn bộ kỹ năng', skillDmg: 0.1, desc: 'Lông vũ phượng hoàng rực cháy.' },
-  { id: 'void', name: 'U Minh Ma Dực', rarityName: 'Huyền Giai', rarityCls: 'rarity-mystic', cost: 220, spd: 30, hp: 1150, atk: 110, crit: 5.5, skillName: 'Ma Ảnh Đoạt Hồn', skillDesc: 'Hút thêm 3% Sinh Lực khi tung chiêu', lifesteal: 0.03, desc: 'Đôi cánh Ma Đạo nhuốm ánh huyết tím.' },
-  { id: 'celestial', name: 'Cửu Thiên Kim Dực', rarityName: 'Địa Giai', rarityCls: 'rarity-earth', cost: 320, spd: 36, hp: 1700, atk: 145, crit: 8.0, skillName: 'Thiên Tôn Hào Quang', skillDesc: '+15% Sát thương chiêu & -8% sát thương nhận', skillDmg: 0.15, dmgRed: 0.08, desc: 'Thánh dực tiên tôn chiếu rọi hào quang.' },
-  { id: 'huyetsat', name: 'Huyết Sát Tu La Dực', rarityName: 'Thánh Giai', rarityCls: 'rarity-earth', cost: 500, spd: 39, hp: 2250, atk: 188, crit: 9.2, skillName: 'Tu La Huyết Vũ', skillDesc: '+14% sát thương kỹ năng, hút 4% Sinh Lực', skillDmg: 0.14, lifesteal: 0.04, desc: 'Cánh giáp Tu La với huyết nhận đỏ thẫm.' },
-  { id: 'moon', name: 'Thái Ất Nguyệt Dực', rarityName: 'Thánh Giai', rarityCls: 'rarity-earth', cost: 760, spd: 42, hp: 2950, atk: 242, crit: 10.5, skillName: 'Nguyệt Hoa Hộ Thể', skillDesc: '-12% hồi chiêu, -10% sát thương nhận', cdRed: 0.12, dmgRed: 0.10, desc: 'Nguyệt quang ngưng thành cánh mây bạc.' },
-  { id: 'starlight', name: 'Tinh Hà Lăng Vân Dực', rarityName: 'Thần Giai', rarityCls: 'rarity-earth', cost: 1150, spd: 45, hp: 3850, atk: 312, crit: 12.0, skillName: 'Tinh Hà Vạn Tượng', skillDesc: '+18% sát thương kỹ năng, -12% hồi chiêu', skillDmg: 0.18, cdRed: 0.12, desc: 'Tinh tú cuộn thành sáu tầng linh vũ.' },
-  { id: 'chaos', name: 'Hỗn Nguyên Vạn Linh Dực', rarityName: 'Vô Thượng', rarityCls: 'rarity-earth', cost: 1700, spd: 48, hp: 5000, atk: 405, crit: 13.5, skillName: 'Vạn Linh Quy Nguyên', skillDesc: '+22% sát thương kỹ năng, -12% sát thương nhận, hút 4% Sinh Lực', skillDmg: 0.22, dmgRed: 0.12, lifesteal: 0.04, desc: 'Linh dực sáu tầng kim ngọc, dung hợp vạn nguyên tố.' }
+  { id: 'feather', name: 'Thanh Vũ Chi Dực', rarityName: 'Tinh Lương', rarityCls: 'rarity-fine', cost: 1600, spd: 16, hp: 220, atk: 18, crit: 1.0, skillName: 'Thanh Phong Hộ Thân', skillDesc: 'Tăng 50% tốc độ hồi Sinh Lực tự nhiên', hpRegenMult: 1.5, desc: 'Đôi cánh linh hạc nhẹ nhàng phiêu dật.' },
+  { id: 'frost', name: 'Băng Tinh Phi Dực', rarityName: 'Hiếm', rarityCls: 'rarity-rare', cost: 3400, spd: 20, hp: 480, atk: 40, crit: 2.5, skillName: 'Hàn Băng Chi Giáp', skillDesc: 'Làm chậm yêu thú khi bị tấn công', chillOnHit: true, desc: 'Ngưng tụ từ hàn băng vạn năm.' },
+  { id: 'thunder', name: 'Tử Điện Lôi Dực', rarityName: 'Hiếm', rarityCls: 'rarity-rare', cost: 5200, spd: 24, hp: 680, atk: 60, crit: 4.0, skillName: 'Lôi Động Cửu Thiên', skillDesc: 'Giảm 10% thời gian hồi chiêu kỹ năng', cdRed: 0.1, desc: 'Đôi cánh lôi điện rực sáng bầu trời.' },
+  { id: 'flame', name: 'Chu Tước Hỏa Dực', rarityName: 'Huyền Giai', rarityCls: 'rarity-mystic', cost: 7000, spd: 28, hp: 950, atk: 85, crit: 5.0, skillName: 'Niết Bàn Hỏa Vũ', skillDesc: 'Tăng 10% sát thương toàn bộ kỹ năng', skillDmg: 0.1, desc: 'Lông vũ phượng hoàng rực cháy.' },
+  { id: 'void', name: 'U Minh Ma Dực', rarityName: 'Huyền Giai', rarityCls: 'rarity-mystic', cost: 8800, spd: 30, hp: 1150, atk: 110, crit: 5.5, skillName: 'Ma Ảnh Đoạt Hồn', skillDesc: 'Hút thêm 3% Sinh Lực khi tung chiêu', lifesteal: 0.03, desc: 'Đôi cánh Ma Đạo nhuốm ánh huyết tím.' },
+  { id: 'celestial', name: 'Cửu Thiên Kim Dực', rarityName: 'Địa Giai', rarityCls: 'rarity-earth', cost: 12800, spd: 36, hp: 1700, atk: 145, crit: 8.0, skillName: 'Thiên Tôn Hào Quang', skillDesc: '+15% Sát thương chiêu & -8% sát thương nhận', skillDmg: 0.15, dmgRed: 0.08, desc: 'Thánh dực tiên tôn chiếu rọi hào quang.' },
+  { id: 'huyetsat', name: 'Huyết Sát Tu La Dực', rarityName: 'Thánh Giai', rarityCls: 'rarity-earth', cost: 20000, spd: 39, hp: 2250, atk: 188, crit: 9.2, skillName: 'Tu La Huyết Vũ', skillDesc: '+14% sát thương kỹ năng, hút 4% Sinh Lực', skillDmg: 0.14, lifesteal: 0.04, desc: 'Cánh giáp Tu La với huyết nhận đỏ thẫm.' },
+  { id: 'moon', name: 'Thái Ất Nguyệt Dực', rarityName: 'Thánh Giai', rarityCls: 'rarity-earth', cost: 30400, spd: 42, hp: 2950, atk: 242, crit: 10.5, skillName: 'Nguyệt Hoa Hộ Thể', skillDesc: '-12% hồi chiêu, -10% sát thương nhận', cdRed: 0.12, dmgRed: 0.10, desc: 'Nguyệt quang ngưng thành cánh mây bạc.' },
+  { id: 'starlight', name: 'Tinh Hà Lăng Vân Dực', rarityName: 'Thần Giai', rarityCls: 'rarity-earth', cost: 46000, spd: 45, hp: 3850, atk: 312, crit: 12.0, skillName: 'Tinh Hà Vạn Tượng', skillDesc: '+18% sát thương kỹ năng, -12% hồi chiêu', skillDmg: 0.18, cdRed: 0.12, desc: 'Tinh tú cuộn thành sáu tầng linh vũ.' },
+  { id: 'chaos', name: 'Hỗn Nguyên Vạn Linh Dực', rarityName: 'Vô Thượng', rarityCls: 'rarity-earth', cost: 68000, spd: 48, hp: 5000, atk: 405, crit: 13.5, skillName: 'Vạn Linh Quy Nguyên', skillDesc: '+22% sát thương kỹ năng, -12% sát thương nhận, hút 4% Sinh Lực', skillDmg: 0.22, dmgRed: 0.12, lifesteal: 0.04, desc: 'Linh dực sáu tầng kim ngọc, dung hợp vạn nguyên tố.' }
 ];
 
 export const CONG_PHAP = [
@@ -1146,19 +1146,19 @@ export const DAO_FOUNDATION_PERKS = [
 ];
 
 export const DAILY_TASKS = [
-  { id: 'd_kill', name: 'Diệt Yêu Trừ Ma', desc: 'Tiêu diệt 20 yêu thú bất kỳ', stat: 'kills', goal: 20, rewardJade: 45, rewardXp: 320, rewardIron: 2 },
-  { id: 'd_skill', name: 'Luyện Tập Chiêu Thức', desc: 'Thi triển 10 lần kỹ năng binh khí', stat: 'skills', goal: 10, rewardJade: 35, rewardXp: 240, rewardSand: 2 },
-  { id: 'd_dash', name: 'Đạp Vân Thân Pháp', desc: 'Dùng Đạp Vân né đòn 3 lần', stat: 'dashes', goal: 3, rewardJade: 25, rewardXp: 180, rewardIron: 1 },
-  { id: 'd_herb', name: 'Hái Thuốc Luyện Đan', desc: 'Thu thập 2 cụm Linh Thảo ngoài đồng', stat: 'herbs', goal: 2, rewardJade: 30, rewardXp: 200, rewardSand: 2 },
-  { id: 'd_tower', name: 'Thí Luyện Trấn Ma Tháp', desc: 'Vượt 1 tầng Trấn Ma Tháp', stat: 'tower', goal: 1, rewardJade: 60, rewardXp: 500, rewardIron: 3 }
+  { id: 'd_kill', name: 'Diệt Yêu Trừ Ma', desc: 'Tiêu diệt 20 yêu thú bất kỳ', stat: 'kills', goal: 20, rewardJade: 17, rewardXp: 320, rewardIron: 2 },
+  { id: 'd_skill', name: 'Luyện Tập Chiêu Thức', desc: 'Thi triển 10 lần kỹ năng binh khí', stat: 'skills', goal: 10, rewardJade: 13, rewardXp: 240, rewardSand: 2 },
+  { id: 'd_dash', name: 'Đạp Vân Thân Pháp', desc: 'Dùng Đạp Vân né đòn 3 lần', stat: 'dashes', goal: 3, rewardJade: 10, rewardXp: 180, rewardIron: 1 },
+  { id: 'd_herb', name: 'Hái Thuốc Luyện Đan', desc: 'Thu thập 2 cụm Linh Thảo ngoài đồng', stat: 'herbs', goal: 2, rewardJade: 11, rewardXp: 200, rewardSand: 2 },
+  { id: 'd_tower', name: 'Thí Luyện Trấn Ma Tháp', desc: 'Vượt 1 tầng Trấn Ma Tháp', stat: 'tower', goal: 1, rewardJade: 23, rewardXp: 500, rewardIron: 3 }
 ];
 
 export const CHECKIN_REWARDS = [
-  { day: 1, label: 'Huyền Thiết x2 + 30 Ngọc', iron: 2, sand: 0, jade: 30 },
-  { day: 2, label: 'Minh Văn Sa x2 + 35 Ngọc', iron: 0, sand: 2, jade: 35 },
-  { day: 3, label: 'Huyền Thiết x3 + 45 Ngọc', iron: 3, sand: 0, jade: 45 },
-  { day: 4, label: 'Minh Văn Sa x3 + 50 Ngọc', iron: 0, sand: 3, jade: 50 },
-  { day: 5, label: 'Huyền Thiết x4 + 65 Ngọc', iron: 4, sand: 0, jade: 65 },
-  { day: 6, label: 'Minh Văn Sa x4 + 80 Ngọc', iron: 0, sand: 4, jade: 80 },
-  { day: 7, label: 'Đại Lễ Bao: 5 Thiết, 5 Sa, 120 Ngọc', iron: 5, sand: 5, jade: 120 }
+  { day: 1, label: 'Huyền Thiết x2 + 11 Ngọc', iron: 2, sand: 0, jade: 11 },
+  { day: 2, label: 'Minh Văn Sa x2 + 13 Ngọc', iron: 0, sand: 2, jade: 13 },
+  { day: 3, label: 'Huyền Thiết x3 + 17 Ngọc', iron: 3, sand: 0, jade: 17 },
+  { day: 4, label: 'Minh Văn Sa x3 + 19 Ngọc', iron: 0, sand: 3, jade: 19 },
+  { day: 5, label: 'Huyền Thiết x4 + 25 Ngọc', iron: 4, sand: 0, jade: 25 },
+  { day: 6, label: 'Minh Văn Sa x4 + 30 Ngọc', iron: 0, sand: 4, jade: 30 },
+  { day: 7, label: 'Đại Lễ Bao: 5 Thiết, 5 Sa, 46 Ngọc', iron: 5, sand: 5, jade: 46 }
 ];

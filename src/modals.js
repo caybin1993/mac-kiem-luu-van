@@ -28,7 +28,7 @@ import {
 } from './onlineFeatures.js';
 import { getWorldBossState, getSortedDamageBoard, attackWorldBoss } from './worldBoss.js';
 import { GEAR_STAT_DEFS, STAT_SCALE, isScaledFlatStat, formatGearStats, calcGearItemScore } from './gearStats.js';
-import { formatNumber } from './progressionFeedback.js';
+import { formatNumber, formatCompactNumber } from './progressionFeedback.js';
 import { mortalAtlasMarkup, atlasDetail, atlasNeighbors } from './atlas.js';
 import { frontierSprite, frontierPreview } from './frontierArt.js';
 import {
@@ -63,8 +63,10 @@ import {
   enhanceEquipped,
   reforgeGear,
   inscribeGear,
+  calcSalvageSilver,
   salvageItem,
   salvageAllLow,
+  salvageWrongClassWeapons,
   toggleGearLock,
   expandBagCapacity,
   calcGearCompare,
@@ -286,7 +288,9 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
               ${getChronicleTitle(p)?`<div class="chronicle-character-title">${getChronicleTitle(p)}</div>`:''}
               <div class="char-info-realm">${st.realm.name} · Lực Chiến <b>${formatNumber(st.cp)}</b></div>
               <div class="char-info-tags">
-                <span>💎 ${formatNumber(p.jade)} Ngọc</span>
+                <span class="curr-chip is-jade"><i class="curr-dot is-jade"></i>${formatCompactNumber(p.jade)} Ngọc</span>
+                <span class="curr-chip is-silver"><i class="curr-dot is-silver"></i>${formatCompactNumber(p.nganBao || 0)} Ngân</span>
+                <span class="curr-chip is-gold"><i class="curr-dot is-gold"></i>${formatCompactNumber(p.nguyenBao || 0)} Nguyên</span>
                 <span>⚔️ ${wMain?.name||p.weaponId}</span>
               </div>
             </div>
@@ -329,6 +333,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
 
   if (type === 'weapons') {
     bodyEl.innerHTML = `
+      <div class="wardrobe-status" style="margin-bottom:8px">
+        <span class="curr-chip is-jade" title="Linh Ngọc: ${Number(p.jade||0).toLocaleString('vi-VN')}"><i class="curr-dot is-jade"></i><b>${formatCompactNumber(p.jade)}</b> Linh Ngọc</span>
+        <span class="curr-chip is-silver" title="Ngân Bảo: ${Number(p.nganBao||0).toLocaleString('vi-VN')}"><i class="curr-dot is-silver"></i><b>${formatCompactNumber(p.nganBao||0)}</b> Ngân Bảo</span>
+        <span class="curr-chip is-gold" title="Nguyên Bảo: ${Number(p.nguyenBao||0).toLocaleString('vi-VN')}"><i class="curr-dot is-gold"></i><b>${formatCompactNumber(p.nguyenBao||0)}</b> Nguyên Bảo</span>
+      </div>
       ${dualLoadoutMarkup(p, (sk) => getSkillIconUrl(sk), bodyEl._dualFilterMode || 'all', getWeaponArtUrl)}
       ${skillPreviewMarkup(p.weaponId)}
       <details class="dual-codex-details">
@@ -368,7 +377,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
               </div>
               ${forge?`<details class="forge-panel" ${active?'open':''}>
                 <summary>Rèn Lv.${forge.level} · ${getWeaponLevelInfo(forge.level).name}</summary>
-                <div class="forge-requirements"><span class="${forge.mastery>=forge.level?'forge-ok':'forge-missing'}">Thuần thục ${forge.mastery}/${forge.level}</span><span class="${forge.haveJade>=forge.jade?'forge-ok':'forge-missing'}">${pxImg(getUiIconUrl('jade'),'xs')} ${forge.haveJade.toLocaleString('vi-VN')}/${forge.jade.toLocaleString('vi-VN')}</span></div>
+                <div class="forge-requirements"><span class="${forge.mastery>=forge.level?'forge-ok':'forge-missing'}">Thuần thục ${forge.mastery}/${forge.level}</span><span class="${forge.haveJade>=forge.jade?'forge-ok':'forge-missing'}"><i class="curr-dot is-gold"></i> ${formatCompactNumber(forge.haveJade)}/${formatCompactNumber(forge.jade)} Nguyên Bảo</span></div>
                 ${forge.materials.map(m=>`<div class="forge-mat"><div>${pxImg(getUiIconUrl(m.id),'xs')} <b>${m.name}</b><small>${m.source}</small></div><span class="${m.have>=m.need?'forge-ok':'forge-missing'}">${m.have}/${m.need}</span></div>`).join('')}
                 <button class="ui-btn-sm red forge-action" data-forge-weapon="${w.id}" ${forge.ready?'':'disabled'}>${forge.ready?'Rèn tiến hóa':'Chưa đủ điều kiện'}</button>
               </details>`:'<div class="forge-ok" style="margin-top:4px">Đã rèn hoàn chỉnh Thần Khí</div>'}
@@ -858,7 +867,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       const enhTier = getEnhanceVisualTier(slotLv);
       const protectOn = Boolean(world._enhProtect);
       const enhCost = enhCfg ? enhCfg.jadeCost + (protectOn && enhCfg.canDowngrade ? enhCfg.protectExtraJade : 0) : 0;
-      const salGain = 2 + (it.rarityIdx || 0) * 3;
+      const salGain = calcSalvageSilver(it);
       const curEq = p.equipment[effSlotKey];
 
       if (!sel.equipped && cmp) {
@@ -918,7 +927,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
               <div class="gear-cmp-actions">
                 <button class="ui-btn-sm red" id="b-eq-sel">${curEq ? 'Thay thế' : 'Trang bị'}</button>
                 <button class="ui-btn-sm" id="b-lock-sel">${it.locked ? 'Mở khóa' : 'Khóa'}</button>
-                <button class="ui-btn-sm" id="b-sal-sel" ${it.locked ? 'disabled' : ''}>Phân giải (+${salGain} Ngọc)</button>
+                <button class="ui-btn-sm" id="b-sal-sel" ${it.locked ? 'disabled' : ''}>Phân giải (+${salGain} Ngân Bảo)</button>
               </div>
             </div>
           </div>`;
@@ -938,11 +947,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   </div>
                 </div>
                 <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false)}</div>
-                <small style="display:block;margin-top:8px;color:#ffb4a2;font-style:italic">Vũ khí này không thuộc 2 hệ Song Binh hiện tại. Có thể giữ lại hoặc phân giải lấy Linh Ngọc.</small>
+                <small style="display:block;margin-top:8px;color:#ffb4a2;font-style:italic">Vũ khí này không thuộc 2 hệ Song Binh hiện tại. Có thể giữ lại hoặc phân giải lấy Ngân Bảo.</small>
               </div>
               <div class="gear-cmp-actions">
                 <button class="ui-btn-sm" id="b-lock-sel">${it.locked ? 'Mở Khóa' : 'Khóa'}</button>
-                <button class="ui-btn-sm red" id="b-sal-sel" ${it.locked ? 'disabled' : ''}>Phân giải (+${salGain} Ngọc)</button>
+                <button class="ui-btn-sm red" id="b-sal-sel" ${it.locked ? 'disabled' : ''}>Phân giải (+${salGain} Ngân Bảo)</button>
               </div>
             </div>
           </div>`;
@@ -970,18 +979,18 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                     <span>Tỷ lệ: <b style="color:${enhRate >= 50 ? '#7effb0' : enhRate >= 20 ? '#ffe28a' : '#ff8c7a'}">${enhRate}%</b></span>
                   </div>
                   <div style="margin-top:3px;color:#9db9cc">
-                    Cần: <b style="color:#ffe494">${formatNumber(enhCost)} Ngọc</b>${enhCfg.ironCost ? ` · <b>${enhCfg.ironCost}</b> Thiết` : ''}${enhCfg.sandCost ? ` · <b>${enhCfg.sandCost}</b> Sa` : ''}${enhCfg.bonusItem ? ` · <b>${enhCfg.bonusCount}</b> ${enhCfg.bonusItem === 'frontierSeal' ? 'Linh Ấn' : 'Tinh Hoa'}` : ''}
+                    Cần: <b style="color:#dcecf8">${formatNumber(enhCost)} Ngân Bảo</b>${enhCfg.ironCost ? ` · <b>${enhCfg.ironCost}</b> Thiết` : ''}${enhCfg.sandCost ? ` · <b>${enhCfg.sandCost}</b> Sa` : ''}${enhCfg.bonusItem ? ` · <b>${enhCfg.bonusCount}</b> ${enhCfg.bonusItem === 'frontierSeal' ? 'Linh Ấn' : 'Tinh Hoa'}` : ''}
                     ${enhCfg.safeFloor > 0 ? ` · Mốc an toàn <b>+${enhCfg.safeFloor}</b>` : ''}
                   </div>
                   <div style="margin-top:4px;display:flex;align-items:center;gap:6px">
                     <span style="min-width:68px">Chúc Phúc ${slotLuck}%</span>
                     <div style="flex:1;height:5px;border-radius:3px;background:#0d1726;overflow:hidden"><div style="height:100%;width:${Math.min(100, slotLuck)}%;background:linear-gradient(90deg,#ffd45e,#7effb0)"></div></div>
                   </div>
-                  ${enhCfg.canDowngrade ? `<label style="display:flex;align-items:center;gap:5px;margin-top:4px;color:#ffd98f;cursor:pointer"><input type="checkbox" id="b-enh-protect" ${protectOn ? 'checked' : ''} /> Giữ cấp khi thất bại (+${formatNumber(enhCfg.protectExtraJade)} Ngọc)</label>` : ''}
+                  ${enhCfg.canDowngrade ? `<label style="display:flex;align-items:center;gap:5px;margin-top:4px;color:#ffd98f;cursor:pointer"><input type="checkbox" id="b-enh-protect" ${protectOn ? 'checked' : ''} /> Giữ cấp khi thất bại (+${formatNumber(enhCfg.protectExtraJade)} Ngân Bảo)</label>` : ''}
                   <small style="display:block;margin-top:4px;color:#8ee6d2;font-style:italic">Cấp cường hóa gắn theo Ô trang bị, tự động giữ nguyên khi thay đồ mới.</small>
                 </div>` : `<div style="margin-top:6px;font-size:11px;color:#ffe98f;font-weight:700">✦ Đã đạt cường hóa tối đa +${MAX_ENHANCE_LEVEL} · Thần Khí Chí Tôn!</div>`}
                 <div style="font-size:10px;color:#829eb0;margin-top:6px">
-                  Tài nguyên: ${pxImg(getUiIconUrl('jade'), 'xs')} <b style="color:#ffe494">${formatNumber(p.jade)}</b> ·
+                  Tài nguyên: <i class="curr-dot is-silver"></i> <b style="color:#dcecf8">${formatCompactNumber(p.nganBao || 0)} Ngân Bảo</b> ·
                   Thiết <b style="color:#9ce8ff">${p.items.iron || 0}</b> ·
                   Sa <b style="color:#dda8ff">${p.items.sand || 0}</b> ·
                   Ấn: +${(it.seals || 0) * 8} Công, +${(it.seals || 0) * 60} Máu
@@ -990,9 +999,9 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
               <div class="gear-cmp-actions" style="flex-wrap:wrap">
                 ${isWep && !isHeldWep ? `<button class="ui-btn-sm gold" id="b-hold-wep">Cầm lên tay</button>` : ''}
                 ${isWep ? `<button class="ui-btn-sm" id="b-open-wep-hall">Vạn Binh Các</button>` : ''}
-                <button class="ui-btn-sm red" id="b-enh-sel" ${enhCfg ? '' : 'disabled'}>${enhCfg ? `+Cấp (${formatNumber(enhCost)})` : 'Max +50'}</button>
+                <button class="ui-btn-sm red" id="b-enh-sel" ${enhCfg ? '' : 'disabled'}>${enhCfg ? `+Cấp (${formatCompactNumber(enhCost)} NB)` : 'Max +50'}</button>
                 <button class="ui-btn-sm gold" id="b-enh-x5" ${enhCfg ? '' : 'disabled'}>Đập ×5</button>
-                <button class="ui-btn-sm" id="b-ref-sel">Tẩy (Thiết/25)</button>
+                <button class="ui-btn-sm" id="b-ref-sel">Tẩy (Thiết/25 NB)</button>
                 <button class="ui-btn-sm" id="b-ins-sel">Khắc Ấn (1 Sa)</button>
                 <button class="ui-btn-sm" id="b-lock-sel">${it.locked ? 'Mở Khóa' : 'Khóa'}</button>
                 <button class="ui-btn-sm" id="b-unequip-sel">Tháo</button>
@@ -1087,14 +1096,55 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       rerender();
     });
     bodyEl.querySelector('#m-salvage-low')?.addEventListener('click', () => {
-      const res = salvageAllLow(p, 1);
-      if (res.gain > 0) sound.playPickup();
-      world.onLootLog(
-        res.gain > 0
-          ? `Phân giải nhanh nhận +${res.gain} Linh Ngọc${res.skippedLocked ? ` (giữ ${res.skippedLocked} đồ khóa)` : ''}`
-          : 'Không có trang bị Phàm/Tinh Lương chưa khóa'
-      );
-      rerender();
+      const lowItems = (p.bag || []).filter((x) => (x.rarityIdx || 0) <= 1 && !x.locked);
+      const lowGain = lowItems.reduce((s, x) => s + calcSalvageSilver(x), 0);
+      const dualIds = new Set(Array.isArray(p.dualWeapons) ? p.dualWeapons : [p.weaponId].filter(Boolean));
+      const wrongItems = (p.bag || []).filter((x) => !x.locked && isWeaponSlot(x.slot) && x.weaponType && !dualIds.has(x.weaponType));
+      const wrongGain = wrongItems.reduce((s, x) => s + calcSalvageSilver(x), 0);
+      bodyEl.querySelector('#salvage-quick-backdrop')?.remove();
+      const wrap = document.createElement('div');
+      wrap.id = 'salvage-quick-backdrop';
+      wrap.className = 'gear-cmp-backdrop';
+      wrap.innerHTML = `
+        <div class="gear-cmp-popup is-single" role="dialog" aria-label="Rã nhanh lấy Ngân Bảo">
+          <button type="button" class="gear-cmp-close" id="sq-close" aria-label="Đóng">×</button>
+          <div class="gear-cmp-title">PHÂN GIẢI NHANH · NHẬN NGÂN BẢO</div>
+          <div class="salvage-row">
+            <div><b>Đồ Phàm &amp; Tinh Lương (${lowItems.length} món)</b><small>Nhận dự kiến: <span class="salvage-silver-val">+${formatNumber(lowGain)} Ngân Bảo</span></small></div>
+            <button type="button" class="ui-btn-sm gold" id="sq-run-low" ${lowItems.length ? '' : 'disabled'}>Rã ngay</button>
+          </div>
+          <div class="salvage-row">
+            <div><b>Vũ khí Khác hệ (${wrongItems.length} món)</b><small>Nhận dự kiến: <span class="salvage-silver-val">+${formatNumber(wrongGain)} Ngân Bảo</span></small></div>
+            <button type="button" class="ui-btn-sm red" id="sq-run-wrong" ${wrongItems.length ? '' : 'disabled'}>Chọn vũ khí Khác hệ</button>
+          </div>
+          <small style="display:block;margin-top:8px;color:#9eb9cc">Các trang bị đang <b>Khóa</b> luôn được giữ an toàn.</small>
+        </div>`;
+      bodyEl.appendChild(wrap);
+      const closeSq = () => wrap.remove();
+      wrap.addEventListener('click', (ev) => { if (ev.target === wrap) closeSq(); });
+      wrap.querySelector('#sq-close')?.addEventListener('click', closeSq);
+      wrap.querySelector('#sq-run-low')?.addEventListener('click', () => {
+        const res = salvageAllLow(p, 1);
+        if (res.gain > 0) sound.playPickup();
+        world.onLootLog(
+          res.gain > 0
+            ? `Phân giải nhanh (${res.count} món) nhận +${formatNumber(res.gain)} Ngân Bảo${res.skippedLocked ? ` (giữ ${res.skippedLocked} đồ khóa)` : ''}`
+            : 'Không có trang bị Phàm/Tinh Lương chưa khóa'
+        );
+        closeSq();
+        rerender();
+      });
+      wrap.querySelector('#sq-run-wrong')?.addEventListener('click', () => {
+        const res = salvageWrongClassWeapons(p);
+        if (res.gain > 0) sound.playPickup();
+        world.onLootLog(
+          res.gain > 0
+            ? `Đã rã ${res.count} vũ khí Khác hệ nhận +${formatNumber(res.gain)} Ngân Bảo`
+            : 'Không có vũ khí Khác hệ chưa khóa trong túi'
+        );
+        closeSq();
+        rerender();
+      });
     });
     bodyEl.querySelector('#b-eq-sel')?.addEventListener('click', () => {
       if (sel && sel.kind === 'gear') {
@@ -1127,7 +1177,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         const gain = salvageItem(p, sel.item.uid);
         if (gain > 0) {
           sound.playPickup();
-          world.onLootLog(`Phân giải nhận +${gain} Linh Ngọc`);
+          world.onLootLog(`Phân giải nhận +${formatNumber(gain)} Ngân Bảo`);
           world._bagSelectedKey = null;
           rerender();
         }
@@ -1235,7 +1285,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       <div class="ui-card equipped">
         <div class="ui-row" style="margin-bottom:7px">
           <div>
-            <b style="color:#ffe58f">Linh Ngọc: ${pxImg(getUiIconUrl('jade'), 'xs')} ${p.jade} · Vũ Linh: ${pxImg(getUiIconUrl('feather'), 'xs')} ${p.items.feather || 0}</b>
+            <b style="color:#ffe58f">Linh Ngọc: ${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(p.jade)} · Ngân: ${formatCompactNumber(p.nganBao || 0)} · Nguyên: ${formatCompactNumber(p.nguyenBao || 0)} · Vũ Linh: ${pxImg(getUiIconUrl('feather'), 'xs')} ${p.items.feather || 0}</b>
             <div style="font-size:10.5px;color:#9cf7ea">${MOUNTS.length} phi kiếm · ${WINGS.length} vũ dực · tăng lực chiến và tốc độ</div>
           </div>
           ${
@@ -1260,7 +1310,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             const active = mState.equipped === m.id;
             const lv = mState.levels[m.id] || 1;
             const mult = 1 + (lv - 1) * 0.25;
-            const upCost = 15 + lv * 12;
+            const upCost = (lv >= 5 ? 45 + (lv - 4) * 32 : 18 + lv * 14) * 40;
             return `
               <div class="ui-card flight-card ${active ? 'equipped' : ''}" style="margin-bottom:6px">
                 <div class="ui-row">
@@ -1277,9 +1327,9 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   </div>
                   <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
                     <button class="ui-btn-sm ${active ? '' : 'red'}" data-mount-eq="${m.id}" ${active ? 'disabled' : ''}>
-                      ${!owned ? `Mở (${pxImg(getUiIconUrl('jade'), 'xs')} ${m.cost})` : active ? (mState.mounted ? 'Đang bay' : 'Đã chọn') : 'Trang bị'}
+                      ${!owned ? `Mở (${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(m.cost)})` : active ? (mState.mounted ? 'Đang bay' : 'Đã chọn') : 'Trang bị'}
                     </button>
-                    ${owned ? `<button class="ui-btn-sm" data-mount-up="${m.id}">Bồi Dưỡng (${pxImg(getUiIconUrl('jade'), 'xs')} ${upCost})</button>` : ''}
+                    ${owned ? `<button class="ui-btn-sm" data-mount-up="${m.id}">Bồi Dưỡng (${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(upCost)})</button>` : ''}
                   </div>
                 </div>
               </div>
@@ -1296,7 +1346,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             const lv = wState.levels[w.id] || 1;
             const mult = 1 + (lv - 1) * 0.25;
             const needFeather = lv >= 5 ? 2 + Math.floor(lv / 1.5) : 1 + Math.floor(lv / 2);
-            const upCost = lv >= 5 ? 50 + (lv - 4) * 36 : 20 + lv * 16;
+            const upCost = (lv >= 5 ? 50 + (lv - 4) * 36 : 20 + lv * 16) * 40;
             const rarIdx = {'rarity-fine':1,'rarity-rare':2,'rarity-mystic':3,'rarity-earth':4}[w.rarityCls] || 1;
             return `
               <div class="ui-card wing-card ${active ? 'equipped' : ''}" style="margin-bottom:6px">
@@ -1314,11 +1364,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   </div>
                   <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
                     <button class="ui-btn-sm ${active ? '' : 'red'}" data-wing-eq="${w.id}" ${active ? 'disabled' : ''}>
-                      ${!owned ? `Mở (${pxImg(getUiIconUrl('jade'), 'xs')} ${w.cost})` : active ? 'Đang Đeo' : 'Trang Bị'}
+                      ${!owned ? `Mở (${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(w.cost)})` : active ? 'Đang Đeo' : 'Trang Bị'}
                     </button>
                     ${
                       owned
-                        ? lv >= 10 ? '<button class="ui-btn-sm" disabled>Lv tối đa</button>' : `<button class="ui-btn-sm" data-wing-up="${w.id}">Thăng (${(p.items.feather || 0) >= needFeather ? `${needFeather} Vũ Linh` : `${pxImg(getUiIconUrl('jade'), 'xs')} ${upCost}`})</button>`
+                        ? lv >= 10 ? '<button class="ui-btn-sm" disabled>Lv tối đa</button>' : `<button class="ui-btn-sm" data-wing-up="${w.id}">Thăng (${(p.items.feather || 0) >= needFeather ? `${needFeather} Vũ Linh` : `${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(upCost)}`})</button>`
                         : ''
                     }
                   </div>
@@ -1940,7 +1990,7 @@ function renderMailModal({ world, bodyEl, titleEl, onRefreshHud }) {
                 <div class="ol-bar"><b>${escHtml(m.title)}</b><small>${escHtml(m.sender || 'Hệ thống')}</small></div>
                 <p class="ol-desc">${escHtml(m.body)}</p>
                 <div class="ol-bar">
-                  <small style="color:#f4d382">Quà: ${r.jade || 0} Ngọc · ${r.enhStone || 0} Đá · ${r.pills || 0} Đan</small>
+                  <small style="color:#f4d382">Quà: ${[r.jade ? `${formatCompactNumber(r.jade)} Ngọc` : '', r.nganBao ? `${formatCompactNumber(r.nganBao)} Ngân Bảo` : '', r.nguyenBao ? `${formatCompactNumber(r.nguyenBao)} Nguyên Bảo` : '', r.enhStone ? `${r.enhStone} Đá` : '', r.pills ? `${r.pills} Đan` : ''].filter(Boolean).join(' · ') || 'Không có'}</small>
                   ${isGot ? '<small style="color:#5be09d">Đã nhận</small>' : `<button class="ui-btn-sm gold" data-mail-claim="${escHtml(m.id)}">Nhận quà</button>`}
                 </div>
               </div>
@@ -2142,6 +2192,7 @@ function renderWorldBossModal({ world, bodyEl, titleEl, onRefreshHud }) {
           <div class="ol-bar"><b>${escHtml(boss.name)}</b><small>${boss.open ? '🟢 ĐANG MỞ' : '⏳ Mở 12:00 & 20:00'}</small></div>
           <div class="ol-hp-track"><i style="width:${pct}%"></i></div>
           <small>${formatNumber(boss.hp || 0)} / ${formatNumber(boss.maxHp || 0)} HP (${pct.toFixed(1)}%)</small>
+          <div style="font-size:10.5px;color:#ffe07c;margin-top:4px">Thưởng Hạng: Top 1 <b>15K Nguyên Bảo</b> · Top 2–3 <b>9K</b> · Top 4–10 <b>5K</b> · Tham gia <b>2.5K</b> (+ Đá &amp; Đan · Không rơi Linh Ngọc)</div>
           <div style="margin-top:8px">
             <button id="wb-atk" class="ui-btn-sm gold" style="width:100%" ${boss.open && boss.hp > 0 ? '' : 'disabled'}>⚔ Khiêu chiến / Tung đòn</button>
           </div>

@@ -139,6 +139,8 @@ export function createDefaultProfile(custom = {}) {
     realmIdx: 0,
     xp: 0,
     jade: 45,
+    nganBao: 150,
+    nguyenBao: 0,
     kills: 0,
     beastKills: {},
     chronicle: createChronicleState(),
@@ -246,6 +248,8 @@ export function normalizeLoadedProfile(p) {
     if (!Array.isArray(p.redeemedCodes)) p.redeemedCodes = [];
     if (!Array.isArray(p.claimedMails)) p.claimedMails = [];
     if (typeof p.muted !== 'boolean') p.muted = false;
+    if (!Number.isFinite(p.nganBao)) p.nganBao = 0;
+    if (!Number.isFinite(p.nguyenBao)) p.nguyenBao = 0;
     if (!p.arena || typeof p.arena !== 'object') {
       p.arena = {
         arenaRank: 100,
@@ -678,19 +682,29 @@ export function enhanceEquipped(profile, slotId, opts = {}) {
   return res;
 }
 
+export const SALVAGE_SILVER_TABLE = [5, 15, 40, 100, 250, 600]; // Trắng, Lục, Lam, Tím, Cam, Đỏ
+export function calcSalvageSilver(item) {
+  if (!item) return 0;
+  const r = Math.max(0, Math.min(SALVAGE_SILVER_TABLE.length - 1, Math.floor(item.rarityIdx || 0)));
+  const base = SALVAGE_SILVER_TABLE[r];
+  const lvMult = 1 + Math.max(0, (Number(item.level) || 1) - 1) * 0.08;
+  return Math.round(base * lvMult);
+}
+
 export function salvageItem(profile, uid) {
   const idx = profile.bag.findIndex((i) => i.uid === uid);
   if (idx === -1) return 0;
   const item = profile.bag[idx];
   if (item.locked) return -1;
-  const gain = 2 + item.rarityIdx * 3;
+  const gain = calcSalvageSilver(item);
   profile.bag.splice(idx, 1);
-  profile.jade += gain;
+  profile.nganBao = (profile.nganBao || 0) + gain;
   return gain;
 }
 
 export function salvageAllLow(profile, maxRarity = 1) {
   let gain = 0;
+  let count = 0;
   let skippedLocked = 0;
   profile.bag = profile.bag.filter((item) => {
     if (item.rarityIdx <= maxRarity) {
@@ -698,13 +712,33 @@ export function salvageAllLow(profile, maxRarity = 1) {
         skippedLocked += 1;
         return true;
       }
-      gain += 2 + item.rarityIdx * 3;
+      gain += calcSalvageSilver(item);
+      count += 1;
       return false;
     }
     return true;
   });
-  profile.jade += gain;
-  return { gain, skippedLocked };
+  profile.nganBao = (profile.nganBao || 0) + gain;
+  return { gain, count, skippedLocked };
+}
+
+export function salvageWrongClassWeapons(profile) {
+  const dual = Array.isArray(profile.dualWeapons) ? profile.dualWeapons : [profile.weaponId];
+  let gain = 0;
+  let count = 0;
+  let skippedLocked = 0;
+  profile.bag = profile.bag.filter((item) => {
+    const isWep = item.slot === 'weapon' || item.slot === 'weapon2';
+    const wType = item.weaponType || item.requiredWeapon || item.weaponId;
+    const wrongClass = isWep && wType && !dual.includes(wType);
+    if (!wrongClass) return true;
+    if (item.locked) { skippedLocked++; return true; }
+    gain += calcSalvageSilver(item);
+    count++;
+    return false;
+  });
+  profile.nganBao = (profile.nganBao || 0) + gain;
+  return { gain, count, skippedLocked };
 }
 
 export function toggleGearLock(profile, uidOrSlot, isEquipped = false) {
@@ -792,7 +826,10 @@ export function unlockOrEquipMount(profile, mountId) {
   const m = MOUNTS.find((x) => x.id === mountId);
   if (!m) return { ok: false, msg: 'Không tìm thấy phi kiếm' };
   if (!profile.mounts.unlocked.includes(mountId)) {
-    if (profile.jade < m.cost) return { ok: false, msg: `Cần ${m.cost} Linh Ngọc để mở khóa ${m.name}` };
+    if (profile.jade < m.cost) {
+      const miss = m.cost - (profile.jade || 0);
+      return { ok: false, msg: `Thiếu ${miss.toLocaleString('vi-VN')} Linh Ngọc (cần ${m.cost.toLocaleString('vi-VN')}) để mở khóa ${m.name}` };
+    }
     profile.jade -= m.cost;
     profile.mounts.unlocked.push(mountId);
     profile.mounts.levels[mountId] = 1;
@@ -809,8 +846,8 @@ export function upgradeMount(profile, mountId) {
   if (!profile.mounts.unlocked.includes(mountId)) return { ok: false, msg: 'Chưa mở khóa' };
   const lv = profile.mounts.levels[mountId] || 1;
   if (lv >= 10) return { ok: false, msg: 'Đã đạt cấp tối đa!' };
-  const cost = lv >= 5 ? 45 + (lv - 4) * 32 : 18 + lv * 14;
-  if (profile.jade < cost) return { ok: false, msg: `Cần ${cost} Linh Ngọc` };
+  const cost = (lv >= 5 ? 45 + (lv - 4) * 32 : 18 + lv * 14) * 40;
+  if (profile.jade < cost) return { ok: false, msg: `Thiếu ${(cost - profile.jade).toLocaleString('vi-VN')} Linh Ngọc (cần ${cost.toLocaleString('vi-VN')})` };
   profile.jade -= cost;
   profile.mounts.levels[mountId] = lv + 1;
   return { ok: true, msg: `Luyện phi kiếm lên Cấp ${lv + 1}!` };
@@ -820,7 +857,10 @@ export function unlockOrEquipWing(profile, wingId) {
   const w = WINGS.find((x) => x.id === wingId);
   if (!w) return { ok: false, msg: 'Không tìm thấy cánh' };
   if (!profile.wings.unlocked.includes(wingId)) {
-    if (profile.jade < w.cost) return { ok: false, msg: `Cần ${w.cost} Linh Ngọc để mở ${w.name}` };
+    if (profile.jade < w.cost) {
+      const miss = w.cost - (profile.jade || 0);
+      return { ok: false, msg: `Thiếu ${miss.toLocaleString('vi-VN')} Linh Ngọc (cần ${w.cost.toLocaleString('vi-VN')}) để mở ${w.name}` };
+    }
     profile.jade -= w.cost;
     profile.wings.unlocked.push(wingId);
     profile.wings.levels[wingId] = 1;
@@ -841,8 +881,8 @@ export function upgradeWing(profile, wingId) {
     profile.wings.levels[wingId] = lv + 1;
     return { ok: true, msg: `Dùng ${needFeather} Vũ Linh thăng cấp Cánh lên Lv.${lv + 1}!` };
   }
-  const cost = lv >= 5 ? 50 + (lv - 4) * 36 : 20 + lv * 16;
-  if (profile.jade < cost) return { ok: false, msg: `Cần ${needFeather} Vũ Linh hoặc ${cost} Linh Ngọc` };
+  const cost = (lv >= 5 ? 50 + (lv - 4) * 36 : 20 + lv * 16) * 40;
+  if (profile.jade < cost) return { ok: false, msg: `Cần ${needFeather} Vũ Linh hoặc ${cost.toLocaleString('vi-VN')} Linh Ngọc (thiếu ${(cost - profile.jade).toLocaleString('vi-VN')})` };
   profile.jade -= cost;
   profile.wings.levels[wingId] = lv + 1;
   return { ok: true, msg: `Thăng cấp Vũ Dực lên Cấp ${lv + 1}!` };
@@ -908,9 +948,10 @@ export function reforgeGear(profile, slotId) {
   const item = profile.equipment[slotId];
   if (!item) return { ok: false, msg: 'Chưa mặc trang bị ô này' };
   const useIron = (profile.items.iron || 0) >= 1;
-  if (!useIron && profile.jade < 25) return { ok: false, msg: 'Cần 1 Huyền Thiết hoặc 25 Linh Ngọc' };
+  profile.nganBao = profile.nganBao || 0;
+  if (!useIron && profile.nganBao < 25) return { ok: false, msg: 'Cần 1 Huyền Thiết hoặc 25 Ngân Bảo' };
   if (useIron) profile.items.iron -= 1;
-  else profile.jade -= 25;
+  else profile.nganBao -= 25;
 
   const nextRarity = Math.min(4, Math.max(item.rarityIdx, Math.random() < 0.32 ? item.rarityIdx + 1 : item.rarityIdx));
   const fresh = rollGear(Math.max(item.level || 1, profile.realmIdx + 1), nextRarity);
@@ -979,7 +1020,7 @@ export function useBagConsumable(profile, itemId, world) {
     return { ok: true, msg: 'Nuốt Tụ Khí Đan: +450 Tu Vi!' };
   } else if (itemId === 'chest') {
     profile.items.chest -= 1;
-    const bonusJade = 22 + Math.floor(Math.random() * 18);
+    const bonusJade = 8 + Math.floor(Math.random() * 7);
     profile.jade += bonusJade;
     profile.items.iron = (profile.items.iron || 0) + 1;
     profile.items.sand = (profile.items.sand || 0) + 1;

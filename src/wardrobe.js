@@ -3,7 +3,7 @@ import { getGearIconUrl, getWeaponArtUrl, getUiIconUrl } from './itemArt.js';
 import { getEnhanceVisualTier } from './enhanceSystem.js';
 import { drawCharacterSprite } from './sprites.js';
 import { getActiveWeaponLevel } from './weaponLevels.js';
-import { formatNumber } from './progressionFeedback.js';
+import { formatNumber, formatCompactNumber } from './progressionFeedback.js';
 
 export const escapeMarkup = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const number = n => formatNumber(n || 0);
@@ -77,8 +77,10 @@ export function drawWardrobeAvatar(canvas,p){
 
 export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,search,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf}){
  return `<div class="wardrobe-status">
-   <span><img src="${getUiIconUrl('jade')}" alt="" /> <b>${number(p.jade)}</b> Linh ngọc</span>
-   <span><b>${GEAR_SLOTS.filter(s=>p.equipment[s.id]).length}/${GEAR_SLOTS.length}</b> đã mặc</span>
+   <span class="curr-chip is-jade" title="Linh Ngọc: ${number(p.jade)}"><i class="curr-dot is-jade"></i><b>${formatCompactNumber(p.jade)}</b> Ngọc</span>
+   <span class="curr-chip is-silver" title="Ngân Bảo: ${number(p.nganBao || 0)}"><i class="curr-dot is-silver"></i><b>${formatCompactNumber(p.nganBao || 0)}</b> Ngân</span>
+   <span class="curr-chip is-gold" title="Nguyên Bảo: ${number(p.nguyenBao || 0)}"><i class="curr-dot is-gold"></i><b>${formatCompactNumber(p.nguyenBao || 0)}</b> Nguyên</span>
+   <span><b>${GEAR_SLOTS.filter(s=>p.equipment[s.id]).length}/${GEAR_SLOTS.length}</b> mặc</span>
  </div>
  <div class="wardrobe-layout">
    ${wardrobePanel(p,st,sel?.key,slotFilter)}

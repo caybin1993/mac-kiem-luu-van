@@ -4910,3 +4910,75 @@ html, body {
   accent-color: #d4a84f;
   cursor: pointer;
 }
+
+/* === 3-Currency Economy Badges (Linh Ngọc / Ngân Bảo / Nguyên Bảo) === */
+.hud-curr-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.jade-pill.gold-pill {
+  border-color: rgba(255, 212, 82, 0.55);
+  background: linear-gradient(180deg, rgba(64, 44, 8, 0.9), rgba(32, 22, 4, 0.92));
+  color: #ffe382;
+}
+.curr-dot {
+  display: inline-block;
+  width: 9px;
+  height: 7px;
+  border-radius: 3px 3px 4px 4px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.curr-dot.is-jade {
+  background: linear-gradient(135deg, #b8fff4, #1fb89f);
+  box-shadow: 0 0 4px rgba(104, 255, 232, 0.55);
+  border-radius: 2px;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+}
+.curr-dot.is-silver {
+  background: linear-gradient(180deg, #f4fbff 0%, #c6d9ea 55%, #7f9bb5 100%);
+  border: 1px solid #e6f2fc;
+  box-shadow: 0 0 3px rgba(190, 224, 255, 0.45);
+}
+.curr-dot.is-gold {
+  background: linear-gradient(180deg, #fff6b8 0%, #ffd452 55%, #c78312 100%);
+  border: 1px solid #ffebb0;
+  box-shadow: 0 0 4px rgba(255, 212, 82, 0.55);
+}
+.curr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.25;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 20, 32, 0.72);
+  white-space: nowrap;
+}
+.curr-chip.is-jade { color: #8fffe8; border-color: rgba(88, 240, 214, 0.35); }
+.curr-chip.is-silver { color: #dcecf8; border-color: rgba(188, 214, 236, 0.35); }
+.curr-chip.is-gold { color: #ffe07c; border-color: rgba(255, 212, 82, 0.4); }
+.wardrobe-status {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.salvage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(188, 214, 236, 0.22);
+  background: rgba(14, 26, 40, 0.72);
+  margin-top: 8px;
+}
+.salvage-row small { color: #b7d2e4; display: block; font-size: 10.5px; }
+.salvage-silver-val { color: #dcecf8; font-weight: 700; }
+

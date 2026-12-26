@@ -707,13 +707,13 @@ export class GameWorld {
     }
   }
 
-  // Nhận chia thưởng EXP + Linh Ngọc + nguyên liệu khi đồng đội cùng Tổ Đội hạ Boss
+  // Nhận chia thưởng EXP + Nguyên Bảo + nguyên liệu khi đồng đội cùng Tổ Đội hạ Boss
   applyPartyBossDrop(drop) {
     if (!drop) return;
     const xp = Math.max(0, Math.round(drop.xp || 0));
-    const jade = Math.max(0, Math.round(drop.jade || 0));
+    const gold = Math.max(0, Math.round(drop.nguyenBao || drop.jade || 0));
     if (xp > 0) this.profile.xp = (this.profile.xp || 0) + xp;
-    if (jade > 0) this.profile.jade = (this.profile.jade || 0) + jade;
+    if (gold > 0) this.profile.nguyenBao = (this.profile.nguyenBao || 0) + gold;
     if (drop.itemId && drop.amount > 0) {
       this.profile.items = this.profile.items || {};
       this.profile.items[drop.itemId] = (this.profile.items[drop.itemId] || 0) + Math.round(drop.amount);
@@ -722,7 +722,7 @@ export class GameWorld {
     sound.playPickup();
     const parts = [];
     if (xp > 0) parts.push(`+${formatNumber(xp)} Tu Vi`);
-    if (jade > 0) parts.push(`+${formatNumber(jade)} Ngọc`);
+    if (gold > 0) parts.push(`+${formatNumber(gold)} Nguyên Bảo`);
     if (drop.itemId && drop.amount > 0) parts.push(`+${drop.amount} ${FORGE_MATERIALS[drop.itemId]?.name || drop.itemId}`);
     const msg = `Tổ đội chia thưởng ${drop.bossName} (${drop.byName}): ${parts.join(', ')}`;
     this.spawnText(this.player.x, this.player.y - 54, `Tổ đội +${formatNumber(xp)} Tu Vi`, '#ffd95e', true);
@@ -1762,14 +1762,15 @@ export class GameWorld {
       sound.playPickup();
       this.spawnBurstShards(e.x, e.y - 10, '#8bf7eb', 8, 0, Math.PI * 2);
       this.spawnText(e.x, e.y - 42, `+${formatNumber(xpReward)} Tu Vi`, '#8bf7eb');
-      // Chia EXP & Linh Ngọc/nguyên liệu Boss cho thành viên Tổ Đội cùng map
+      // Chia EXP & Nguyên Bảo/nguyên liệu Boss cho thành viên Tổ Đội cùng map (tuyệt đối KHÔNG rơi Linh Ngọc)
+      const goldDrop = e.jade > 0 ? Math.max(1, Math.round(e.jade * rates.jade)) : 0;
       if (e.boss && !this.trial && !this.arenaMatch && !this.zone.instance && !this.zone.safe) {
         const forgeMap = forgeBossRewards(this.zone);
         const firstForgeEntry = Object.entries(forgeMap)[0];
         publishBossDrop({
           bossName: e.name,
           xp: xpReward,
-          jade: Math.round((e.jade || 0) * rates.jade),
+          nguyenBao: goldDrop,
           itemId: firstForgeEntry ? firstForgeEntry[0] : '',
           amount: firstForgeEntry ? firstForgeEntry[1] : 0,
           byName: this.profile.name || 'Đạo Hữu'
@@ -1778,7 +1779,7 @@ export class GameWorld {
 
       // Spawn physical bouncing loot drops on the ground!
       const dropBonus = (this.getCurrentWeather && this.getCurrentWeather().dropBonus) || 0;
-      if(e.jade>0) this.spawnDrop({ x: e.x, y: e.y, kind: 'jade', amount:Math.round(e.jade*rates.jade) });
+      if (goldDrop > 0) this.spawnDrop({ x: e.x, y: e.y, kind: 'nguyenBao', amount: goldDrop });
       if (this.zone.expansion && e.lootTableId) {
         const firstKill = e.boss && this.profile.beastKills?.[e.kind] === 1;
         const rolls = rollNextLoot(e.lootTableId, { firstKill, dropBonus });
@@ -1831,7 +1832,8 @@ export class GameWorld {
           } else {
             const difficulty=DUNGEON_MODES[t.difficulty]||DUNGEON_MODES.normal, mult=difficulty.reward;
             const d=normalizeDepth(this.profile);d.dungeonClears[t.difficulty||"normal"]=(d.dungeonClears[t.difficulty||"normal"]||0)+1;
-            this.profile.jade += DUNGEON.reward.jade*mult;
+            const dungeonGold = DUNGEON.reward.jade * mult;
+            this.profile.nguyenBao = (this.profile.nguyenBao || 0) + dungeonGold;
             this.profile.items.iron = (this.profile.items.iron||0)+DUNGEON.reward.iron*mult;
             this.profile.items.sand = (this.profile.items.sand||0)+DUNGEON.reward.sand*mult;
             this.profile.dungeonClears = (this.profile.dungeonClears||0)+1;
@@ -1840,7 +1842,7 @@ export class GameWorld {
             this.trial = null;
             saveProfile(this.profile);
             sound.playBreakthrough();
-            this.onAlert('Vượt Cổ Mộ Tàng Kiếm · '+difficulty.name+'! +'+DUNGEON.reward.jade*mult+' Ngọc, +'+DUNGEON.reward.iron*mult+' Thiết, +'+DUNGEON.reward.sand*mult+' Sa.');
+            this.onAlert('Vượt Cổ Mộ Tàng Kiếm · '+difficulty.name+'! +'+formatNumber(dungeonGold)+' Nguyên Bảo, +'+DUNGEON.reward.iron*mult+' Thiết, +'+DUNGEON.reward.sand*mult+' Sa.');
           }
         } else if (this.trial.mode === 'tower') {
           const cleared = this.trial.floor;
@@ -1894,10 +1896,10 @@ export class GameWorld {
 
   collectDrop(d) {
     sound.playPickup();
-    if (d.kind === 'jade') {
-      this.profile.jade += d.amount;
-      this.spawnText(this.player.x, this.player.y - 36, `+${d.amount} Linh Ngọc`, '#88fff0', false, 'loot');
-      this.onLootLog(`Nhặt: Linh Ngọc +${d.amount}`);
+    if (d.kind === 'nguyenBao' || d.kind === 'jade') {
+      this.profile.nguyenBao = (this.profile.nguyenBao || 0) + d.amount;
+      this.spawnText(this.player.x, this.player.y - 36, `+${formatNumber(d.amount)} Nguyên Bảo`, '#ffd95e', false, 'loot');
+      this.onLootLog(`Nhặt: Nguyên Bảo +${formatNumber(d.amount)}`);
     } else if (d.kind === 'gear' && d.gear) {
       const cap = this.profile.bagCapacity || 60;
       if (this.profile.bag.length < cap) {
@@ -1905,8 +1907,8 @@ export class GameWorld {
         this.spawnText(this.player.x, this.player.y - 40, d.gear.name, '#ffe280', d.gear.rarityIdx >= 2, 'loot');
         this.onLootLog(`Nhặt trang bị: ${d.gear.name} [${d.gear.rarityName}]`);
       } else {
-        this.profile.jade += 4;
-        this.onLootLog('Túi đầy, tự động hóa +4 Linh Ngọc');
+        this.profile.nganBao = (this.profile.nganBao || 0) + 5;
+        this.onLootLog('Túi đầy, tự động phân giải +5 Ngân Bảo');
       }
     } else if (d.kind === 'item') {
       this.profile.items[d.itemId] = (this.profile.items[d.itemId] || 0) + d.amount;
@@ -3183,8 +3185,20 @@ export class GameWorld {
             }
             fieldLabels.push({kind:'ground-loot',loot:true,text:d.gear.name,x:d.x,y:dy-29,
               color:rarTextColors[d.gear.rarityIdx]||'#fff',priority:30+(d.gear.rarityIdx||0)});
+          } else if (d.kind === 'nguyenBao' || d.kind === 'jade') {
+            // Vẽ thỏi vàng Nguyên Bảo ánh kim nổi bật trên mặt đất
+            ctx.fillStyle = '#d98f18';
+            ctx.beginPath();
+            ctx.ellipse(d.x, dy - 7, 8, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffd95e';
+            ctx.beginPath();
+            ctx.ellipse(d.x, dy - 9, 6.5, 3.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff5b8';
+            ctx.fillRect(d.x - 3, dy - 11, 6, 2);
           } else {
-            const iconUrl = d.kind === 'jade' ? (gameAssets.icons && gameAssets.icons.jade) : getUiIconUrl(d.itemId);
+            const iconUrl = getUiIconUrl(d.itemId);
             if (iconUrl) {
               if (!this._dropImgCache) this._dropImgCache = {};
               if (!this._dropImgCache[iconUrl]) {
@@ -3195,7 +3209,7 @@ export class GameWorld {
               const cached = this._dropImgCache[iconUrl];
               if (cached.complete) ctx.drawImage(cached, d.x - 10, dy - 18, 20, 20);
             } else {
-              ctx.fillStyle = d.kind === 'jade' ? '#70fff0' : '#ff7b7b';
+              ctx.fillStyle = '#ff7b7b';
               ctx.beginPath();
               ctx.arc(d.x, dy - 8, 6, 0, Math.PI * 2);
               ctx.fill();

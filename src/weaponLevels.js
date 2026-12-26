@@ -126,14 +126,14 @@ export function getForgeStatus(profile,weaponId){
   if(!recipe)return null;
   const mastery=Number(profile.mastery?.[weaponId]?.level)||1;
   const materials=Object.entries(recipe.items).map(([id,need])=>({id,need,have:Math.max(0,Number(profile.items?.[id])||0),...FORGE_MATERIALS[id]}));
-  return {level,jade:recipe.jade,haveJade:Number(profile.jade)||0,mastery,materials,ready:mastery>=level&&profile.jade>=recipe.jade&&materials.every(m=>m.have>=m.need)};
+  return {level,jade:recipe.jade,haveJade:Number(profile.nguyenBao)||0,currency:'nguyenBao',mastery,materials,ready:mastery>=level&&(Number(profile.nguyenBao)||0)>=recipe.jade&&materials.every(m=>m.have>=m.need)};
 }
 
 export function forgeWeaponLevel(profile,weaponId){
   const status=getForgeStatus(profile,weaponId);
   if(!status?.ready)return {ok:false,msg:'Chưa đủ thuần thục, linh ngọc hoặc nguyên liệu luyện khí.'};
   profile.weaponEvolution??={};
-  profile.jade-=status.jade;
+  profile.nguyenBao=(profile.nguyenBao||0)-status.jade;
   for(const m of status.materials)profile.items[m.id]-=m.need;
   profile.weaponEvolution[weaponId]=status.level;
   profile.weaponLevels??={};

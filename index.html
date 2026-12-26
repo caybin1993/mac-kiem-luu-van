@@ -7,7 +7,7 @@
   <title>Mặc Kiếm Lưu Vân · Tiên Hiệp Màn Dọc</title>
   <link rel="stylesheet" href="styles/theme.css" />
   <link rel="stylesheet" href="styles/hud-classic.css" />
-  <link rel="stylesheet" href="styles/hud-ornate.css?v=20261226h" />
+  <link rel="stylesheet" href="styles/hud-ornate.css?v=20261226i" />
 </head>
 <body>
   <div id="ambient-bg"></div>
@@ -140,7 +140,10 @@
               <div class="hud-vitals">
                 <div class="hud-name-row">
                   <span id="hud-player-name">Đạo hữu</span>
-                  <span id="hud-jade-pill" class="jade-pill" title="Linh Ngọc"><img class="px-icon xs" data-px-icon="jade" alt="" /><b id="hud-jade-val">35</b></span>
+                  <span class="hud-curr-group">
+                    <span id="hud-jade-pill" class="jade-pill" title="Linh Ngọc"><img class="px-icon xs" data-px-icon="jade" alt="" /><b id="hud-jade-val">35</b></span>
+                    <span id="hud-nguyenbao-pill" class="jade-pill gold-pill" title="Nguyên Bảo"><i class="curr-dot is-gold" aria-hidden="true"></i><b id="hud-nguyenbao-val">0</b></span>
+                  </span>
                 </div>
                 <div class="hud-cp-row">
                   <span id="hud-cp-text" class="cp-badge"><img class="px-icon xs" data-px-icon="sword" alt="" /> <b id="hud-cp-val">128</b></span>
@@ -355,6 +358,6 @@
     </main>
   </div>
 
-  <script type="module" src="src/main.js?v=20261226g"></script>
+  <script type="module" src="src/main.js?v=20261226i"></script>
 </body>
 </html>

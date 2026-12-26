@@ -577,14 +577,14 @@ export function generateArenaOpponents(profile) {
       weapon: w1,
       weapon2: w2,
       rewardPoints: 30 + idx * 10,
-      rewardJade: 18 + (idx === 0 ? 16 : idx === 1 ? 8 : 0)
+      rewardJade: Math.max(1, Math.round((18 + (idx === 0 ? 16 : idx === 1 ? 8 : 0)) * 0.38))
     };
   }).sort((a, b) => a.rank - b.rank);
 }
 
 // ===== Arena Reward Shop =====
 export const ARENA_SHOP_ITEMS = [
-  { id: 'jade_pack', name: 'Túi Linh Ngọc (×30)', desc: 'Dùng cường hóa trang bị & giao dịch', cost: 40, type: 'jade', qty: 30 },
+  { id: 'jade_pack', name: 'Túi Linh Ngọc (×12)', desc: 'Dùng tu luyện, mở rộng túi & phi kiếm', cost: 40, type: 'jade', qty: 12 },
   { id: 'hp_pot_big', name: 'Đại Hoàn Đan (×5)', desc: 'Hồi phục lượng lớn Sinh Lực', cost: 25, type: 'item', itemId: 'hpPotBig', qty: 5 },
   { id: 'mp_pot_big', name: 'Đại Linh Đan (×5)', desc: 'Hồi phục lượng lớn Linh Lực', cost: 25, type: 'item', itemId: 'mpPotBig', qty: 5 },
   { id: 'iron_pack', name: 'Huyền Thiết (×6)', desc: 'Nguyên liệu tẩy luyện trang bị', cost: 35, type: 'item', itemId: 'reforgeStone', qty: 6 },

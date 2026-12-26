@@ -127,10 +127,11 @@ export function getSortedDamageBoard(boss) {
 }
 
 function rewardTierForRank(rank) {
-  if (rank === 1) return { label: 'Top 1', jade: 1500, enhStone: 60, pills: 20 };
-  if (rank <= 3) return { label: 'Top 2–3', jade: 900, enhStone: 40, pills: 12 };
-  if (rank <= 10) return { label: 'Top 4–10', jade: 500, enhStone: 25, pills: 8 };
-  return { label: 'Tham gia', jade: 250, enhStone: 10, pills: 5 };
+  // Boss Thế Giới tuyệt đối KHÔNG rơi Linh Ngọc — trả thưởng Nguyên Bảo lớn + Đá + Đan
+  if (rank === 1) return { label: 'Top 1', nguyenBao: 15000, enhStone: 60, pills: 20 };
+  if (rank <= 3) return { label: 'Top 2–3', nguyenBao: 9000, enhStone: 40, pills: 12 };
+  if (rank <= 10) return { label: 'Top 4–10', nguyenBao: 5000, enhStone: 25, pills: 8 };
+  return { label: 'Tham gia', nguyenBao: 2500, enhStone: 10, pills: 5 };
 }
 
 async function dispatchBossRewards(boss) {
@@ -149,7 +150,7 @@ async function dispatchBossRewards(boss) {
       sender: 'Thiên Đạo',
       title: `Thưởng Boss Thế Giới (${rw.label})`,
       body: `Chúc mừng ${entry.name} đạt Hạng #${i + 1} (${formatNumber(entry.dmg)} sát thương) khi tiêu diệt ${boss.name}!`,
-      rewards: { jade: rw.jade, enhStone: rw.enhStone, pills: rw.pills },
+      rewards: { nguyenBao: rw.nguyenBao, enhStone: rw.enhStone, pills: rw.pills },
       createdAt: Date.now()
     };
     if (sdk && sdk.auth.currentUser) {

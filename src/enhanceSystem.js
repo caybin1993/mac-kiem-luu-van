@@ -169,8 +169,9 @@ export function attemptEnhanceGear(profile, slot, { protect = false, rng = Math.
   if (!cfg) return { ok: false, success: false, msg: `Đã đạt +${MAX_ENHANCE_LEVEL} tối đa!` };
 
   const totalJade = cfg.jadeCost + (protect && cfg.canDowngrade ? cfg.protectExtraJade : 0);
-  if (profile.jade < totalJade) {
-    return { ok: false, success: false, msg: `Cần ${totalJade.toLocaleString('vi-VN')} Linh Ngọc` };
+  profile.nganBao = profile.nganBao || 0;
+  if (profile.nganBao < totalJade) {
+    return { ok: false, success: false, msg: `Cần ${totalJade.toLocaleString('vi-VN')} Ngân Bảo` };
   }
   profile.items ??= {};
   if (cfg.ironCost > 0 && (profile.items.iron || 0) < cfg.ironCost) {
@@ -184,8 +185,8 @@ export function attemptEnhanceGear(profile, slot, { protect = false, rng = Math.
     return { ok: false, success: false, msg: `Cần ${cfg.bonusCount} ${label}` };
   }
 
-  // Consume costs
-  profile.jade -= totalJade;
+  // Consume costs (Cường hóa ô dùng Ngân Bảo)
+  profile.nganBao -= totalJade;
   if (cfg.ironCost > 0) profile.items.iron -= cfg.ironCost;
   if (cfg.sandCost > 0) profile.items.sand -= cfg.sandCost;
   if (cfg.bonusItem) profile.items[cfg.bonusItem] -= cfg.bonusCount;

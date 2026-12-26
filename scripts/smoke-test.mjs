@@ -18,12 +18,13 @@ w.resize();w.update(.05);w.render();assert.equal(w.zone.id,'village');
 for(const id of ['frost','ember']){w.loadZone(id,true);assert(w.enemies.some(e=>e.boss));assert(w.enemies.some(e=>e.variant));w.render();for(const portal of w.zone.portals)assert(data.ZONES[portal.target]);}
 w.startDungeon(); assert.equal(w.zone.id,'swordTomb');assert.equal(w.trial.mode,'dungeon');assert.equal(p.zoneId,'village');
 const initialJade=p.jade;
+const initialNguyenBao=p.nguyenBao||0;
 for(let wave=0;wave<3;wave++){
  assert.equal(w.trial.wave,wave);
  for(const e of w.enemies.slice())w.damageEnemy(e,999999,state.computeStats(p),true);
  if(wave<2){for(let i=0;i<40;i++)w.update(.05);assert.equal(w.trial.wave,wave+1);assert(w.enemies.some(e=>!e.dead));}
 }
-assert.equal(w.trial,null);assert.equal(p.jade,initialJade+160);assert.equal(p.dungeonClears,1);
+assert.equal(w.trial,null);assert.equal(p.jade,initialJade);assert.equal(p.nguyenBao,initialNguyenBao+160);assert.equal(p.dungeonClears,1);
 assert.equal(p.chronicle.weekly.progress.dungeon,1);assert.equal(Object.keys(p.chronicle.codex).length,0,'trial kills must not enter wild bestiary');
 w.startDungeon();const e=w.enemies[0];w.player.x=e.x+20;w.player.y=e.y;w.update(.05);assert(e.cast);let hp=w.player.hp;w.player.invuln=2;for(let i=0;i<12;i++)w.update(.05);assert(w.player.hp>=hp);w.render();
 w.returnToVillage();assert.equal(w.zone.id,'village');assert.equal(w.combo,0);assert.equal(w.drops.length,0);
@@ -44,7 +45,7 @@ const swords=cache.get(path.resolve('src/flightSwords.js')).namespace;
 const old=state.createDefaultProfile();old.mounts={unlocked:['fox'],equipped:'fox',mounted:true,levels:{fox:4}};
 assert.equal(swords.flightSpec(old.mounts.equipped).shape,'jade');
 const oldStats=state.computeStats(old);old.mounts.mounted=false;assert(oldStats.moveSpd>state.computeStats(old).moveSpd);
-w.returnToVillage();w.toggleAutoHunt(false);w.profile.jade=50000;
+w.returnToVillage();w.toggleAutoHunt(false);w.profile.jade=2000000;
 for(const sword of data.MOUNTS){
   assert(state.unlockOrEquipMount(w.profile,sword.id).ok);
   assert(state.upgradeMount(w.profile,sword.id).ok);
@@ -52,8 +53,8 @@ for(const sword of data.MOUNTS){
   w.keys.add('KeyD');w.update(.05);w.render();w.keys.clear();
 }
 w.toggleMount();assert.equal(w.profile.mounts.mounted,false);
-// Verify exact old economy/stat tuples and the sixth mount's existing saved ID.
-const legacyTuples=[['fox',35,34,180,14,.5],['wolf',80,46,360,28,1.5],['qilin',160,60,720,58,3],['dragon',300,78,1350,105,5.5],['solar',520,93,1900,148,7],['void',800,106,2600,195,9]];
+// Verify x40 economy/stat tuples and the sixth mount's existing saved ID.
+const legacyTuples=[['fox',1400,34,180,14,.5],['wolf',3200,46,360,28,1.5],['qilin',6400,60,720,58,3],['dragon',12000,78,1350,105,5.5],['solar',20800,93,1900,148,7],['void',32000,106,2600,195,9]];
 for(const [id,cost,spd,hp,atk,crit] of legacyTuples){const m=data.MOUNTS.find(m=>m.id===id);assert.equal(m.cost,cost);assert.equal(m.spd,spd);assert.equal(m.hp,hp);assert.equal(m.atk,atk);assert.equal(m.crit,crit);}
 const legacyMount=state.createDefaultProfile();legacyMount.mounts={unlocked:['void'],equipped:'void',mounted:true,levels:{void:9}};state.saveProfile(legacyMount);const reloaded=state.loadProfile();assert.equal(reloaded.mounts.equipped,'void');assert.equal(reloaded.mounts.levels.void,9);assert.equal(reloaded.mounts.unlocked.length,1);
 const atlasIds=Object.keys(swords.FLIGHT_SWORDS);assert.deepEqual(atlasIds,Array.from(data.MOUNTS,m=>m.id));
@@ -71,7 +72,7 @@ const wingFX=cache.get(path.resolve('src/wingVfx.js')).namespace;
 const wingIds=Object.keys(wingFX.WING_SPECS);
 assert.equal(data.WINGS.length,10);
 assert.deepEqual(wingIds,Array.from(data.WINGS,m=>m.id));
-const legacyWings=[['feather',40,16,220,18,1],['frost',85,20,480,40,2.5],['thunder',130,24,680,60,4],['flame',175,28,950,85,5],['void',220,30,1150,110,5.5],['celestial',320,36,1700,145,8]];
+const legacyWings=[['feather',1600,16,220,18,1],['frost',3400,20,480,40,2.5],['thunder',5200,24,680,60,4],['flame',7000,28,950,85,5],['void',8800,30,1150,110,5.5],['celestial',12800,36,1700,145,8]];
 assert.deepEqual(Array.from(data.WINGS.slice(0,6),v=>[v.id,v.cost,v.spd,v.hp,v.atk,v.crit]),legacyWings);
 const wingProfile=state.createDefaultProfile({name:'Wing Tester'});
 wingProfile.wings={unlocked:['feather','frost'],equipped:'frost',levels:{feather:3,frost:7}};
@@ -79,7 +80,7 @@ state.saveProfile(wingProfile);
 const wingSaved=state.loadProfile();
 assert.equal(wingSaved.wings.equipped,'frost');assert.equal(wingSaved.wings.levels.frost,7);assert.equal(wingSaved.wings.levels.feather,3);
 assert.equal(wingSaved.wings.unlocked.length,2);
-wingSaved.jade=100000;wingSaved.items.feather=1000;
+wingSaved.jade=2000000;wingSaved.items.feather=1000;
 const wingWorld=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:wingSaved,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
 const wingAssets='assets/wings-v39';
 for(const name of ['wing-icons-5x2','wing-effects-5x2','wing-vfx-5x2'])checkPng(`${wingAssets}/${name}.png`,320,128);
@@ -460,13 +461,13 @@ for(const q of data.QUEST_CHAIN.slice(7)){
 assert.equal(state.getActiveQuest(qp),null);assert.equal(qp.items.frontierSeal,16);assert.equal(qp.items.spiritCore,20);assert.equal(qp.items.ascensionShard,9);
 console.log('PASS: 25 story quests, all 18 frontier/spirit/expansion bosses, zone validation, progression, no duplicate rewards');
 
-const rp=state.createDefaultProfile({name:'Forge Tester'});rp.mastery.sword.level=10;rp.jade=99999;
+const rp=state.createDefaultProfile({name:'Forge Tester'});rp.mastery.sword.level=10;rp.nguyenBao=99999;rp.jade=123;
 assert.equal(forge.getUnlockedWeaponLevel(rp,'sword'),5);assert(!forge.setActiveWeaponLevel(rp,'sword',6));
-assert(!forge.forgeWeaponLevel(rp,'sword').ok);assert.equal(rp.jade,99999);
+assert(!forge.forgeWeaponLevel(rp,'sword').ok);assert.equal(rp.nguyenBao,99999);assert.equal(rp.jade,123);
 for(const id of Object.keys(forge.FORGE_MATERIALS))rp.items[id]=100;
 for(let lv=6;lv<=10;lv++){
- const recipe=forge.getForgeStatus(rp,'sword');assert.equal(recipe.level,lv);const jade=rp.jade;
- assert(forge.forgeWeaponLevel(rp,'sword').ok);assert.equal(rp.jade,jade-recipe.jade);assert.equal(forge.getActiveWeaponLevel(rp,'sword'),lv);
+ const recipe=forge.getForgeStatus(rp,'sword');assert.equal(recipe.level,lv);const nb=rp.nguyenBao;
+ assert(forge.forgeWeaponLevel(rp,'sword').ok);assert.equal(rp.nguyenBao,nb-recipe.jade);assert.equal(rp.jade,123);assert.equal(forge.getActiveWeaponLevel(rp,'sword'),lv);
  for(const m of recipe.materials)assert.equal(rp.items[m.id],m.have-m.need);
 }
 assert(!forge.forgeWeaponLevel(rp,'sword').ok);assert.equal(forge.getUnlockedWeaponLevel(rp,'staff'),1);assert(forge.setActiveWeaponLevel(rp,'sword',3));
@@ -491,3 +492,29 @@ kw.returnToVillage();kw.startBreakthrough();assert(kw.tribulation);
 for(let i=0;i<300&&kw.tribulation;i++){kw.player.invuln=2;kw.update(.05);}
 assert.equal(kp.realmIdx,5);assert.equal(kp.tribulationHistory.records[4].clears,1);assert.equal(kp.tribulationHistory.records[4].best,3);assert(kp.forge.dust>0);assert.equal(kp.xp,0);
 console.log('PASS: actual three-phase world tribulation, portal cancellation, successful survival, one-time forge reward and realm advance');
+
+// 3-Currency Overhaul Verification
+const econP=state.createDefaultProfile({name:'Econ Tester'});
+econP.jade=50; econP.nganBao=0; econP.nguyenBao=0;
+const econW=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:econP,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
+econW.loadZone('pine',true);
+const mob=econW.enemies.find(e=>!e.boss);
+assert(mob,'starter mob exists');
+econW.damageEnemy(mob,999999,state.computeStats(econP),true);
+for(let i=0;i<60;i++)econW.update(.05);
+assert.equal(econP.jade,50,'monster drop must NOT grant Linh Ngọc');
+assert(econW.drops.some(d=>d.kind==='nguyenBao')||econP.nguyenBao>0,'monster drop must grant Nguyên Bảo');
+const salItem={uid:'sal-test-1',slot:'boots',slotName:'Giày',name:'Giày Đỏ',rarityIdx:5,rarityName:'Đỏ',level:1,stats:{spd:10}};
+econP.bag.push(salItem);
+assert.equal(state.calcSalvageSilver(salItem),600);
+assert.equal(state.salvageItem(econP,'sal-test-1'),600);
+assert.equal(econP.nganBao,600);
+const wrongWep={uid:'wrong-wep-1',slot:'weapon',slotName:'Binh Khí',name:'Cung Khác Hệ',rarityIdx:2,rarityName:'Lam',level:1,weaponType:'bow',stats:{atk:10}};
+econP.bag.push(wrongWep);
+const wrongRes=state.salvageWrongClassWeapons(econP);
+assert.equal(wrongRes.count,1);assert.equal(wrongRes.gain,40);assert.equal(econP.nganBao,640);
+const enhRes=state.enhanceEquipped(econP,'weapon');
+assert(enhRes.ok,'enhance should spend Ngân Bảo');
+assert(econP.nganBao<640,'enhance must deduct Ngân Bảo');
+assert.equal(econP.jade,50,'enhance must NOT deduct Linh Ngọc');
+console.log('PASS: 3-currency overhaul (mob drops Nguyên Bảo / 0 Linh Ngọc, salvage→Ngân Bảo, wrong-class salvage, enhance→Ngân Bảo, forge→Nguyên Bảo, mounts/wings ×40)');

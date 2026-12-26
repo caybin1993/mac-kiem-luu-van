@@ -7,6 +7,14 @@ export function formatNumber(n){
  if(abs>=100_000)return `${(v/1_000).toFixed(1)}K`;
  return Math.round(v).toLocaleString('en-US');
 }
+// Rút gọn gọn đẹp cho nút mua/HUD hẹp: 1400 -> 1.4K, 40000 -> 40K, 1200000 -> 1.2M
+export function formatCompactNumber(n){
+ const v=Number(n)||0;
+ const abs=Math.abs(v);
+ if(abs>=1_000_000)return `${Number((v/1_000_000).toFixed(abs>=10_000_000?1:2))}M`;
+ if(abs>=1_000)return `${Number((v/1_000).toFixed(abs>=100_000?0:1))}K`;
+ return String(Math.round(v));
+}
 export const signed=n=>`${n>=0?'+':''}${Math.round(n*10)/10}`;
 export function evaluateGear(profile,item){
  if(!gearEligible(profile,item))return null;
