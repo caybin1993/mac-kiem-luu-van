@@ -1292,6 +1292,9 @@ export class GameWorld {
       timer: 9.0,
       spawnTimer: 0.4,
       strikes: [],
+      scorch: [],
+      flash: 0,
+      fieldRadius: 210,
       shield: hasPill ? 0.55 : 1.0
     };
     sound.playThunder();
@@ -2131,7 +2134,7 @@ export class GameWorld {
               const nx = d > 1 ? dx / d : 1, ny = d > 1 ? dy / d : 0;
               e.x = Math.max(40, Math.min(this.zone.w - 40, e.x + nx * 18));
               e.y = Math.max(60, Math.min(this.zone.h - 40, e.y + ny * 18));
-              this.damageEnemy(e, boltDmg, true, '#ffe27a');
+              this.damageEnemy(e, boltDmg, st, true);
               this.spawnText(e.x, e.y - 28, `⚡ Thiên Lôi -${boltDmg}`, '#d9b0ff');
             }
           }
