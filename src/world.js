@@ -1091,6 +1091,8 @@ export class GameWorld {
 
     this.player.atkTimer = st.weapon.atkCd;
     this.player.atkAnim = 1;
+    this.player._lastAtkAt = Date.now();
+    this.player._lastAtkColor = st.weapon?.color || '#79e8ff';
     sound.playWeaponAttack(st.weapon.id, 1.05);
 
     const ang = this.player.aimAngle;
@@ -1155,6 +1157,8 @@ export class GameWorld {
     this.player.mp -= skill.mp;
     this.skillCooldowns[skill.id] = Number((skill.cd * st.cdMult).toFixed(2));
     this.player.atkAnim = 1;
+    this.player._lastAtkAt = Date.now();
+    this.player._lastAtkColor = st.weapon?.color || '#79e8ff';
     this.effects.push({type:'impact',x:this.player.x,y:this.player.y-8,color:skill.color,radius:slotIdx===3?75:42,life:.48,maxLife:.48});
     trackDaily(this.profile, 'skills', 1);
     sound.playSkill(st.weapon.elem);
@@ -2527,10 +2531,25 @@ export class GameWorld {
     // Draw other online Firebase players standing in the same map
     if (Array.isArray(this.otherPlayers) && this.otherPlayers.length) {
       this.otherPlayers.forEach((op) => {
+        // Smooth position glide between Firestore presence updates
+        op._rx = typeof op._rx === 'number' ? op._rx + (op.x - op._rx) * 0.16 : op.x;
+        op._ry = typeof op._ry === 'number' ? op._ry + (op.y - op._ry) * 0.16 : op.y;
+        const attacking = (op.lastAttackAt || 0) > Date.now() - 2800;
         drawList.push({
-          y: op.y,
+          y: op._ry,
           fn: () => {
-            drawCharacterSprite(ctx, op.x, op.y, {
+            if (attacking) {
+              const pulse = (Math.sin(this.time * 14) + 1) * 0.5;
+              ctx.save();
+              ctx.strokeStyle = op.atkColor || '#79e8ff';
+              ctx.lineWidth = 2.2;
+              ctx.globalAlpha = 0.45 + pulse * 0.45;
+              ctx.beginPath();
+              ctx.arc(op._rx, op._ry - 4, 24 + pulse * 18, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+            drawCharacterSprite(ctx, op._rx, op._ry, {
               gender: op.gender || 'female',
               hat: op.hat || 'bamboo',
               robe: op.robe || 'jade',
@@ -2538,11 +2557,12 @@ export class GameWorld {
               showWeapon: true,
               dirMode: op.dirMode || 'down',
               aimAngle: (op.facing || 1) >= 0 ? 0 : Math.PI,
-              walkPhase: this.time * 1.6,
+              walkPhase: this.time * (attacking ? 7.5 : 1.6),
+              atkAnim: attacking ? Math.abs(Math.sin(this.time * 10)) : 0,
               facing: op.facing || 1,
               scale: 1.95
             });
-            fieldLabels.push({ kind: 'npc', text: `👤 ${op.name}`, x: op.x, y: op.y - 40, color: '#7ef0ff', priority: 60 });
+            fieldLabels.push({ kind: 'npc', text: attacking ? `⚔ ${op.name}` : `👤 ${op.name}`, x: op._rx, y: op._ry - 40, color: attacking ? '#ffd466' : '#7ef0ff', priority: 60 });
           }
         });
       });

@@ -319,6 +319,8 @@ export async function syncOnlinePresence(world) {
       maxHp: st.maxHp || 1000,
       atk: st.atk || 50,
       def: st.def || 20,
+      lastAttackAt: world.player._lastAtkAt || 0,
+      atkColor: world.player._lastAtkColor || '#79e8ff',
       eqSummary,
       updatedAt: Date.now()
     }, { merge: true });
@@ -424,6 +426,24 @@ export async function addFriendDirect(target) {
   list.push(target);
   writeLocalFriends(list);
   return { ok: true, msg: `Đã thêm ${target.name} vào danh sách bạn bè!` };
+}
+
+export async function isCharacterNameTaken(name) {
+  const clean = String(name || '').trim().toLowerCase();
+  if (!clean) return false;
+  if (!isFirebaseConfigured()) return false;
+  const sdk = await initFirebase();
+  const u = sdk?.auth?.currentUser;
+  if (!sdk || !u) return false;
+  try {
+    const snap = await sdk.dbMod.getDocs(sdk.dbMod.collection(sdk.db, 'publicProfiles'));
+    return snap.docs.some((d) => {
+      const data = d.data();
+      return data && data.uid !== u.uid && String(data.name || '').trim().toLowerCase() === clean;
+    });
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchOnlinePlayersInZone(zoneId) {

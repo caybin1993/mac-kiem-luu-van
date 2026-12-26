@@ -4,7 +4,7 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, fetchOnlinePlayersInZone } from './firebaseService.js';
+import { registerAccount, loginAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, fetchOnlinePlayersInZone, isCharacterNameTaken } from './firebaseService.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { signed, formatNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
@@ -359,18 +359,30 @@ function initOnboarding() {
   };
   renderDualPicker();
 
-  $('#btn-confirm-create').onclick = () => {
+  $('#btn-confirm-create').onclick = async () => {
     if (selectedDual.length !== 2) return;
-    const p = createDefaultProfile({
-      ...draftChar,
-      weapon: selectedDual[0],
-      weapon2: selectedDual[1],
-      name: $('#input-dao-name').value.trim() || draftChar.name
-    });
-    saveProfile(p);
-    saveCloudProfile(p).catch(() => {});
-    titleScreen.classList.remove('creating-mode');
-    startGame(p);
+    const chosenName = ($('#input-dao-name').value || '').trim() || draftChar.name;
+    const confirmBtn = $('#btn-confirm-create');
+    confirmBtn.disabled = true;
+    try {
+      const taken = await isCharacterNameTaken(chosenName);
+      if (taken) {
+        alert(`Đạo hiệu "${chosenName}" đã có người sử dụng! Vui lòng chọn tên khác.`);
+        return;
+      }
+      const p = createDefaultProfile({
+        ...draftChar,
+        weapon: selectedDual[0],
+        weapon2: selectedDual[1],
+        name: chosenName
+      });
+      saveProfile(p);
+      saveCloudProfile(p).catch(() => {});
+      titleScreen.classList.remove('creating-mode');
+      startGame(p);
+    } finally {
+      confirmBtn.disabled = false;
+    }
   };
 
   requestAnimationFrame(renderTitleAnim);
