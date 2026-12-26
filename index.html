@@ -17,6 +17,7 @@
     <section id="title-screen" class="overlay-screen active">
       <div class="title-art-backdrop"></div>
       <div class="title-vignette"></div>
+      <div id="peach-petal-layer" class="peach-petal-layer" aria-hidden="true"></div>
 
       <div class="title-top-bar">
         <span class="version-pill">Mặc Kiếm Lưu Vân · 4.2 thử nghiệm</span>
@@ -41,7 +42,6 @@
           <button id="btn-open-login" type="button" class="btn-primary-cinnabar mklv-btn-primary">Đăng Nhập</button>
           <button id="btn-open-register" type="button" class="btn-secondary-jade mklv-btn-ghost">Đăng Ký</button>
         </div>
-        <p class="login-hint">Lưu Cloud · Gặp bạn bè cùng bản đồ · Chat Thế Giới</p>
       </div>
 
       <!-- Firebase Email/Password Auth Card -->
@@ -61,6 +61,10 @@
             <label class="field-label mklv-label">Nhập Lại Mật Khẩu</label>
             <input id="auth-password2" type="password" autocomplete="new-password" placeholder="Xác nhận mật khẩu..." />
           </div>
+          <label class="auth-remember-row">
+            <input id="auth-remember-chk" type="checkbox" checked />
+            <span>Ghi nhớ tài khoản</span>
+          </label>
           <div id="auth-status-msg" class="auth-status-msg hidden"></div>
         </div>
         <div class="create-footer mklv-footer">
@@ -351,6 +355,6 @@
     </main>
   </div>
 
-  <script type="module" src="src/main.js?v=20261226c"></script>
+  <script type="module" src="src/main.js?v=20261226d"></script>
 </body>
 </html>

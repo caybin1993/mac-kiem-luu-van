@@ -13,7 +13,7 @@ import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226c';
+import { renderModalContent } from './modals.js?v=20261226d';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
 import { fetchPublishedGameOps } from './firebaseService.js';
@@ -183,6 +183,44 @@ function initOnboarding() {
   const authConfirmWrap = $('#auth-confirm-wrap');
   const authSubmit = $('#btn-auth-submit');
   const authMsg = $('#auth-status-msg');
+  const authRememberChk = $('#auth-remember-chk');
+  const SAVED_ACC_KEY = 'mklv_saved_account_v1';
+
+  // Hiệu ứng cánh hoa đào rơi trên màn hình đăng nhập
+  const petalLayer = $('#peach-petal-layer');
+  if (petalLayer && !petalLayer.childElementCount) {
+    for (let i = 0; i < 22; i++) {
+      const p = document.createElement('span');
+      p.className = 'peach-petal';
+      const size = 7 + Math.random() * 9;
+      p.style.left = `${(Math.random() * 100).toFixed(2)}%`;
+      p.style.width = `${size.toFixed(1)}px`;
+      p.style.height = `${(size * 0.72).toFixed(1)}px`;
+      p.style.animationDuration = `${(6.5 + Math.random() * 6.5).toFixed(2)}s, ${(2.8 + Math.random() * 2.2).toFixed(2)}s`;
+      p.style.animationDelay = `${(-Math.random() * 12).toFixed(2)}s, ${(-Math.random() * 4).toFixed(2)}s`;
+      p.style.opacity = `${(0.55 + Math.random() * 0.4).toFixed(2)}`;
+      petalLayer.appendChild(p);
+    }
+  }
+
+  // Nạp lại tài khoản đã ghi nhớ
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_ACC_KEY) || 'null');
+    if (saved?.email) {
+      const emEl = $('#auth-email');
+      if (emEl && !emEl.value) emEl.value = saved.email;
+      if (authRememberChk) authRememberChk.checked = true;
+    }
+  } catch {}
+  const persistRememberedAccount = (email) => {
+    try {
+      if (authRememberChk?.checked && email) {
+        localStorage.setItem(SAVED_ACC_KEY, JSON.stringify({ email }));
+      } else {
+        localStorage.removeItem(SAVED_ACC_KEY);
+      }
+    } catch {}
+  };
   let authMode = 'login';
   const setAuthMode = (mode) => {
     authMode = mode;
@@ -228,6 +266,7 @@ function initOnboarding() {
       if (authMode === 'register') {
         const res = await registerAccount(email, pass, null);
         if (!res.ok) return showAuthMsg(res.msg, true);
+        persistRememberedAccount(email);
         showAuthMsg('Đăng ký thành công! Mời tạo nhân vật mới...');
         setTimeout(() => {
           authCard?.classList.add('hidden');
@@ -241,6 +280,7 @@ function initOnboarding() {
       } else {
         const res = await loginAccount(email, pass);
         if (!res.ok) return showAuthMsg(res.msg, true);
+        persistRememberedAccount(email);
         try { sessionStorage.removeItem('mklv_is_admin'); } catch {}
         await claimActiveSession();
         const cloud = await loadCloudProfile();
