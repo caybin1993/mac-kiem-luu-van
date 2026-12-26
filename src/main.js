@@ -4,7 +4,7 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, checkFirebaseAdminStatus } from './firebaseService.js?v=20261226p';
+import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, checkFirebaseAdminStatus } from './firebaseService.js?v=20261226q';
 import { isRtdbConfigured } from './firebaseConfig.js';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
@@ -14,10 +14,10 @@ import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226p';
+import { renderModalContent } from './modals.js?v=20261226q';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js?v=20261226p';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261226q';
 
 const $ = (sel) => document.querySelector(sel);
 

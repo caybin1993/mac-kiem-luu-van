@@ -510,6 +510,7 @@ econP.bag.push(salItem);
 assert.equal(state.calcSalvageSilver(salItem),600);
 assert.equal(state.salvageItem(econP,'sal-test-1'),600);
 assert.equal(econP.nguyenBao,600);
+econP.bag=[];
 const wrongWep={uid:'wrong-wep-1',slot:'weapon',slotName:'Binh Khí',name:'Cung Khác Hệ',rarityIdx:2,rarityName:'Lam',level:1,weaponType:'bow',stats:{atk:10}};
 econP.bag.push(wrongWep);
 const wrongRes=state.salvageWrongClassWeapons(econP);
@@ -518,6 +519,10 @@ const enhRes=state.enhanceEquipped(econP,'weapon');
 assert(enhRes.ok,'enhance should spend Nguyên Bảo');
 assert(econP.nguyenBao<640,'enhance must deduct Nguyên Bảo');
 assert.equal(econP.jade,50,'enhance must NOT deduct Linh Ngọc');
+// Verify FEATURE_TEST_ARENA hides Võ đài thử chiêu while keeping Lôi Đài 1v1 untouched
+assert.equal(data.FEATURE_TEST_ARENA,false,'FEATURE_TEST_ARENA should be disabled');
+const previewMod=mod('src/skillPreview.js');await previewMod.link((specifier,parent)=>mod(path.resolve(path.dirname(parent.identifier),specifier)));await previewMod.evaluate();
+assert.equal(previewMod.namespace.skillPreviewMarkup('sword'),'','skillPreviewMarkup must return empty when disabled');
 // Verify legacy save with nganBao merges cleanly into nguyenBao on load
 const legacySave=state.createDefaultProfile({name:'Legacy NB'});
 legacySave.nganBao=200; legacySave.nguyenBao=100;

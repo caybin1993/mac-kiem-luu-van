@@ -4986,3 +4986,189 @@ html, body {
 .salvage-row small { color: #b7d2e4; display: block; font-size: 10.5px; }
 .salvage-gold-val { color: #ffe07c; font-weight: 700; }
 
+/* === Vạn Binh Các (2 active Dual-Weapon Upgrade Cards, mobile-first) === */
+.vbc-top-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 165, 107, 0.4);
+  background: rgba(10, 18, 28, 0.88);
+}
+.vbc-curr-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.vbc-mat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.vbc-mat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(145, 178, 200, 0.2);
+  background: rgba(16, 28, 42, 0.78);
+  font-size: 10px;
+  color: #cfe4f0;
+  white-space: nowrap;
+}
+.vbc-mat-chip small { color: #9db9cc; font-size: 9.5px; }
+.vbc-quick-actions,
+.vbc-admin-tabs,
+.vbc-action-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.vbc-admin-tabs {
+  margin-bottom: 8px;
+}
+.vbc-pair-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vbc-wep-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+}
+.vbc-wep-card.is-sub {
+  border-color: rgba(114, 214, 232, 0.36);
+}
+.vbc-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.vbc-card-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.vbc-title-line,
+.vbc-tags-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.vbc-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.vbc-role-pill.is-main {
+  background: rgba(116, 80, 16, 0.85);
+  border: 1px solid rgba(255, 216, 102, 0.65);
+  color: #ffe899;
+}
+.vbc-role-pill.is-sub {
+  background: rgba(18, 56, 72, 0.85);
+  border: 1px solid rgba(110, 224, 245, 0.55);
+  color: #96efff;
+}
+.vbc-mastery-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #ffe29a;
+}
+.vbc-bar {
+  flex: 1 1 auto;
+  height: 5px;
+  border-radius: 999px;
+  background: #0d1726;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vbc-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffd45e, #7effb0);
+}
+.vbc-bar.is-mastery > i {
+  background: linear-gradient(90deg, #52c6ff, #8df8df);
+}
+.vbc-enh-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(102, 138, 166, 0.35);
+  background: rgba(10, 19, 32, 0.78);
+  font-size: 10.5px;
+  color: #d6e9f5;
+}
+.vbc-enh-head,
+.vbc-gear-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vbc-enh-rate {
+  font-weight: 800;
+  font-size: 11.5px;
+}
+.vbc-enh-cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: #b7d2e4;
+  font-size: 10px;
+}
+.vbc-enh-cost .vbc-safe {
+  color: #8ee6d2;
+  font-weight: 700;
+}
+.vbc-pity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #9db9cc;
+}
+.vbc-protect {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: #ffd98f;
+  cursor: pointer;
+}
+.vbc-enh-max {
+  color: #ffe98f;
+  font-weight: 700;
+  text-align: center;
+}
+.vbc-quick-actions .ui-btn-sm,
+.vbc-action-row .ui-btn-sm {
+  min-height: 31px;
+  font-size: 11px;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+

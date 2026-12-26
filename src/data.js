@@ -5,6 +5,9 @@ import { installNextRealms, attachLegacyCatalog, scaledSpawnStats, NEXT_REALM_MA
 import { rollGearAffixes, STAT_SCALE } from './gearStats.js';
 // Game Data: 8 Weapons, Cultivation Realms, 4 Zones, Monsters, Alchemy, Quests & Gift Codes
 
+// Cờ cấu hình tính năng Võ Đài Thử Chiêu (false: ẩn hoàn toàn UI & chặn gọi hàm; KHÔNG ảnh hưởng Lôi Đài 1v1)
+export const FEATURE_TEST_ARENA = false;
+
 // Global difficulty & pacing constants (tune freely by hand)
 export const BALANCE = {
   MONSTER_HP_MULT: 4.2,

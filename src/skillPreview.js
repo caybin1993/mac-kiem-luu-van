@@ -1,9 +1,10 @@
-import { WEAPONS } from './data.js';
+import { WEAPONS, FEATURE_TEST_ARENA } from './data.js';
 import { getMonsterSprite,drawCharacterSprite } from './sprites.js';
 import { makeSkillVfx,drawSkillVfx,VFX_SCHOOLS } from './skillVfx.js';
 import { getActiveWeaponLevel } from './weaponLevels.js';
 const options=w=>w.skills.map((s,i)=>`<option value="${i}" ${i===6?'selected':''}>${i+1}. ${s.rank?s.rank+' · ':''}${s.name}</option>`).join('');
 export function skillPreviewMarkup(id){
+ if(!FEATURE_TEST_ARENA)return '';
  const w=WEAPONS[id]||WEAPONS.sword;
  return `<details class="skill-preview" open>
  <summary><span>✦ Võ Đài Thử Chiêu</span><small>130 kỹ năng</small></summary>
@@ -15,6 +16,7 @@ export function skillPreviewMarkup(id){
  </div></details>`;
 }
 export function bindSkillPreview(root,profile){
+ if(!FEATURE_TEST_ARENA)return;
  const el=root.querySelector('.skill-preview'),canvas=root.querySelector('#pv-canvas'),weapon=root.querySelector('#pv-weapon'),slot=root.querySelector('#pv-skill');
  if(!canvas)return;
  const g=canvas.getContext('2d');let raf=0;

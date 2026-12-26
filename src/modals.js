@@ -8,8 +8,8 @@ import { renderDepthPanel } from './cultivationDepthUI.js';
 import { spiritAtlasMarkup } from './spiritAtlas.js';
 import { sectMarkup, joinSect, donateSect, equipFormation, fightSectBoss, fightSectWar } from './sect.js';
 import { wardrobeMarkup, drawWardrobeAvatar } from './wardrobe.js';
-import { skillPreviewMarkup, bindSkillPreview } from './skillPreview.js';
-import { skillLoadoutMarkup, bindSkillLoadout, dualLoadoutMarkup, bindDualLoadout, replaceDualWeapon } from './skillLoadout.js';
+import { skillPreviewMarkup, bindSkillPreview } from './skillPreview.js?v=20261226q';
+import { skillLoadoutMarkup, bindSkillLoadout, dualLoadoutMarkup, bindDualLoadout, replaceDualWeapon, normalizeDualSkillConfig, swapDualWeaponsConfig } from './skillLoadout.js';
 import { hasWeaponLevels, getUnlockedWeaponLevel, getActiveWeaponLevel, setActiveWeaponLevel, getWeaponLevelIconUrl, getWeaponLevelInfo, MAX_WEAPON_VISUAL_LEVEL, FORGE_MATERIALS, getForgeStatus, forgeWeaponLevel } from './weaponLevels.js';
 import { resolveWeaponElement } from './weaponVfx.js';
 import { renderAutoHealPanel } from './autoHeal.js';
@@ -18,7 +18,7 @@ import { renderGardenModal } from './garden.js';
 import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal } from './npcSideQuests.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
-import { renderFriendsModal } from './firebaseService.js?v=20261226p';
+import { renderFriendsModal } from './firebaseService.js?v=20261226q';
 import { renderWorldChatModal, renderPlayerInspectModal } from './social.js';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
@@ -33,6 +33,7 @@ import { mortalAtlasMarkup, atlasDetail, atlasNeighbors } from './atlas.js';
 import { frontierSprite, frontierPreview } from './frontierArt.js';
 import {
   WEAPONS,
+  FEATURE_TEST_ARENA,
   skillUnlocked, skillRequirement,
   REALMS,
   WUXING_ORBS,
@@ -332,95 +333,315 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   };
 
   if (type === 'weapons') {
-    bodyEl.innerHTML = `
-      <div class="wardrobe-status" style="margin-bottom:8px">
-        <span class="curr-chip is-jade" title="Linh Ngọc: ${Number(p.jade||0).toLocaleString('vi-VN')}"><i class="curr-dot is-jade"></i><b>${formatCompactNumber(p.jade)}</b> Linh Ngọc</span>
-        <span class="curr-chip is-gold" title="Nguyên Bảo: ${Number(p.nguyenBao||0).toLocaleString('vi-VN')}"><i class="curr-dot is-gold"></i><b>${formatCompactNumber(p.nguyenBao||0)}</b> Nguyên Bảo</span>
-      </div>
-      ${dualLoadoutMarkup(p, (sk) => getSkillIconUrl(sk), bodyEl._dualFilterMode || 'all', getWeaponArtUrl)}
-      ${skillPreviewMarkup(p.weaponId)}
-      <details class="dual-codex-details">
-        <summary>Kho 13 Binh Khí · Tiến hóa Lv.1–10 &amp; Chọn vào Bộ Song Binh</summary>
-        ${Object.values(WEAPONS)
-        .map((w) => {
-          const active = w.id === p.weaponId;
-          const m = p.mastery[w.id] || { hits: 0, level: 1 };
-          const need = m.level * 25;
-          const leveled = hasWeaponLevels(w.id);
-          const unlockedLv = leveled ? getUnlockedWeaponLevel(p, w.id) : 1;
-          const chosenLv = leveled ? getActiveWeaponLevel(p, w.id) : 1;
-          const forge=leveled?getForgeStatus(p,w.id):null;
-          const lvInfo = leveled ? getWeaponLevelInfo(chosenLv) : null;
-          const elemPal = resolveWeaponElement(w.elem);
-          const vfxStyle = `--vfx-col:${elemPal.main};--vfx-core:${elemPal.core}`;
-          const headerVfxClass = leveled && chosenLv >= 6 ? `weapon-vfx-host vfx-lv-${chosenLv}` : '';
-          const headerIcon = (leveled && getWeaponLevelIconUrl(w.id, chosenLv)) || getWeaponArtUrl(w.id);
-          const levelStrip = leveled ? `
-            <div class="weapon-level-strip" aria-label="Tiến hóa ${w.name} Lv.1 đến Lv.10">
-              <div class="weapon-level-head">
-                <span>Tiến Hóa Binh Khí (Lv.1–Lv.10)</span>
-                <small style="color:${lvInfo.color}">Đang chọn: Lv.${chosenLv} · ${lvInfo.name} (${unlockedLv}/10 mở)</small>
-              </div>
-              <div class="weapon-level-grid">
-                ${Array.from({ length: MAX_WEAPON_VISUAL_LEVEL }, (_, idx) => {
-                  const lv = idx + 1;
-                  const unlocked = lv <= unlockedLv;
-                  const selected = lv === chosenLv;
-                  const info = getWeaponLevelInfo(lv);
-                  const vfxCls = unlocked && lv >= 6 ? `weapon-vfx-host vfx-lv-${lv}` : '';
-                  return `<button type="button" class="weapon-lv-cell ${selected ? 'is-selected' : ''} ${unlocked ? '' : 'is-locked'} ${vfxCls}" style="${unlocked && lv >= 6 ? vfxStyle : ''}" data-wlv-weapon="${w.id}" data-wlv="${lv}" ${unlocked ? '' : 'disabled'} title="Lv.${lv} · ${info.name}${unlocked ? '' : ' (Cần Thuần Thục Tầng ' + lv + (lv>=6?' và rèn tiến hóa':'') + ')'}">
-                    <img src="${getWeaponLevelIconUrl(w.id, lv)}" alt="${w.name} Lv.${lv}" />
-                    <span style="color:${unlocked ? info.color : '#6d8290'}">Lv.${lv}</span>
-                  </button>`;
-                }).join('')}
-              </div>
-              ${forge?`<details class="forge-panel" ${active?'open':''}>
-                <summary>Rèn Lv.${forge.level} · ${getWeaponLevelInfo(forge.level).name}</summary>
-                <div class="forge-requirements"><span class="${forge.mastery>=forge.level?'forge-ok':'forge-missing'}">Thuần thục ${forge.mastery}/${forge.level}</span><span class="${forge.haveJade>=forge.jade?'forge-ok':'forge-missing'}"><i class="curr-dot is-gold"></i> ${formatCompactNumber(forge.haveJade)}/${formatCompactNumber(forge.jade)} Nguyên Bảo</span></div>
-                ${forge.materials.map(m=>`<div class="forge-mat"><div>${pxImg(getUiIconUrl(m.id),'xs')} <b>${m.name}</b><small>${m.source}</small></div><span class="${m.have>=m.need?'forge-ok':'forge-missing'}">${m.have}/${m.need}</span></div>`).join('')}
-                <button class="ui-btn-sm red forge-action" data-forge-weapon="${w.id}" ${forge.ready?'':'disabled'}>${forge.ready?'Rèn tiến hóa':'Chưa đủ điều kiện'}</button>
-              </details>`:'<div class="forge-ok" style="margin-top:4px">Đã rèn hoàn chỉnh Thần Khí</div>'}
-            </div>` : '';
-          return `
-            <div class="ui-card ${active ? 'equipped' : ''}">
-              <div class="ui-row">
-                <div class="item-visual-row">
-                  <div class="item-icon-frame rar-border-${active ? 2 : 0} ${headerVfxClass}" style="${headerVfxClass ? vfxStyle : ''}">
-                    <img src="${headerIcon}" alt="${w.name}" />
-                  </div>
-                  <div>
-                    <b style="color:${w.color}">${w.name}</b>
-                    <span class="tag-elem">${w.elem}</span>
-                    ${lvInfo ? `<span class="tag-elem" style="color:${lvInfo.color};border-color:${lvInfo.color}66">Lv.${chosenLv} · ${lvInfo.name}</span>` : ''}
-                    <div style="font-size:10px;color:#ffe29a;margin-top:2px">Thuần Thục: Tầng ${m.level} (${m.hits}/${need}) · Tầm ${w.range}</div>
-                  </div>
-                </div>
-                <button class="ui-btn-sm ${active ? '' : 'red'}" data-equip-w="${w.id}" ${active ? 'disabled' : ''}>
-                  ${active ? 'Đang Dùng' : 'Trang Bị'}
-                </button>
-              </div>
-              <div style="margin-top:4px;color:#b8d2e0">${w.desc}</div>
-              ${levelStrip}
-              <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px">
-                ${w.skills.map((s) => `<span class="tag-elem ${skillUnlocked(p,s,w.id)?'':'locked-technique'}" title="${s.desc||''} · ${s.cd}s · ${s.mp} MP ${skillRequirement(s)}">${pxImg(getUiIconUrl(s.pxIcon || 'sword'), 'xs')} ${s.name}${s.minRealm&&!skillUnlocked(p,s,w.id)?' 🔒':''}</span>`).join('')}
-              </div>
-              <details class="advanced-techniques">
-                <summary>Xem bí kíp 5–10</summary>
-                ${w.skills.slice(4).map((s,i)=>`<div class="technique-detail ${s.legend?'legend-detail':''}">${s.rank?`<span class="legend-rank-label rank-${s.legend}">${s.rank}</span>`:''}<b style="color:${w.color}">${i+5}. ${s.name}</b> · ${s.mp} MP · ${s.cd}s<div>${s.desc}</div><small>${skillUnlocked(p,s,w.id)?'Đã mở':'Khóa: '+skillRequirement(s)}</small></div>`).join('')}
-              </details>
+    const isAdmin = Boolean(isAdminPanelAllowed());
+    const weaponsTab = isAdmin ? (world._weaponsSubTab === 'codex' ? 'codex' : 'active') : 'active';
+    world._weaponsSubTab = weaponsTab;
+    const dualCfg = normalizeDualSkillConfig(p);
+    const heldSlot = p.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon';
+    const pairSlots = [
+      { slotKey: 'weapon', weaponId: dualCfg.weapons.slot1, isHeld: heldSlot === 'weapon' },
+      { slotKey: 'weapon2', weaponId: dualCfg.weapons.slot2, isHeld: heldSlot === 'weapon2' }
+    ];
+    const dualIdsSet = new Set([dualCfg.weapons.slot1, dualCfg.weapons.slot2]);
+    const wrongItemsPreview = (p.bag || []).filter((x) => !x.locked && isWeaponSlot(x.slot) && (x.weaponType || x.requiredWeapon || x.weaponId) && !dualIdsSet.has(x.weaponType || x.requiredWeapon || x.weaponId));
+    const wrongGainPreview = wrongItemsPreview.reduce((s, x) => s + calcSalvageSilver(x), 0);
+
+    const buildWeaponCard = (w, opts = {}) => {
+      const { slotKey = null, isHeld = false, isCodex = false } = opts;
+      const active = isCodex ? w.id === p.weaponId : isHeld;
+      const m = p.mastery[w.id] || { hits: 0, level: 1 };
+      const need = m.level * 25;
+      const masteryPct = Math.max(0, Math.min(100, Math.round((m.hits / Math.max(1, need)) * 100)));
+      const leveled = hasWeaponLevels(w.id);
+      const unlockedLv = leveled ? getUnlockedWeaponLevel(p, w.id) : 1;
+      const chosenLv = leveled ? getActiveWeaponLevel(p, w.id) : 1;
+      const forge = leveled ? getForgeStatus(p, w.id) : null;
+      const lvInfo = leveled ? getWeaponLevelInfo(chosenLv) : null;
+      const elemPal = resolveWeaponElement(w.elem);
+      const vfxStyle = `--vfx-col:${elemPal.main};--vfx-core:${elemPal.core}`;
+      const headerVfxClass = leveled && chosenLv >= 6 ? `weapon-vfx-host vfx-lv-${chosenLv}` : '';
+      const headerIcon = (leveled && getWeaponLevelIconUrl(w.id, chosenLv)) || getWeaponArtUrl(w.id);
+
+      const eqGear = slotKey ? p.equipment?.[slotKey] : null;
+      const slotLv = slotKey ? Math.max(0, Math.floor(Number(p.slotEnhance?.[slotKey]) || 0)) : 0;
+      const slotLuck = slotKey ? Math.max(0, Math.floor(Number(p.slotEnhanceLuck?.[slotKey]) || 0)) : 0;
+      const enhCfg = slotKey ? getEnhanceConfig(slotLv) : null;
+      const enhRate = enhCfg ? getEffectiveEnhanceRate(slotLv, slotLuck, enhCfg) : 0;
+      const enhTier = getEnhanceVisualTier(slotLv);
+      const protectKey = slotKey === 'weapon2' ? '_enhProtectW2' : '_enhProtect';
+      const protectOn = Boolean(world[protectKey]);
+      const enhCost = enhCfg ? enhCfg.jadeCost + (protectOn && enhCfg.canDowngrade ? enhCfg.protectExtraJade : 0) : 0;
+
+      const roleBadge = !isCodex
+        ? (isHeld
+          ? '<span class="vbc-role-pill is-main">Ô Chính · 100%</span>'
+          : '<span class="vbc-role-pill is-sub">Ô Phụ · +30%</span>')
+        : '';
+
+      const levelStrip = leveled ? `
+        <div class="weapon-level-strip" aria-label="Tiến hóa ${w.name} Lv.1 đến Lv.10">
+          <div class="weapon-level-head">
+            <span>Tiến hóa ngoại hình (Lv.1–10)</span>
+            <small style="color:${lvInfo.color}">Lv.${chosenLv} · ${lvInfo.name} (${unlockedLv}/10)</small>
+          </div>
+          <div class="weapon-level-grid">
+            ${Array.from({ length: MAX_WEAPON_VISUAL_LEVEL }, (_, idx) => {
+              const lv = idx + 1;
+              const unlocked = lv <= unlockedLv;
+              const selected = lv === chosenLv;
+              const info = getWeaponLevelInfo(lv);
+              const vfxCls = unlocked && lv >= 6 ? `weapon-vfx-host vfx-lv-${lv}` : '';
+              return `<button type="button" class="weapon-lv-cell ${selected ? 'is-selected' : ''} ${unlocked ? '' : 'is-locked'} ${vfxCls}" style="${unlocked && lv >= 6 ? vfxStyle : ''}" data-wlv-weapon="${w.id}" data-wlv="${lv}" ${unlocked ? '' : 'disabled'} title="Lv.${lv} · ${info.name}${unlocked ? '' : ' (Cần Thuần Thục Tầng ' + lv + (lv>=6?' và rèn tiến hóa':'') + ')'}">
+                <img src="${getWeaponLevelIconUrl(w.id, lv)}" alt="${w.name} Lv.${lv}" />
+                <span style="color:${unlocked ? info.color : '#6d8290'}">Lv.${lv}</span>
+              </button>`;
+            }).join('')}
+          </div>
+          ${forge ? `<details class="forge-panel" ${active || !isCodex ? 'open' : ''}>
+            <summary>Rèn tiến hóa Lv.${forge.level} · ${getWeaponLevelInfo(forge.level).name}</summary>
+            <div class="forge-requirements"><span class="${forge.mastery>=forge.level?'forge-ok':'forge-missing'}">Thuần thục ${forge.mastery}/${forge.level}</span><span class="${forge.haveJade>=forge.jade?'forge-ok':'forge-missing'}"><i class="curr-dot is-gold"></i> ${formatCompactNumber(forge.haveJade)}/${formatCompactNumber(forge.jade)} Nguyên Bảo</span></div>
+            ${forge.materials.map(m=>`<div class="forge-mat"><div>${pxImg(getUiIconUrl(m.id),'xs')} <b>${m.name}</b><small>${m.source}</small></div><span class="${m.have>=m.need?'forge-ok':'forge-missing'}">${m.have}/${m.need}</span></div>`).join('')}
+            <button class="ui-btn-sm red forge-action" data-forge-weapon="${w.id}" ${forge.ready?'':'disabled'}>${forge.ready?'Rèn tiến hóa':'Chưa đủ điều kiện'}</button>
+          </details>` : '<div class="forge-ok" style="margin-top:4px">✦ Đã rèn hoàn chỉnh Thần Khí Lv.10</div>'}
+        </div>` : '';
+
+      const enhBlock = !isCodex && slotKey ? `
+        <div class="vbc-enh-box">
+          ${enhCfg ? `
+            <div class="vbc-enh-head">
+              <span>Cường hóa Ô <b>+${slotLv} → +${enhCfg.nextLevel}</b>/${MAX_ENHANCE_LEVEL}${enhTier ? ` · <em style="color:${enhTier.color}">${enhTier.name}</em>` : ''}</span>
+              <span class="vbc-enh-rate" style="color:${enhRate >= 50 ? '#7effb0' : enhRate >= 20 ? '#ffe28a' : '#ff8c7a'}">${enhRate}%</span>
             </div>
-          `;
-        })
-        .join('')}
-      </details>
+            <div class="vbc-enh-cost">
+              <span><i class="curr-dot is-gold"></i> <b>${formatCompactNumber(enhCost)}</b></span>
+              ${enhCfg.ironCost ? `<span>Thiết <b>${enhCfg.ironCost}</b></span>` : ''}
+              ${enhCfg.sandCost ? `<span>Sa <b>${enhCfg.sandCost}</b></span>` : ''}
+              ${enhCfg.bonusItem ? `<span>${enhCfg.bonusItem === 'frontierSeal' ? 'Linh Ấn' : 'Tinh Hoa'} <b>${enhCfg.bonusCount}</b></span>` : ''}
+              ${enhCfg.safeFloor > 0 ? `<span class="vbc-safe">An toàn +${enhCfg.safeFloor}</span>` : ''}
+            </div>
+            <div class="vbc-pity">
+              <small>Chúc Phúc ${slotLuck}%</small>
+              <div class="vbc-bar"><i style="width:${Math.min(100, slotLuck)}%"></i></div>
+            </div>
+            ${enhCfg.canDowngrade ? `<label class="vbc-protect"><input type="checkbox" data-vbc-protect="${slotKey}" ${protectOn ? 'checked' : ''} /> Giữ cấp khi thất bại (+${formatCompactNumber(enhCfg.protectExtraJade)} Nguyên Bảo)</label>` : ''}
+            <div class="vbc-action-row">
+              <button type="button" class="ui-btn-sm red" data-vbc-enh="${slotKey}">+Cấp (${formatCompactNumber(enhCost)})</button>
+              <button type="button" class="ui-btn-sm gold" data-vbc-enh5="${slotKey}">Đập ×5</button>
+            </div>
+          ` : `<div class="vbc-enh-max">✦ Đã đạt cường hóa tối đa +${MAX_ENHANCE_LEVEL} · Thần Khí Chí Tôn</div>`}
+          ${eqGear ? `
+            <div class="vbc-gear-meta">
+              <span class="${eqGear.rarityCls || ''}">${eqGear.name}</span>
+              <small>Ấn ${eqGear.seals || 0}/2</small>
+            </div>
+            <div class="vbc-action-row">
+              <button type="button" class="ui-btn-sm" data-vbc-ref="${slotKey}">Tẩy (Thiết/25 NB)</button>
+              <button type="button" class="ui-btn-sm" data-vbc-ins="${slotKey}">Khắc Ấn (1 Sa)</button>
+            </div>
+          ` : `<div class="vbc-gear-meta"><small style="color:#9eb9cc">Chưa mặc trang bị ở ô này — vẫn cường hóa trước được.</small></div>`}
+        </div>` : '';
+
+      return `
+        <div class="ui-card vbc-wep-card ${active ? 'equipped' : ''} ${!isCodex && !isHeld ? 'is-sub' : ''}">
+          <div class="vbc-card-head">
+            <div class="item-icon-frame rar-border-${eqGear ? eqGear.rarityIdx : (active ? 2 : 0)} ${enhTier?.cls || ''} ${headerVfxClass}" style="${headerVfxClass ? vfxStyle : ''}">
+              <img src="${headerIcon}" alt="${w.name}" />
+              ${!isCodex && slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}
+            </div>
+            <div class="vbc-card-meta">
+              <div class="vbc-title-line">
+                <b style="color:${w.color}">${w.name}</b>
+                ${roleBadge}
+              </div>
+              <div class="vbc-tags-line">
+                <span class="tag-elem">${w.elem}</span>
+                ${lvInfo ? `<span class="tag-elem" style="color:${lvInfo.color};border-color:${lvInfo.color}66">Lv.${chosenLv} · ${lvInfo.name}</span>` : ''}
+              </div>
+              <div class="vbc-mastery-row">
+                <small>Thuần thục Tầng ${m.level} (${m.hits}/${need})</small>
+                <div class="vbc-bar is-mastery"><i style="width:${masteryPct}%"></i></div>
+              </div>
+            </div>
+            ${isCodex ? `<button class="ui-btn-sm ${active ? '' : 'red'}" data-equip-w="${w.id}" ${active ? 'disabled' : ''}>${active ? 'Đang Dùng' : 'Trang Bị'}</button>` : (!isHeld ? `<button class="ui-btn-sm gold" data-vbc-hold="${slotKey}">Cầm tay</button>` : '')}
+          </div>
+          ${enhBlock}
+          ${levelStrip}
+          <details class="advanced-techniques">
+            <summary>Xem kỹ năng &amp; bí kíp (1–10)</summary>
+            <div style="margin:4px 0;display:flex;flex-wrap:wrap;gap:4px">
+              ${w.skills.map((s) => `<span class="tag-elem ${skillUnlocked(p,s,w.id)?'':'locked-technique'}" title="${s.desc||''} · ${s.cd}s · ${s.mp} MP ${skillRequirement(s)}">${pxImg(getUiIconUrl(s.pxIcon || 'sword'), 'xs')} ${s.name}${s.minRealm&&!skillUnlocked(p,s,w.id)?' 🔒':''}</span>`).join('')}
+            </div>
+            ${w.skills.slice(4).map((s,i)=>`<div class="technique-detail ${s.legend?'legend-detail':''}">${s.rank?`<span class="legend-rank-label rank-${s.legend}">${s.rank}</span>`:''}<b style="color:${w.color}">${i+5}. ${s.name}</b> · ${s.mp} MP · ${s.cd}s<div>${s.desc}</div><small>${skillUnlocked(p,s,w.id)?'Đã mở':'Khóa: '+skillRequirement(s)}</small></div>`).join('')}
+          </details>
+        </div>`;
+    };
+
+    const matChips = [
+      ['iron', 'Thiết', '#9ce8ff'],
+      ['sand', 'Sa', '#dda8ff'],
+      ['frontierSeal', 'Linh Ấn', '#87dcb1'],
+      ['heavenEssence', 'Tinh Hoa', '#ffd489'],
+      ['spiritCore', 'Hồn Hạch', '#a9abff'],
+      ['ascensionShard', 'Phi Thăng', '#ff8ec9']
+    ].map(([k, label, col]) => `<span class="vbc-mat-chip">${pxImg(getUiIconUrl(k), 'xs')} <small>${label}</small> <b style="color:${col}">${p.items?.[k] || 0}</b></span>`).join('');
+
+    bodyEl.innerHTML = `
+      <div class="vbc-top-bar">
+        <div class="vbc-curr-row">
+          <span class="curr-chip is-gold" title="Nguyên Bảo: ${Number(p.nguyenBao||0).toLocaleString('vi-VN')}"><img src="assets/ui/nguyen-bao.png" alt="" style="width:13px;height:13px;image-rendering:pixelated" /><b>${formatCompactNumber(p.nguyenBao||0)}</b> Nguyên Bảo</span>
+          <span class="curr-chip is-jade" title="Linh Ngọc: ${Number(p.jade||0).toLocaleString('vi-VN')}"><i class="curr-dot is-jade"></i><b>${formatCompactNumber(p.jade)}</b> Linh Ngọc</span>
+        </div>
+        <div class="vbc-mat-strip">${matChips}</div>
+        <div class="vbc-quick-actions">
+          <button type="button" class="ui-btn-sm gold" id="vbc-swap-hand">⇄ Đổi tay Song Binh</button>
+          <button type="button" class="ui-btn-sm red" id="vbc-salvage-wrong">♻ Rã nhanh khác hệ (${wrongItemsPreview.length})</button>
+        </div>
+      </div>
+
+      ${isAdmin ? `
+        <div class="vbc-admin-tabs">
+          <button type="button" class="ui-btn-sm ${weaponsTab === 'active' ? 'gold' : ''}" data-wtab="active">Song Binh Đang Dùng</button>
+          <button type="button" class="ui-btn-sm ${weaponsTab === 'codex' ? 'red' : ''}" data-wtab="codex">Kho 13 Binh Khí (Admin)</button>
+        </div>
+      ` : ''}
+
+      ${weaponsTab === 'active' ? `
+        <div class="vbc-pair-stack">
+          ${pairSlots.map((slot) => buildWeaponCard(WEAPONS[slot.weaponId] || WEAPONS.sword, { slotKey: slot.slotKey, isHeld: slot.isHeld, isCodex: false })).join('')}
+        </div>
+        <details class="dual-codex-details" style="margin-top:8px">
+          <summary>Gán kỹ năng Song Binh (10 ô · Chia đều 5–5)</summary>
+          ${dualLoadoutMarkup(p, (sk) => getSkillIconUrl(sk), bodyEl._dualFilterMode || 'all', getWeaponArtUrl)}
+        </details>
+      ` : `
+        <div class="vbc-pair-stack">
+          ${Object.values(WEAPONS).map((w) => buildWeaponCard(w, { isCodex: true })).join('')}
+        </div>
+      `}
+      ${FEATURE_TEST_ARENA ? skillPreviewMarkup(p.weaponId) : ''}
     `;
-    bindSkillPreview(bodyEl,p);
-    bindDualLoadout(bodyEl, p, {
-      icon: (sk) => getUiIconUrl(sk.pxIcon || 'sword'),
-      weaponArt: getWeaponArtUrl,
-      save: saveProfile,
-      onChange: onRefreshHud,
-      onAlert: (m) => world.onAlert?.(m)
+
+    if (FEATURE_TEST_ARENA) bindSkillPreview(bodyEl, p);
+    if (weaponsTab === 'active') {
+      bindDualLoadout(bodyEl, p, {
+        icon: (sk) => getUiIconUrl(sk.pxIcon || 'sword'),
+        weaponArt: getWeaponArtUrl,
+        save: saveProfile,
+        onChange: onRefreshHud,
+        onAlert: (m) => world.onAlert?.(m)
+      });
+    }
+    bodyEl.querySelectorAll('[data-wtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!isAdmin) return;
+        world._weaponsSubTab = btn.dataset.wtab === 'codex' ? 'codex' : 'active';
+        rerender();
+      });
+    });
+    bodyEl.querySelector('#vbc-swap-hand')?.addEventListener('click', () => {
+      const next = heldSlot === 'weapon2' ? 'weapon' : 'weapon2';
+      world.switchDualSlot(next);
+      saveProfile(p);
+      onRefreshHud?.();
+      rerender();
+    });
+    bodyEl.querySelector('#vbc-salvage-wrong')?.addEventListener('click', () => {
+      bodyEl.querySelector('#vbc-salvage-backdrop')?.remove();
+      const wrap = document.createElement('div');
+      wrap.id = 'vbc-salvage-backdrop';
+      wrap.className = 'gear-cmp-backdrop';
+      wrap.innerHTML = `
+        <div class="gear-cmp-popup is-single" role="dialog" aria-label="Rã nhanh vũ khí khác hệ">
+          <button type="button" class="gear-cmp-close" id="vsq-close" aria-label="Đóng">×</button>
+          <div class="gear-cmp-title">RÃ NHANH VŨ KHÍ KHÁC HỆ</div>
+          <div class="salvage-row">
+            <div><b>Vũ khí không thuộc Song Binh (${wrongItemsPreview.length} món)</b><small>Nhận dự kiến: <span class="salvage-gold-val">+${formatNumber(wrongGainPreview)} Nguyên Bảo</span></small></div>
+            <button type="button" class="ui-btn-sm red" id="vsq-run" ${wrongItemsPreview.length ? '' : 'disabled'}>Rã ngay</button>
+          </div>
+          <small style="display:block;margin-top:8px;color:#9eb9cc">Tự động giữ an toàn mọi trang bị đang <b>Khóa</b> và 2 hệ Song Binh hiện tại.</small>
+        </div>`;
+      bodyEl.appendChild(wrap);
+      const closePop = () => wrap.remove();
+      wrap.addEventListener('click', (ev) => { if (ev.target === wrap) closePop(); });
+      wrap.querySelector('#vsq-close')?.addEventListener('click', closePop);
+      wrap.querySelector('#vsq-run')?.addEventListener('click', () => {
+        const res = salvageWrongClassWeapons(p);
+        if (res.gain > 0) sound.playPickup();
+        const msg = res.gain > 0
+          ? `Đã rã ${res.count} vũ khí Khác hệ nhận +${formatNumber(res.gain)} Nguyên Bảo`
+          : 'Không có vũ khí Khác hệ chưa khóa trong túi';
+        world.onLootLog(msg);
+        world.onAlert?.(msg);
+        closePop();
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-vbc-hold]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        world.switchDualSlot(btn.dataset.vbcHold);
+        saveProfile(p);
+        onRefreshHud?.();
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-vbc-protect]').forEach((chk) => {
+      chk.addEventListener('change', (e) => {
+        const k = chk.dataset.vbcProtect === 'weapon2' ? '_enhProtectW2' : '_enhProtect';
+        world[k] = Boolean(e.target.checked);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-vbc-enh]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sk = btn.dataset.vbcEnh;
+        const pKey = sk === 'weapon2' ? '_enhProtectW2' : '_enhProtect';
+        const res = enhanceEquipped(p, sk, { protect: Boolean(world[pKey]) });
+        if (res.ok && res.success) sound.playBreakthrough();
+        else if (res.ok) sound.playPickup();
+        world.onLootLog(res.msg);
+        world.onAlert?.(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-vbc-enh5]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sk = btn.dataset.vbcEnh5;
+        const pKey = sk === 'weapon2' ? '_enhProtectW2' : '_enhProtect';
+        let okCnt = 0, tries = 0, lastMsg = '';
+        for (let i = 0; i < 5; i++) {
+          const r = enhanceEquipped(p, sk, { protect: Boolean(world[pKey]) });
+          if (!r.ok) { lastMsg = r.msg; break; }
+          tries++;
+          lastMsg = r.msg;
+          if (r.success) {
+            okCnt++;
+            if (r.newLevel % 10 === 0 || r.newLevel >= MAX_ENHANCE_LEVEL) break;
+          }
+        }
+        if (okCnt > 0) sound.playBreakthrough();
+        const summary = tries > 0 ? `Đập ${tries} lần (${okCnt} thành công): ${lastMsg}` : lastMsg;
+        world.onLootLog(summary);
+        world.onAlert?.(summary);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-vbc-ref]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = reforgeGear(p, btn.dataset.vbcRef);
+        if (res.ok) sound.playPickup();
+        world.onLootLog(res.msg);
+        world.onAlert?.(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelectorAll('[data-vbc-ins]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = inscribeGear(p, btn.dataset.vbcIns);
+        if (res.ok) sound.playPickup();
+        world.onLootLog(res.msg);
+        world.onAlert?.(res.msg);
+        rerender();
+      });
     });
     bodyEl.querySelectorAll('[data-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -437,6 +658,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     });
     bodyEl.querySelectorAll('[data-equip-w]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!isAdmin) return;
         world.switchWeapon(btn.dataset.equipW);
         rerender();
       });
@@ -444,6 +666,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     bodyEl.querySelectorAll('[data-wlv-weapon]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const wid = btn.dataset.wlvWeapon, lv = Number(btn.dataset.wlv);
+        if (!isAdmin && !dualIdsSet.has(wid)) return;
         if (setActiveWeaponLevel(p, wid, lv)) {
           saveProfile(p);
           const info = getWeaponLevelInfo(lv);
@@ -453,10 +676,12 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         }
       });
     });
-    bodyEl.querySelectorAll('[data-forge-weapon]').forEach(btn=>btn.addEventListener('click',()=>{
-      const result=forgeWeaponLevel(p,btn.dataset.forgeWeapon);
+    bodyEl.querySelectorAll('[data-forge-weapon]').forEach((btn) => btn.addEventListener('click', () => {
+      const wid = btn.dataset.forgeWeapon;
+      if (!isAdmin && !dualIdsSet.has(wid)) return;
+      const result = forgeWeaponLevel(p, wid);
       world.onLootLog(result.msg);
-      if(result.ok){saveProfile(p);sound.playBreakthrough();world.onAlert(result.msg);onRefreshHud?.();}
+      if (result.ok) { saveProfile(p); sound.playBreakthrough(); world.onAlert(result.msg); onRefreshHud?.(); }
       rerender();
     }));
     return;
