@@ -11,7 +11,13 @@ export const GEMINI_SKILL_ICON_WEAPONS = new Set([
   'staff',
   'bow',
   'spear',
-  'umbrella'
+  'umbrella',
+  'brush',
+  'scythe',
+  'fist',
+  'fan',
+  'zither',
+  'claw'
 ]);
 
 export function getSkillIconUrl(skill, weaponId = null) {

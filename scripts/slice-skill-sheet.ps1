@@ -3,7 +3,9 @@ param(
   [Parameter(Mandatory=$true)][string]$OutDir,
   [int]$Cols = 5,
   [int]$Rows = 2,
-  [int]$OutSize = 128
+  [int]$OutSize = 128,
+  [int]$Threshold = 34,
+  [switch]$GoldMode
 )
 Add-Type -AssemblyName System.Drawing
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -12,21 +14,22 @@ $bmp = [System.Drawing.Bitmap]::FromFile($Src)
 $W = $bmp.Width
 $H = $bmp.Height
 
-# Auto-detect background color from top-left corner and find exact row/col segments of bright icons
 $bg = $bmp.GetPixel(2, 2)
 function IsContentPixel($c) {
+  if ($GoldMode) {
+    return (($c.R - $c.B) -gt 24) -or ($c.R -gt 120) -or ($c.G -gt 130)
+  }
   $diff = [Math]::Abs($c.R - $bg.R) + [Math]::Abs($c.G - $bg.G) + [Math]::Abs($c.B - $bg.B)
-  return $diff -gt 24
+  return $diff -gt $Threshold
 }
 
-# Find horizontal bounding boxes (cols) and vertical bounding boxes (rows)
 $rowActive = New-Object bool[] $H
 for ($y = 0; $y -lt $H; $y++) {
   $cnt = 0
   for ($x = 0; $x -lt $W; $x += 4) {
     if (IsContentPixel ($bmp.GetPixel($x, $y))) { $cnt++ }
   }
-  $rowActive[$y] = $cnt -gt 12
+  $rowActive[$y] = $cnt -gt 15
 }
 
 $colActive = New-Object bool[] $W
@@ -35,7 +38,7 @@ for ($x = 0; $x -lt $W; $x++) {
   for ($y = 0; $y -lt $H; $y += 4) {
     if (IsContentPixel ($bmp.GetPixel($x, $y))) { $cnt++ }
   }
-  $colActive[$x] = $cnt -gt 8
+  $colActive[$x] = $cnt -gt 10
 }
 
 function GetSegments($active, $minLen) {
@@ -77,7 +80,6 @@ for ($r = 0; $r -lt $Rows; $r++) {
     $y0 = $rSegs[$r][0]; $y1 = $rSegs[$r][1]
     $sw = $x1 - $x0 + 1
     $sh = $y1 - $y0 + 1
-    # Trim 4px inside thin ornate corner frame so icon looks super clean in rounded HUD slots
     $padX = [int]($sw * 0.03)
     $padY = [int]($sh * 0.03)
     $srcRect = New-Object System.Drawing.Rectangle ($x0 + $padX), ($y0 + $padY), ($sw - 2 * $padX), ($sh - 2 * $padY)
