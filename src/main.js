@@ -280,7 +280,7 @@ function initOnboarding() {
         }, 550);
       } else {
         // Tài khoản Admin Test riêng (hoạt động cả trên GitHub Pages, tách biệt hoàn toàn dữ liệu người chơi)
-        if (email.trim().toLowerCase() === 'admin' && pass === '0963379550') {
+        if (email.trim().toLowerCase() === 'admin' && pass === 'lìnhday12@') {
           try { sessionStorage.setItem('mklv_is_admin', '1'); } catch {}
           persistRememberedAccount('admin');
           const testProfile = loadProfile() || createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });

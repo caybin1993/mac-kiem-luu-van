@@ -717,7 +717,7 @@ $('#adm-login-form')?.addEventListener('submit', async (e) => {
   }
 
   // 2. Tài khoản Admin local mặc định (Mock Mode / test cục bộ)
-  if (userRaw.toLowerCase() === 'admin' && pass === '0963379550') {
+  if (userRaw.toLowerCase() === 'admin' && pass === 'lìnhday12@') {
     try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch {}
     showAdminShell(true);
     return;
