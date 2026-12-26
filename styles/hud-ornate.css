@@ -784,13 +784,13 @@
   #phone-shell[data-display="landscape"] #game-screen .hud-top-right {
     flex: 0 0 176px !important;
     width: 176px !important;
-    height: 108px !important;
+    height: 128px !important;
   }
   #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .minimap-frame {
-    height: 108px !important;
+    height: 128px !important;
   }
   #phone-shell[data-display="landscape"] #game-screen .hud-top-right #mini-canvas {
-    height: 86px !important;
+    height: 104px !important;
   }
   #phone-shell[data-display="landscape"] #game-screen .quest-banner-row {
     max-width: 560px !important;
@@ -850,7 +850,7 @@
 }
 /* Definite row height prevents intrinsic canvas size from expanding the HUD. */
 #phone-shell:not([data-display="landscape"]) #game-screen .hud-top-row.hud-top-v4 {
-  height: clamp(106px, 25cqw, 120px);
+  height: clamp(114px, 27cqw, 130px);
   min-height: 0;
   grid-template-rows: minmax(0, 1fr);
 }
@@ -877,17 +877,43 @@
   height: 100%;
   object-fit: contain;
 }
-/* Compact explicit landscape layout: top row remains a pair of short cards. */
+/* Compact explicit landscape layout: top row remains a pair of crisp aligned cards. */
 @media (min-width: 720px) {
   #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .char-hud-card {
-    height: 108px !important;
+    height: 128px !important;
+    min-height: 128px !important;
+    grid-template-rows: minmax(0, 1fr) auto !important;
+    row-gap: 4px !important;
+    align-content: stretch !important;
+    overflow: hidden !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .char-hud-card .hud-info-col {
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    gap: 2px !important;
   }
   #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .hud-vitals {
-    gap: 2px;
-    justify-content: space-evenly;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+    justify-content: center !important;
+    margin: 0 !important;
   }
+  #phone-shell[data-display="landscape"] #game-screen .hud-vitals .bar-wrap,
   #phone-shell[data-display="landscape"] #game-screen .hud-vitals .bar-wrap.xp-bar {
-    height: 13px;
+    height: 13px !important;
+    min-height: 13px !important;
+    line-height: 13px !important;
+    margin: 0 !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .char-hud-card .realm-badge {
+    position: relative !important;
+    z-index: 2 !important;
+    margin: 0 !important;
+    padding: 3px 6px !important;
+    line-height: 1.2 !important;
   }
 }
 @media (max-width: 719px) {
