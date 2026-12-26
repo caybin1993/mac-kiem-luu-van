@@ -23,7 +23,7 @@ import { renderWorldChatModal, renderPlayerInspectModal } from './social.js';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
   fetchLeaderboard, fetchPinnedChat, fetchWorldChatV2, sendWorldChatV2,
-  CHECKIN_REWARDS as ONLINE_CHECKIN_REWARDS, ONLINE_GIFT_TIERS, canClaimCheckin, claimCheckin,
+  CHECKIN_REWARDS as ONLINE_CHECKIN_REWARDS, ONLINE_GIFT_TIERS, canClaimCheckin, claimCheckin as claimOnlineCheckin,
   claimOnlineGift, ensureOnlineState
 } from './onlineFeatures.js';
 import { getWorldBossState, getSortedDamageBoard, attackWorldBoss } from './worldBoss.js';
@@ -2105,7 +2105,7 @@ function renderWelfareModal({ world, bodyEl, titleEl, onRefreshHud }) {
       </div>`;
     bodyEl.querySelectorAll('[data-wf]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.wf; draw(); }));
     bodyEl.querySelector('#wf-checkin-btn')?.addEventListener('click', () => {
-      const res = claimCheckin(p);
+      const res = claimOnlineCheckin(p);
       onRefreshHud?.();
       draw(res.msg);
     });
