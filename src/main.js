@@ -14,7 +14,7 @@ import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226f';
+import { renderModalContent } from './modals.js?v=20261226g';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
 import { fetchPublishedGameOps } from './firebaseService.js';
@@ -764,14 +764,17 @@ function startGame(profile) {
             angle: world.player._lastAtkAngle,
             kind: world.player._lastAtkKind,
             name: world.player._lastSkillName,
-            radius: world.player._lastSkillRadius
+            radius: world.player._lastSkillRadius,
+            weaponId: world.profile.weaponId,
+            slotIdx: world.player._lastSkillSlot,
+            skillId: world.player._lastSkillId
           });
         }
         // Nội suy mượt (Lerp) vị trí bạn bè theo dt thật
         updateRemotePositions(dt);
         world.rtdbPositions = getRemotePlayers();
-        // Đồng bộ metadata hồ sơ lên Firestore thưa (~4.5s hoặc khi đổi vũ khí/tấn công)
-        const metaKey = `${world.zone.id}:${world.profile.weaponId}:${world.profile.robe}:${world.player._lastAtkAt || 0}`;
+        // Đồng bộ metadata hồ sơ (gồm Phi Kiếm, Vũ Dực, cấp vũ khí) khi thay đổi hoặc mỗi ~4.5s
+        const metaKey = `${world.zone.id}:${world.profile.weaponId}:${world.profile.robe}:${world.profile.mounts?.equipped}:${world.profile.mounts?.mounted}:${world.profile.wings?.equipped}:${world.profile.wings?.levels?.[world.profile.wings?.equipped]||1}:${world.player._lastAtkAt || 0}`;
         if (now >= nextPresenceAt || metaKey !== lastMetaKey) {
           lastMetaKey = metaKey;
           syncOnlinePresence(world).catch(() => {});

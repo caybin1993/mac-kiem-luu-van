@@ -147,7 +147,10 @@ function upsertRemoteFx(playerId, data) {
     angle: Number.isFinite(data.a) ? data.a : 0,
     kind: data.k === 's' ? 'skill' : 'basic',
     name: typeof data.n === 'string' ? data.n : '',
-    radius: Number.isFinite(data.r) ? data.r : 72
+    radius: Number.isFinite(data.r) ? data.r : 72,
+    weaponId: typeof data.w === 'string' ? data.w : '',
+    slotIdx: Number.isFinite(data.s) ? data.s : 0,
+    skillId: typeof data.sk === 'string' ? data.sk : ''
   };
 }
 
@@ -273,7 +276,10 @@ export function sendSkillFx(fx) {
     a: Number.isFinite(fx.angle) ? Number(fx.angle.toFixed(2)) : 0,
     k: fx.kind === 'skill' ? 's' : 'b',
     n: String(fx.name || '').slice(0, 32),
-    r: Math.round(fx.radius || 72)
+    r: Math.round(fx.radius || 72),
+    w: String(fx.weaponId || ''),
+    s: Number.isFinite(fx.slotIdx) ? fx.slotIdx : 0,
+    sk: String(fx.skillId || '')
   }).catch(() => {});
   return true;
 }
@@ -335,7 +341,10 @@ export function getRemotePlayers() {
       _fxAngle: r.fx?.angle,
       _fxKind: r.fx?.kind || '',
       _fxName: r.fx?.name || '',
-      _fxRadius: r.fx?.radius || 0
+      _fxRadius: r.fx?.radius || 0,
+      _fxWeapon: r.fx?.weaponId || '',
+      _fxSlot: r.fx?.slotIdx ?? 0,
+      _fxSkillId: r.fx?.skillId || ''
     });
   }
   return out;

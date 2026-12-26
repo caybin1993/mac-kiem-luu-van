@@ -1458,6 +1458,8 @@ export class GameWorld {
     this.player._lastSkillName = skill.name || '';
     this.player._lastSkillRadius = skill.radius || 90;
     this.player._lastSkillElem = st.weapon.elem || '';
+    this.player._lastSkillId = skill.id || '';
+    this.player._lastSkillSlot = slotIdx >= 0 ? slotIdx : 0;
     this.emitMountedFlightTrail(ang,380,true,true);
     this.emitWingPulse('ultimate',ang);
 
@@ -2969,7 +2971,24 @@ export class GameWorld {
           const kind = op._fxKind || op.lastAtkKind || 'basic';
           const sName = op._fxName || op.lastSkillName || '';
           const sRad = op._fxRadius || op.lastSkillRadius || 72;
+          const sWepId = op._fxWeapon || op.weaponId || 'sword';
+          const sSlot = Number.isFinite(op._fxSlot) ? op._fxSlot : (Number.isFinite(op.lastSkillSlot) ? op.lastSkillSlot : 0);
+          const sSkillId = op._fxSkillId || op.lastSkillId || '';
           if (kind === 'skill') {
+            // Phát ĐÚNG VFX chiêu thức gốc (gồm cả 8/8 Gemini VFX flipbook) ở vị trí người chơi khác
+            const wDef = WEAPONS[sWepId] || WEAPONS.sword;
+            const skDef = (wDef?.skills || []).find((s) => s.id === sSkillId) || (wDef?.skills || [])[sSlot] || {
+              id: sSkillId || 'remote_sk',
+              name: sName,
+              color: col,
+              radius: sRad,
+              type: 'aoe'
+            };
+            try {
+              const fakeTarget = { x: drawX + Math.cos(ang) * Math.min(110, sRad * 0.7), y: drawY + Math.sin(ang) * Math.min(110, sRad * 0.7) };
+              const fakeCaster = { player: { x: drawX, y: drawY }, time: this.time };
+              enqueueSkillVfx(this, skillVfxForCast(fakeCaster, wDef, skDef, sSlot, fakeTarget, ang));
+            } catch {}
             this.effects.push({
               type: 'impact',
               x: drawX,
@@ -2980,22 +2999,6 @@ export class GameWorld {
               maxLife: 0.52
             });
             this.spawnRing(drawX, drawY - 4, col, Math.min(82, Math.max(40, sRad * 0.5)));
-            this.spawnCrescent(drawX + Math.cos(ang) * 32, drawY - 8 + Math.sin(ang) * 32, ang, col, 46);
-            this.spawnBurstShards(drawX + Math.cos(ang) * 26, drawY - 8 + Math.sin(ang) * 26, col, 10, ang, 1.8);
-            this.projectiles.push({
-              visualOnly: true,
-              weaponId: op.weaponId || 'sword',
-              x: drawX + Math.cos(ang) * 16,
-              y: drawY - 10 + Math.sin(ang) * 12,
-              vx: Math.cos(ang) * 380,
-              vy: Math.sin(ang) * 380,
-              speed: 380,
-              dmg: 0,
-              color: col,
-              radius: 8,
-              angle: ang,
-              life: 0.42
-            });
             if (sName) this.spawnText(drawX, drawY - 56, sName, col, true);
           } else {
             this.spawnCrescent(drawX + Math.cos(ang) * 28, drawY - 8 + Math.sin(ang) * 28, ang, col, 32);
@@ -3016,18 +3019,25 @@ export class GameWorld {
               ctx.stroke();
               ctx.restore();
             }
-            // Làm tròn tọa độ pixel (drawX, drawY) để sprite 16-bit không bị nhòe hoặc rung viền
+            // Làm tròn tọa độ pixel (drawX, drawY) và hiển thị đầy đủ Phi Kiếm + Vũ Dực của người chơi khác
             drawCharacterSprite(ctx, drawX, drawY, {
               gender: op.gender || 'female',
               hat: op.hat || 'bamboo',
               robe: op.robe || 'jade',
               weapon: op.weaponId || 'sword',
+              weaponLevel: op.weaponLevel || 1,
+              enhanceLv: op.enhanceLv || 0,
               showWeapon: true,
               dirMode,
               aimAngle: facing >= 0 ? 0 : Math.PI,
               walkPhase,
               atkAnim: attacking ? Math.abs(Math.sin(this.time * 10)) : 0,
               facing,
+              mountId: op.mounted ? (op.mountId || null) : null,
+              mountLv: op.mountLv || 1,
+              wingId: op.wingId || null,
+              wingLv: op.wingLv || 1,
+              wingAction: { dash: false, ultimate: attacking },
               scale: 1.95
             });
             fieldLabels.push({ kind: 'npc', text: attacking ? `⚔ ${op.name}` : `👤 ${op.name}`, x: drawX, y: drawY - 40, color: attacking ? '#ffd466' : '#7ef0ff', priority: 60 });

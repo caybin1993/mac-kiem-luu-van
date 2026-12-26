@@ -390,6 +390,13 @@ export async function syncOnlinePresence(world) {
       robe: p.robe || 'jade',
       weaponId: p.weaponId || 'sword',
       weapon2: p.dualWeapons?.[1] || 'blade',
+      weaponLevel: p.weaponLevels?.[p.weaponId]?.active || 1,
+      enhanceLv: p.slotEnhance?.[p.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon'] || 0,
+      mountId: p.mounts?.equipped || null,
+      mountLv: p.mounts?.equipped ? (p.mounts.levels?.[p.mounts.equipped] || 1) : 1,
+      mounted: Boolean(p.mounts?.equipped && p.mounts?.mounted),
+      wingId: p.wings?.equipped || null,
+      wingLv: p.wings?.equipped ? (p.wings.levels?.[p.wings.equipped] || 1) : 1,
       realmName: st.realm?.name || '',
       cp: st.cp || 0,
       maxHp: st.maxHp || 1000,
@@ -402,6 +409,8 @@ export async function syncOnlinePresence(world) {
       lastSkillName: world.player._lastSkillName || '',
       lastSkillRadius: world.player._lastSkillRadius || 72,
       lastSkillElem: world.player._lastSkillElem || '',
+      lastSkillId: world.player._lastSkillId || '',
+      lastSkillSlot: Number.isFinite(world.player._lastSkillSlot) ? world.player._lastSkillSlot : 0,
       eqSummary,
       updatedAt: Date.now()
     }, { merge: true });
