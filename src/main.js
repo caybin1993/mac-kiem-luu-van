@@ -7,13 +7,14 @@ import { getSkillIconUrl } from './skillIcons.js';
 import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession } from './firebaseService.js';
 import { isRtdbConfigured } from './firebaseConfig.js';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
+import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { signed, formatNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226d';
+import { renderModalContent } from './modals.js?v=20261226e';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
 import { fetchPublishedGameOps } from './firebaseService.js';
@@ -677,6 +678,7 @@ function startGame(profile) {
   claimActiveSession().then((sid) => {
     if (!sid) return;
     watchActiveSession(async () => {
+      try { leaveMobRoom(); } catch {}
       try { await leaveRoom(); } catch {}
       try { await logoutAccount(); } catch {}
       alert('Tài khoản của bạn đã có người đăng nhập ở thiết bị khác!');
@@ -736,6 +738,11 @@ function startGame(profile) {
             dir: world.player.dirMode || 'down',
             anim: 'idle'
           }).catch(() => {});
+          // Đồng bộ quái vật dùng chung & chia EXP/Loot Tổ Đội khi hạ Boss
+          joinMobRoom(subscribedZoneId, {
+            onEnemyUpdate: (data) => world?.applyRemoteEnemyUpdate?.(data),
+            onBossDrop: (drop) => world?.applyPartyBossDrop?.(drop)
+          }).catch(() => {});
           // Giữ Firestore chỉ để đọc/ghi metadata hồ sơ & trang bị (phục vụ Inspect / Kết bạn)
           subscribeOnlinePlayersInZone(subscribedZoneId, (list) => {
             if (world) world.otherPlayers = list;
@@ -775,6 +782,7 @@ function startGame(profile) {
         subscribedZoneId = null;
         world.rtdbPositions = [];
         leaveRoom().catch(() => {});
+        leaveMobRoom();
       }
     } else {
       // 2. Dự phòng khi chưa điền databaseURL: dùng cơ chế Firestore cũ để không bị gián đoạn

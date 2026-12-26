@@ -1,0 +1,38 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$roomId": {
+        "positions": {
+          ".read": "auth != null",
+          "$playerId": {
+            ".write": "auth != null && auth.uid == $playerId",
+            ".validate": "newData.hasChildren(['x', 'y', 'dir', 'anim']) && newData.child('x').isNumber() && newData.child('y').isNumber()"
+          }
+        },
+        "fx": {
+          ".read": "auth != null",
+          "$playerId": {
+            ".write": "auth != null && auth.uid == $playerId",
+            ".validate": "newData.hasChildren(['at', 'c', 'a', 'k']) && newData.child('at').isNumber()"
+          }
+        },
+        "enemies": {
+          ".read": "auth != null",
+          "$enemyId": {
+            ".write": "auth != null",
+            ".validate": "newData.hasChildren(['hp', 'maxHp', 'dead', 'at']) && newData.child('hp').isNumber() && newData.child('maxHp').isNumber() && newData.child('dead').isBoolean()"
+          }
+        },
+        "bossDrops": {
+          ".read": "auth != null",
+          "$dropId": {
+            ".write": "auth != null",
+            ".validate": "newData.hasChildren(['bossName', 'xp', 'jade', 'byUid', 'at']) && newData.child('xp').isNumber() && newData.child('jade').isNumber()"
+          }
+        }
+      }
+    }
+  }
+}

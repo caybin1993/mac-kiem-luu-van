@@ -23,6 +23,7 @@ import { getLinhLoCocFrame } from './linhLoCocSheets.js';
 import { getDawnSealFrame } from './dawnSealSheets.js';
 import { getGlassTideFrame } from './glassTideSheets.js';
 import { getEmberBellFrame } from './emberBellSheets.js';
+import { syncEnemyState, publishBossDrop } from './rtdbMobs.js';
 import { getVoidInkFrame } from './voidInkSheets.js';
 import { getOriginPrismFrame } from './originPrismSheets.js';
 import { getGardenMapImage, drawGardenMap, handleGardenClick, loadGardenAssets, processGardenGrowth, GARDEN_OBSTACLES } from './garden.js';
@@ -673,6 +674,61 @@ export class GameWorld {
     this.trial = { mode: 'worldboss', timer: 120, tidalTimer: 6.5, ring: null };
     this.onAlert('YÊU VƯƠNG THẾ GIỚI: Phụ Giang Huyền Ngoan xuất thế! Né sóng thủy triều bằng Đạp Vân!');
     this.onHudSync();
+  }
+
+  // Áp dụng sát thương / cái chết / hồi sinh quái dùng chung từ người chơi khác
+  applyRemoteEnemyUpdate(data) {
+    if (!data || data.id == null) return;
+    const e = this.enemies.find((m) => String(m.id) === String(data.id));
+    if (!e) return;
+    if (data.dead) {
+      if (!e.dead) {
+        e.hp = 0;
+        e.dead = true;
+        e.deathAnim = 0.65;
+        e.cast = null;
+        e.respawn = this.trial ? 9999 : e.boss ? 14 : 3.2;
+        this.spawnBurstShards(e.x, e.y - 10, '#8bf7eb', 6, 0, Math.PI * 2);
+      }
+      return;
+    }
+    if (e.dead && !data.dead) {
+      e.dead = false;
+      e.hp = Math.min(e.maxHp, data.hp || e.maxHp);
+      e.x = e.homeX;
+      e.y = e.homeY;
+      e.phase = 1;
+      e.cast = null;
+      return;
+    }
+    if (Number.isFinite(data.hp) && data.hp < e.hp) {
+      e.hp = Math.max(0, Math.round(data.hp));
+      e.hitFlash = 0.14;
+    }
+  }
+
+  // Nhận chia thưởng EXP + Linh Ngọc + nguyên liệu khi đồng đội cùng Tổ Đội hạ Boss
+  applyPartyBossDrop(drop) {
+    if (!drop) return;
+    const xp = Math.max(0, Math.round(drop.xp || 0));
+    const jade = Math.max(0, Math.round(drop.jade || 0));
+    if (xp > 0) this.profile.xp = (this.profile.xp || 0) + xp;
+    if (jade > 0) this.profile.jade = (this.profile.jade || 0) + jade;
+    if (drop.itemId && drop.amount > 0) {
+      this.profile.items = this.profile.items || {};
+      this.profile.items[drop.itemId] = (this.profile.items[drop.itemId] || 0) + Math.round(drop.amount);
+    }
+    saveProfile(this.profile);
+    sound.playPickup();
+    const parts = [];
+    if (xp > 0) parts.push(`+${formatNumber(xp)} Tu Vi`);
+    if (jade > 0) parts.push(`+${formatNumber(jade)} Ngọc`);
+    if (drop.itemId && drop.amount > 0) parts.push(`+${drop.amount} ${FORGE_MATERIALS[drop.itemId]?.name || drop.itemId}`);
+    const msg = `Tổ đội chia thưởng ${drop.bossName} (${drop.byName}): ${parts.join(', ')}`;
+    this.spawnText(this.player.x, this.player.y - 54, `Tổ đội +${formatNumber(xp)} Tu Vi`, '#ffd95e', true);
+    this.onLootLog?.(msg);
+    this.onAlert?.(msg);
+    this.onHudSync?.();
   }
 
   returnToVillage() {
@@ -1674,12 +1730,18 @@ export class GameWorld {
       isCrit
     );
 
+    if (e.hp > 0 && !this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
+      syncEnemyState(e, { force: false });
+    }
     if (e.hp <= 0) {
       e.hp = 0;
       e.dead = true;
       e.deathAnim = .7;
       e.cast = null;
       e.respawn = this.trial ? 9999 : e.boss ? 14 : 3.2;
+      if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
+        syncEnemyState(e, { force: true });
+      }
       this.profile.kills += 1;
       if(!this.trial&&!this.arenaMatch) {
         const discovery=recordChronicleKill(this.profile,this.zone,e,Date.now(),st.cp);
@@ -1698,6 +1760,19 @@ export class GameWorld {
       sound.playPickup();
       this.spawnBurstShards(e.x, e.y - 10, '#8bf7eb', 8, 0, Math.PI * 2);
       this.spawnText(e.x, e.y - 42, `+${formatNumber(xpReward)} Tu Vi`, '#8bf7eb');
+      // Chia EXP & Linh Ngọc/nguyên liệu Boss cho thành viên Tổ Đội cùng map
+      if (e.boss && !this.trial && !this.arenaMatch && !this.zone.instance && !this.zone.safe) {
+        const forgeMap = forgeBossRewards(this.zone);
+        const firstForgeEntry = Object.entries(forgeMap)[0];
+        publishBossDrop({
+          bossName: e.name,
+          xp: xpReward,
+          jade: Math.round((e.jade || 0) * rates.jade),
+          itemId: firstForgeEntry ? firstForgeEntry[0] : '',
+          amount: firstForgeEntry ? firstForgeEntry[1] : 0,
+          byName: this.profile.name || 'Đạo Hữu'
+        });
+      }
 
       // Spawn physical bouncing loot drops on the ground!
       const dropBonus = (this.getCurrentWeather && this.getCurrentWeather().dropBonus) || 0;
@@ -2287,6 +2362,9 @@ export class GameWorld {
         if (e.respawn <= 0) {
           e.dead=false; e.hp=e.maxHp; e.x=e.homeX; e.y=e.homeY; e.phase=1; e.cast=null;
           e.atkCd=.5; e.attackAnim=0; e.hitFlash=0;
+          if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
+            syncEnemyState(e, { force: true });
+          }
         }
         return;
       }
