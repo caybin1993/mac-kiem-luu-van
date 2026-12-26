@@ -1,5 +1,5 @@
 import {formatNumber} from './progressionFeedback.js';
-import {invokeOnlineGame} from './firebaseService.js?v=20261226r';
+import {invokeOnlineGame} from './firebaseService.js?v=20261227a';
 const GOODS={spiritToken:'Linh Tín',jadeShard:'Ngọc Tủy',emberSeal:'Viêm Ấn'};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function renderOnlineHub({world,bodyEl,titleEl}){

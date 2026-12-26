@@ -6,7 +6,7 @@ import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProf
 import { formatNumber } from './progressionFeedback.js';
 import { WEAPONS, REALMS } from './data.js';
 import { normalizeOps } from './gameOps.js';
-import { withConnectionTimeout, isConnectionFailure } from './connectionGuard.js';
+import { withConnectionTimeout, isConnectionFailure, isQuotaFailure, sessionFailureMessage, createWriteGate, CLOUD_PRESENCE_MS, CLOUD_PRESENCE_TTL_MS, CLOUD_AUTOSAVE_MS } from './connectionGuard.js?v=20261227a';
 
 const FB_VER = '10.12.5';
 const LOCAL_FRIENDS_KEY = 'mklv_local_friends_v1';
@@ -17,6 +17,10 @@ let _currentUser = null;
 let _sessionId = null;
 let _unsubSession = null;
 let _claimedUid = null;
+let _sessionError = null;
+const presenceGate = createWriteGate(CLOUD_PRESENCE_MS);
+const autosaveGate = createWriteGate(CLOUD_AUTOSAVE_MS);
+export function getSessionClaimFailure(){return sessionFailureMessage(_sessionError);}
 
 function getOrCreateSessionId() {
   if (!_sessionId) {
@@ -28,6 +32,7 @@ function getOrCreateSessionId() {
 }
 
 export async function claimActiveSession() {
+  _sessionError = null;
   if (!isFirebaseConfigured() || isAdminPanelAllowed()) return null;
   const sdk = await initFirebase();
   const u = sdk?.auth?.currentUser;
@@ -44,7 +49,8 @@ export async function claimActiveSession() {
     },{maxAttempts:1}),7000,'Máy chủ phiên đăng nhập');
     _claimedUid=u.uid;
     return sid;
-  } catch {
+  } catch (err) {
+    _sessionError = err;
     return null;
   }
 }
@@ -228,6 +234,7 @@ export async function loginAccount(email, password) {
       const cred = await withConnectionTimeout(sdk.authMod.signInWithEmailAndPassword(sdk.auth, normalized, password),12000,'Đăng nhập Firebase');
       _currentUser = cred.user;
       _claimedUid=null;
+      presenceGate.reset(); autosaveGate.reset();
       return { ok: true, msg: 'Đăng nhập thành công!', user: cred.user };
     } catch (err) {
       return { ok: false, msg: friendlyAuthError(err) };
@@ -251,6 +258,7 @@ export async function logoutAccount() {
   }
   _currentUser = null;
   _claimedUid = null;
+  presenceGate.reset(); autosaveGate.reset();
   try { localStorage.removeItem(LOCAL_ACC_KEY); sessionStorage.removeItem('mklv_is_admin'); } catch {}
   return { ok: true, msg: 'Đã đăng xuất.' };
 }
@@ -260,7 +268,9 @@ let cloudBusy = false;
 export async function saveCloudProfile(profile, { auto = false } = {}) {
   if (!profile || isAdminPanelAllowed()) return { ok: false, msg: 'Bản thử nghiệm Admin không được ghi Cloud.' };
   if (cloudBusy) return { ok: false, msg: 'Đang đồng bộ, vui lòng chờ.' };
+  if (auto && !autosaveGate.begin()) return {ok:true,skipped:true,msg:'Đã lưu cục bộ, chờ chu kỳ đồng bộ Cloud.'};
   cloudBusy = true;
+  let cloudError;
   try {
     const sdk = await initFirebase();
     const uid = sdk?.auth?.currentUser?.uid;
@@ -287,8 +297,8 @@ export async function saveCloudProfile(profile, { auto = false } = {}) {
     profile.cloudOwnerUid=uid; profile.cloudRevision=next; saveProfile(profile);
     profile.cloudLastSyncedAt=Date.now();saveProfile(profile);
     return { ok:true, msg:'Đã đồng bộ save lên Cloud.' };
-  } catch(err){return {ok:false,msg:err?.message||'Lưu Cloud thất bại.'};}
-  finally{cloudBusy=false;}
+  } catch(err){cloudError=err;return {ok:false,msg:isQuotaFailure(err)?sessionFailureMessage(err):(err?.message||'Lưu Cloud thất bại.')};}
+  finally{cloudBusy=false;if(auto)autosaveGate.end(cloudError);}
 }
 export async function loadCloudProfile() {
   if (isAdminPanelAllowed()) return {ok:false,msg:'Chế độ Admin cục bộ không tải Cloud.'};
@@ -405,7 +415,7 @@ export async function syncOnlinePresence(world) {
   const u = sdk?.auth?.currentUser;
   if (!sdk || !u) return false;
   const p = world.profile;
-  if(p.cloudOwnerUid && p.cloudOwnerUid!==u.uid)return false;
+  if(p.cloudOwnerUid!==u.uid || _claimedUid!==u.uid)return false;
   const st = computeStats(p);
   const code = ensureLocalFriendCode(p);
   const eqSummary = {};
@@ -419,6 +429,8 @@ export async function syncOnlinePresence(world) {
       enh: p.slotEnhance?.[slot] || 0
     };
   }
+  if(!presenceGate.begin())return false;
+  let presenceError;
   try {
     await sdk.dbMod.setDoc(sdk.dbMod.doc(sdk.db, 'onlinePlayers', u.uid), {
       uid: u.uid,
@@ -461,9 +473,10 @@ export async function syncOnlinePresence(world) {
       updatedAt: Date.now()
     }, { merge: true });
     return true;
-  } catch {
+  } catch (err) {
+    presenceError=err;
     return false;
-  }
+  } finally { presenceGate.end(presenceError); }
 }
 
 // ===== World Chat & Direct Friend Helpers =====
@@ -593,7 +606,7 @@ export async function fetchOnlinePlayersInZone(zoneId) {
       sdk.dbMod.where('zoneId', '==', zoneId)
     );
     const snap = await sdk.dbMod.getDocs(q);
-    const cutoff = Date.now() - 35000;
+    const cutoff = Date.now() - CLOUD_PRESENCE_TTL_MS;
     return snap.docs
       .map((d) => d.data())
       .filter((row) => row && row.uid !== u.uid && (row.updatedAt || 0) >= cutoff);
@@ -617,7 +630,7 @@ export async function subscribeOnlinePlayersInZone(zoneId, onUpdate) {
     sdk.dbMod.where('zoneId', '==', zoneId)
   );
   _unsubPresence = sdk.dbMod.onSnapshot(q, (snap) => {
-    const cutoff = Date.now() - 35000;
+    const cutoff = Date.now() - CLOUD_PRESENCE_TTL_MS;
     const list = snap.docs
       .map((d) => d.data())
       .filter((row) => row && row.uid !== u.uid && (row.updatedAt || 0) >= cutoff);

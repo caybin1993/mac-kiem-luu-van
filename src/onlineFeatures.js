@@ -341,7 +341,8 @@ export async function fetchWorldChatV2(limitCount = 50) {
   const sdk = await getFs();
   if (sdk && sdk.auth.currentUser) {
     try {
-      const snap = await sdk.dbMod.getDocs(sdk.dbMod.collection(sdk.db, 'world_chat'));
+      const count = Math.max(1, Math.min(100, Math.ceil(Number(limitCount) || 50)));
+      const snap = await sdk.dbMod.getDocs(sdk.dbMod.query(sdk.dbMod.collection(sdk.db, 'world_chat'), sdk.dbMod.orderBy('ts', 'desc'), sdk.dbMod.limit(Math.min(200, count * 2))));
       const rows = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
         .filter((m) => !m.deleted);

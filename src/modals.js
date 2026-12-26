@@ -1,4 +1,4 @@
-import { renderOnlineHub } from './onlineHub.js';
+import { renderOnlineHub } from './onlineHub.js?v=20261227a';
 import { renderChronicleModal } from './chronicleUI.js';
 import { renderInheritancePanel } from './inheritanceUI.js';
 import { evolvedSkill, branchDetail } from './inheritance.js';
@@ -20,14 +20,14 @@ import { renderGardenModal } from './garden.js';
 import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal } from './npcSideQuests.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
-import { renderFriendsModal } from './firebaseService.js?v=20261226r';
-import { renderWorldChatModal, renderPlayerInspectModal } from './social.js';
+import { renderFriendsModal } from './firebaseService.js?v=20261227a';
+import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261227a';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
   fetchLeaderboard, fetchPinnedChat, fetchWorldChatV2, sendWorldChatV2,
   CHECKIN_REWARDS as ONLINE_CHECKIN_REWARDS, ONLINE_GIFT_TIERS, canClaimCheckin, claimCheckin as claimOnlineCheckin,
   claimOnlineGift, ensureOnlineState
-} from './onlineFeatures.js';
+} from './onlineFeatures.js?v=20261227a';
 import { getWorldBossState, getSortedDamageBoard, attackWorldBoss } from './worldBoss.js';
 import { GEAR_STAT_DEFS, STAT_SCALE, isScaledFlatStat, formatGearStats, calcGearItemScore } from './gearStats.js';
 import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20261226p';

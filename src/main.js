@@ -4,21 +4,21 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile } from './firebaseService.js?v=20261226t';
+import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile } from './firebaseService.js?v=20261227a';
 import { isRtdbConfigured, enterLocalOfflineMode, isLocalOfflineMode } from './firebaseConfig.js';
-import { withConnectionTimeout } from './connectionGuard.js';
+import { withConnectionTimeout, CLOUD_PRESENCE_MS, CLOUD_AUTOSAVE_MS, CLOUD_HUD_POLL_MS } from './connectionGuard.js?v=20261227a';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { signed, formatNumber, formatCompactNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js?v=20261226p';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
-import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js';
+import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js?v=20261227a';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261226s';
+import { renderModalContent } from './modals.js?v=20261227a';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js?v=20261226t';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261227a';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -338,7 +338,7 @@ function initOnboarding() {
         if (cloud.ok && cloud.profile) {
           showAuthMsg('Đang xác nhận phiên đăng nhập...');
           const sid=await claimActiveSession();
-          if(!sid)return await offerOffline('Không thể xác nhận phiên chơi online.');
+          if(!sid)return await offerOffline(getSessionClaimFailure());
           showAuthMsg(cloud.msg || 'Đã đăng nhập & tải nhân vật từ Cloud!');
           setTimeout(() => {
             authCard?.classList.add('hidden');
@@ -751,7 +751,7 @@ function startGame(profile) {
 
   let last = performance.now();
   let nextPresenceAt = 0;
-  let nextCloudAt = performance.now() + 90000;
+  let nextCloudAt = performance.now() + CLOUD_AUTOSAVE_MS;
   let cloudPending = false;
   const flushCloud = async () => {
     if (cloudPending || isAdminPanelAllowed() || isLocalOfflineMode() || !world?.profile?.cloudOwnerUid) return;
@@ -760,8 +760,6 @@ function startGame(profile) {
   };
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){saveProfile(world.profile);flushCloud();}});
   let subscribedZoneId = null;
-  let lastSentPos = '';
-  let lastMetaKey = '';
   const useRtdb = isRtdbConfigured();
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -770,7 +768,7 @@ function startGame(profile) {
     // Cập nhật bộ đếm Quà Online (phút online trong ngày)
     if (world.profile&&!isLocalOfflineMode()) tickOnlineGiftSeconds(world.profile, dt);
     if (!isLocalOfflineMode()&&now >= (loop._nextOnlineUiAt || 0)) {
-      loop._nextOnlineUiAt = now + 5000;
+      loop._nextOnlineUiAt = now + CLOUD_HUD_POLL_MS;
       $('#hud-welfare-dot')?.classList.toggle('hidden', !hasWelfareDot(world.profile));
       fetchMails(world.profile).then(({ mails }) => {
         const claimed = new Set(world.profile?.claimedMails || []);
@@ -787,7 +785,7 @@ function startGame(profile) {
       }).catch(() => {});
     }
     if(now>=nextOps){nextOps=now+(isAdminPanelAllowed()?2000:120000);refreshOps();}
-    if(now>=nextCloudAt){nextCloudAt=now+90000;flushCloud();}
+    if(now>=nextCloudAt){nextCloudAt=now+CLOUD_AUTOSAVE_MS;flushCloud();}
     // 1. Khi đã bật RTDB (asia-southeast1): tách riêng đồng bộ vị trí sang Realtime Database
     if (isAdminPanelAllowed()||isLocalOfflineMode()) {world.otherPlayers=[];world.rtdbPositions=[];} else if (useRtdb) {
       if (world.zone && !world.zone.instance) {
@@ -809,7 +807,6 @@ function startGame(profile) {
           subscribeOnlinePlayersInZone(subscribedZoneId, (list) => {
             if (world) world.otherPlayers = list;
           }).catch(() => {});
-          lastMetaKey = '';
           nextPresenceAt = 0;
         }
         // Gửi vị trí bản thân (throttle 80ms bên trong rtdbPositions.js, chỉ gửi khi thay đổi)
@@ -835,12 +832,10 @@ function startGame(profile) {
         // Nội suy mượt (Lerp) vị trí bạn bè theo dt thật
         updateRemotePositions(dt);
         world.rtdbPositions = getRemotePlayers();
-        // Đồng bộ metadata hồ sơ (gồm Phi Kiếm, Vũ Dực, cấp vũ khí) khi thay đổi hoặc mỗi ~4.5s
-        const metaKey = `${world.zone.id}:${world.profile.weaponId}:${world.profile.robe}:${world.profile.mounts?.equipped}:${world.profile.mounts?.mounted}:${world.profile.wings?.equipped}:${world.profile.wings?.levels?.[world.profile.wings?.equipped]||1}:${world.player._lastAtkAt || 0}`;
-        if (now >= nextPresenceAt || metaKey !== lastMetaKey) {
-          lastMetaKey = metaKey;
+        // RTDB gửi chuyển động và đòn đánh; Firestore chỉ heartbeat metadata chậm.
+        if (now >= nextPresenceAt) {
+          nextPresenceAt = now + CLOUD_PRESENCE_MS;
           syncOnlinePresence(world).catch(() => {});
-          nextPresenceAt = now + 4500;
         }
       } else if (subscribedZoneId) {
         // Rời map công cộng (vào Lôi Đài / Trang Viên) -> dọn sạch listener & vị trí
@@ -858,18 +853,10 @@ function startGame(profile) {
         }).catch(() => {});
       }
       if (world.zone && !world.zone.instance) {
-        const moving = Math.hypot(world.player.vx || 0, world.player.vy || 0) > 8;
-        const atkAt = world.player._lastAtkAt || 0;
-        const curKey = `${world.zone.id}:${Math.round(world.player.x)}:${Math.round(world.player.y)}:${atkAt}`;
-        const atkJustHappened = atkAt > (loop._lastPushedAtkAt || 0);
-        if (atkJustHappened || now >= nextPresenceAt) {
-          const changed = curKey !== lastSentPos;
-          if (atkJustHappened || changed || moving || now >= nextPresenceAt) {
-            lastSentPos = curKey;
-            loop._lastPushedAtkAt = atkAt;
-            syncOnlinePresence(world).catch(() => {});
-          }
-          nextPresenceAt = now + (moving || changed ? 260 : 2200);
+        // Không biến Firestore thành luồng realtime khi thiếu RTDB (hạn mức Spark).
+        if (now >= nextPresenceAt) {
+          nextPresenceAt = now + CLOUD_PRESENCE_MS;
+          syncOnlinePresence(world).catch(() => {});
         }
       }
     }

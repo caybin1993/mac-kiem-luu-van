@@ -2,7 +2,7 @@
 import { WEAPONS, GEAR_SLOTS } from './data.js';
 import { formatNumber } from './progressionFeedback.js';
 import { getGearIconUrl, getWeaponArtUrl } from './itemArt.js';
-import { fetchWorldChatMessages, sendWorldChatMessage, addFriendDirect, invokeOnlineGame } from './firebaseService.js?v=20261226r';
+import { fetchWorldChatMessages, sendWorldChatMessage, addFriendDirect, invokeOnlineGame } from './firebaseService.js?v=20261227a';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fmtTime = (ts) => {
