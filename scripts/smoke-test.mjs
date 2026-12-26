@@ -32,10 +32,14 @@ console.log('PASS: zone loads, new map links, render fallback, dungeon waves, re
 const navMod=cache.get(path.resolve('src/navigation.js')).namespace;
 const nav=new navMod.Navigator({w:600,h:600},[{x:300,y:300,r:75},{x:300,y:190,r:46}]);
 const route=nav.plan({x:100,y:300},{x:500,y:300});assert(route.length>1);let pos={x:100,y:300};for(const pt of route){assert(nav.clear(pos,pt));pos=pt;}
-w.loadZone('pine',true); w.toggleAutoHunt(true);
+w.loadZone('pine',true);
+// Hardcore ×3 balance: auto-hunt smoke test runs with a Trúc Cơ cultivator so it tests AI/combat flow
+const savedAutoRealm=p.realmIdx;p.realmIdx=4;w.player.hp=state.computeStats(p).maxHp;w.player.mp=state.computeStats(p).maxMp;
+w.toggleAutoHunt(true);
 const before=p.kills;
 let maxUpdate=0;let stagnant=0;let prev={x:w.player.x,y:w.player.y};
 for(let i=0;i<2400;i++){let t=Date.now();w.update(.05);maxUpdate=Math.max(maxUpdate,Date.now()-t);if(i%100===0){if(Math.hypot(w.player.x-prev.x,w.player.y-prev.y)<20)stagnant++;prev={x:w.player.x,y:w.player.y};}}
+p.realmIdx=savedAutoRealm;
 assert(p.kills>before,'auto hunter should kill mobs');
 assert(Object.values(p.chronicle.codex).some(r=>r.kills>0),'actual world kills should fill bestiary');
 assert(p.chronicle.weekly.progress.kills>0,'actual world kills should fill weekly progress');

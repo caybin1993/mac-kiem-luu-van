@@ -10,11 +10,11 @@ export const FEATURE_TEST_ARENA = false;
 
 // Global difficulty & pacing constants (tune freely by hand)
 export const BALANCE = {
-  MONSTER_HP_MULT: 4.2,
-  MONSTER_ATK_MULT: 3.2,
-  MONSTER_DEF_MULT: 2.4,
-  BOSS_HP_MULT: 8.5,
-  BOSS_ATK_MULT: 4.0,
+  MONSTER_HP_MULT: 12.6,
+  MONSTER_ATK_MULT: 9.6,
+  MONSTER_DEF_MULT: 7.2,
+  BOSS_HP_MULT: 25.5,
+  BOSS_ATK_MULT: 12.0,
   BOSS_CRIT_RESIST: 0.25,
   BOSS_DMG_RED: 0.20
 };
