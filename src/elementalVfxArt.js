@@ -190,3 +190,89 @@ export function drawRealisticLightning(g, x, y, size, phase, alpha = 1) {
   g.restore();
   return true;
 }
+
+// Kiếm khí đa lớp (tự ưu tiên assets/vfx/sword_sheet.png nếu đã cài)
+export function drawRealisticSwordQi(g, x, y, angle, size, phase, alpha = 1) {
+  const frame = getVfxSheetFrame('blade', phase);
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  g.globalCompositeOperation = 'lighter';
+  if (frame) {
+    g.globalAlpha = Math.min(1, alpha);
+    const s = size * 2.2;
+    g.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh, -s / 2, -s / 2, s, s);
+    g.restore();
+    return;
+  }
+  const r = size;
+  const glow = g.createRadialGradient(r * 0.15, 0, r * 0.1, 0, 0, r * 1.2);
+  glow.addColorStop(0, `rgba(255, 250, 210, ${0.55 * alpha})`);
+  glow.addColorStop(0.5, `rgba(110, 231, 255, ${0.28 * alpha})`);
+  glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  g.fillStyle = glow;
+  g.beginPath(); g.arc(0, 0, r * 1.2, 0, TAU); g.fill();
+  g.strokeStyle = `rgba(160, 244, 255, ${0.85 * alpha})`;
+  g.lineWidth = Math.max(2, r * 0.14);
+  g.beginPath(); g.arc(-r * 0.25, 0, r * 0.92, -0.95, 0.95); g.stroke();
+  g.strokeStyle = `rgba(255, 255, 235, ${0.95 * alpha})`;
+  g.lineWidth = Math.max(1.2, r * 0.06);
+  g.beginPath(); g.arc(-r * 0.2, 0, r * 0.95, -0.78, 0.78); g.stroke();
+  g.restore();
+}
+
+// Huyết trảm đa lớp (tự ưu tiên assets/vfx/blood_sheet.png nếu đã cài)
+export function drawRealisticBloodSlash(g, x, y, angle, size, phase, alpha = 1) {
+  const frame = getVfxSheetFrame('crescent', phase);
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  g.globalCompositeOperation = 'lighter';
+  if (frame) {
+    g.globalAlpha = Math.min(1, alpha);
+    const s = size * 2.2;
+    g.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh, -s / 2, -s / 2, s, s);
+    g.restore();
+    return;
+  }
+  const r = size;
+  const glow = g.createRadialGradient(0, 0, 0, 0, 0, r * 1.25);
+  glow.addColorStop(0, `rgba(255, 92, 92, ${0.52 * alpha})`);
+  glow.addColorStop(0.55, `rgba(185, 28, 28, ${0.26 * alpha})`);
+  glow.addColorStop(1, 'rgba(127, 29, 29, 0)');
+  g.fillStyle = glow;
+  g.beginPath(); g.arc(0, 0, r * 1.25, 0, TAU); g.fill();
+  g.strokeStyle = `rgba(255, 80, 100, ${0.9 * alpha})`;
+  g.lineWidth = Math.max(2.5, r * 0.16);
+  g.beginPath(); g.arc(-r * 0.3, 0, r * 0.96, -1.05, 1.05); g.stroke();
+  g.strokeStyle = `rgba(255, 224, 178, ${0.9 * alpha})`;
+  g.lineWidth = Math.max(1.2, r * 0.05);
+  g.beginPath(); g.arc(-r * 0.25, 0, r * 0.98, -0.75, 0.75); g.stroke();
+  g.restore();
+}
+
+// Phong lốc đa lớp (tự ưu tiên assets/vfx/wind_sheet.png nếu đã cài)
+export function drawRealisticWindVortex(g, x, y, size, phase, alpha = 1) {
+  const frame = getVfxSheetFrame('leaf', phase);
+  g.save();
+  g.translate(x, y);
+  g.globalCompositeOperation = 'lighter';
+  if (frame) {
+    g.globalAlpha = Math.min(1, alpha);
+    const s = size * 2.2;
+    g.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh, -s / 2, -s / 2, s, s);
+    g.restore();
+    return;
+  }
+  const r = size;
+  const spin = phase * TAU * 1.5;
+  for (let i = 0; i < 3; i++) {
+    const a0 = spin + (i * TAU) / 3;
+    g.strokeStyle = i === 0 ? `rgba(190, 255, 232, ${0.85 * alpha})` : `rgba(52, 211, 153, ${0.65 * alpha})`;
+    g.lineWidth = Math.max(1.5, r * (0.09 - i * 0.02));
+    g.beginPath();
+    g.ellipse(0, 0, r * (0.55 + i * 0.2), r * (0.36 + i * 0.13), 0, a0, a0 + 2.3);
+    g.stroke();
+  }
+  g.restore();
+}
