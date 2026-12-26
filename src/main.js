@@ -5,6 +5,8 @@ import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
 import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, watchActiveSession } from './firebaseService.js';
+import { isRtdbConfigured } from './firebaseConfig.js';
+import { joinRoom, leaveRoom, sendPosition, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { signed, formatNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
@@ -636,6 +638,7 @@ function startGame(profile) {
   claimActiveSession().then((sid) => {
     if (!sid) return;
     watchActiveSession(async () => {
+      try { await leaveRoom(); } catch {}
       try { await logoutAccount(); } catch {}
       alert('Tài khoản của bạn đã có người đăng nhập ở thiết bị khác!');
       location.reload();
@@ -647,29 +650,72 @@ function startGame(profile) {
   let nextPresenceAt = 0;
   let subscribedZoneId = null;
   let lastSentPos = '';
+  let lastMetaKey = '';
+  const useRtdb = isRtdbConfigured();
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     world.update(dt);
-    world.render();
-    // Real-time Firestore listener (subscribes once per zone change)
-    if (world.zone && !world.zone.instance && subscribedZoneId !== world.zone.id) {
-      subscribedZoneId = world.zone.id;
-      subscribeOnlinePlayersInZone(subscribedZoneId, (list) => {
-        if (world) world.otherPlayers = list;
-      }).catch(() => {});
-    }
-    // Smart adaptive presence push: ~450ms while moving/attacking, ~2500ms while idle
-    if (world.zone && !world.zone.instance && now >= nextPresenceAt) {
-      const moving = Math.hypot(world.player.vx || 0, world.player.vy || 0) > 8;
-      const curKey = `${world.zone.id}:${Math.round(world.player.x)}:${Math.round(world.player.y)}:${world.player._lastAtkAt || 0}`;
-      const changed = curKey !== lastSentPos;
-      if (changed || moving || now >= nextPresenceAt) {
-        lastSentPos = curKey;
-        syncOnlinePresence(world).catch(() => {});
+    // 1. Khi đã bật RTDB (asia-southeast1): tách riêng đồng bộ vị trí sang Realtime Database
+    if (useRtdb) {
+      if (world.zone && !world.zone.instance) {
+        if (subscribedZoneId !== world.zone.id) {
+          subscribedZoneId = world.zone.id;
+          // Đăng ký phòng RTDB (tự động hủy listener cũ & xóa vị trí cũ)
+          joinRoom(subscribedZoneId, {
+            x: world.player.x,
+            y: world.player.y,
+            dir: world.player.dirMode || 'down',
+            anim: 'idle'
+          }).catch(() => {});
+          // Giữ Firestore chỉ để đọc/ghi metadata hồ sơ & trang bị (phục vụ Inspect / Kết bạn)
+          subscribeOnlinePlayersInZone(subscribedZoneId, (list) => {
+            if (world) world.otherPlayers = list;
+          }).catch(() => {});
+          lastMetaKey = '';
+          nextPresenceAt = 0;
+        }
+        // Gửi vị trí bản thân (throttle 80ms bên trong rtdbPositions.js, chỉ gửi khi thay đổi)
+        const speed = Math.hypot(world.player.vx || 0, world.player.vy || 0);
+        const attacking = (world.player._lastAtkAt || 0) > Date.now() - 350;
+        const anim = attacking ? 'attack' : (speed > 8 ? 'walk' : 'idle');
+        sendPosition(world.player.x, world.player.y, world.player.dirMode || 'down', anim);
+        // Nội suy mượt (Lerp) vị trí bạn bè theo dt thật
+        updateRemotePositions(dt);
+        world.rtdbPositions = getRemotePlayers();
+        // Đồng bộ metadata hồ sơ lên Firestore thưa (~4.5s hoặc khi đổi vũ khí/tấn công)
+        const metaKey = `${world.zone.id}:${world.profile.weaponId}:${world.profile.robe}:${world.player._lastAtkAt || 0}`;
+        if (now >= nextPresenceAt || metaKey !== lastMetaKey) {
+          lastMetaKey = metaKey;
+          syncOnlinePresence(world).catch(() => {});
+          nextPresenceAt = now + 4500;
+        }
+      } else if (subscribedZoneId) {
+        // Rời map công cộng (vào Lôi Đài / Trang Viên) -> dọn sạch listener & vị trí
+        subscribedZoneId = null;
+        world.rtdbPositions = [];
+        leaveRoom().catch(() => {});
       }
-      nextPresenceAt = now + (moving || changed ? 420 : 2400);
+    } else {
+      // 2. Dự phòng khi chưa điền databaseURL: dùng cơ chế Firestore cũ để không bị gián đoạn
+      if (world.zone && !world.zone.instance && subscribedZoneId !== world.zone.id) {
+        subscribedZoneId = world.zone.id;
+        subscribeOnlinePlayersInZone(subscribedZoneId, (list) => {
+          if (world) world.otherPlayers = list;
+        }).catch(() => {});
+      }
+      if (world.zone && !world.zone.instance && now >= nextPresenceAt) {
+        const moving = Math.hypot(world.player.vx || 0, world.player.vy || 0) > 8;
+        const curKey = `${world.zone.id}:${Math.round(world.player.x)}:${Math.round(world.player.y)}:${world.player._lastAtkAt || 0}`;
+        const changed = curKey !== lastSentPos;
+        if (changed || moving || now >= nextPresenceAt) {
+          lastSentPos = curKey;
+          syncOnlinePresence(world).catch(() => {});
+        }
+        nextPresenceAt = now + (moving || changed ? 420 : 2400);
+      }
     }
+    world.render();
     // Smooth cooldown text update
     stSyncCooldowns();
     requestAnimationFrame(loop);

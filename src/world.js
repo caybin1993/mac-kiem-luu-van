@@ -1345,7 +1345,9 @@ export class GameWorld {
 
     if (Array.isArray(this.otherPlayers)) {
       for (const op of this.otherPlayers) {
-        if (Math.hypot((op.x || 0) - wx, (op.y || 0) - wy) < 38) {
+        const ox = op._rx ?? op.x ?? 0;
+        const oy = op._ry ?? op.y ?? 0;
+        if (Math.hypot(ox - wx, oy - wy) < 38) {
           this._inspectPlayer = op;
           this.onOpenModal?.('inspectPlayer');
           return;
@@ -1648,6 +1650,7 @@ export class GameWorld {
   }
 
   update(dt) {
+    this._frameDt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));
     this.time += dt;
     this._dualComboTimer = Math.max(0, (this._dualComboTimer || 0) - dt);
     this._dualComboCd = Math.max(0, (this._dualComboCd || 0) - dt);
@@ -2528,41 +2531,88 @@ export class GameWorld {
       }
     });
 
-    // Draw other online Firebase players standing in the same map
-    if (Array.isArray(this.otherPlayers) && this.otherPlayers.length) {
+    // Draw other online players in the same map (ưu tiên RTDB Lerp mượt, fallback Firestore khi chưa cấu hình databaseURL)
+    const hasRtdb = Array.isArray(this.rtdbPositions) && this.rtdbPositions.length > 0;
+    const hasFs = Array.isArray(this.otherPlayers) && this.otherPlayers.length > 0;
+    if (hasRtdb || hasFs) {
       this._otherRender ??= new Map();
+      const rtdbById = new Map();
+      if (hasRtdb) {
+        for (const r of this.rtdbPositions) rtdbById.set(r.uid, r);
+      }
+      const fsById = new Map();
+      if (hasFs) {
+        for (const op of this.otherPlayers) fsById.set(op.uid, op);
+      }
+      const mergedList = [];
+      const allIds = new Set([...fsById.keys(), ...rtdbById.keys()]);
+      for (const uid of allIds) {
+        const meta = fsById.get(uid);
+        const rtdb = rtdbById.get(uid);
+        mergedList.push(meta ? { ...meta, _rtdb: rtdb || null } : {
+          uid,
+          name: `Đạo Hữu ${String(uid).slice(0, 4)}`,
+          x: rtdb.x,
+          y: rtdb.y,
+          gender: 'male',
+          hat: 'bamboo',
+          robe: 'jade',
+          weaponId: 'sword',
+          dirMode: rtdb.dirMode,
+          facing: rtdb.facing,
+          _rtdb: rtdb
+        });
+      }
       const seenUids = new Set();
       const nowMs = Date.now();
-      const frameDt = 1 / 60;
-      const lerpK = 1 - Math.exp(-frameDt * 11);
-      this.otherPlayers.forEach((op) => {
+      const frameDt = Math.min(0.05, Math.max(0.001, this._frameDt || 1 / 60));
+      const lerpK = 1 - Math.exp(-frameDt * 13);
+      mergedList.forEach((op) => {
         seenUids.add(op.uid);
-        let stR = this._otherRender.get(op.uid);
-        if (!stR) {
-          stR = { x: op.x, y: op.y, walkPhase: 0 };
-          this._otherRender.set(op.uid, stR);
-        }
-        // Dead-reckoning prediction (clamped to <=0.45s so never overshoots)
-        const ageSec = Math.max(0, Math.min(0.45, (nowMs - (op.updatedAt || nowMs)) / 1000));
-        const predX = op.x + (op.vx || 0) * ageSec;
-        const predY = op.y + (op.vy || 0) * ageSec;
-        const distJump = Math.hypot(predX - stR.x, predY - stR.y);
-        if (distJump > 260) {
-          stR.x = predX;
-          stR.y = predY;
+        let drawX, drawY, dirMode, facing, walkPhase, attacking;
+        if (op._rtdb) {
+          // Đã nội suy Lerp sẵn trong src/rtdbPositions.js -> chỉ cần làm tròn pixel khi vẽ
+          drawX = Math.round(op._rtdb.drawX);
+          drawY = Math.round(op._rtdb.drawY);
+          dirMode = op._rtdb.dirMode || op.dirMode || 'down';
+          facing = op._rtdb.facing ?? op.facing ?? 1;
+          walkPhase = op._rtdb.walkPhase || 0;
+          attacking = op._rtdb.anim === 'attack' || (op.lastAttackAt || 0) > nowMs - 2600;
         } else {
-          stR.x += (predX - stR.x) * lerpK;
-          stR.y += (predY - stR.y) * lerpK;
+          // Fallback dead-reckoning mượt theo dt thật (dùng khi chưa dán databaseURL)
+          let stR = this._otherRender.get(op.uid);
+          if (!stR) {
+            stR = { x: op.x, y: op.y, walkPhase: 0 };
+            this._otherRender.set(op.uid, stR);
+          }
+          const ageSec = Math.max(0, Math.min(0.45, (nowMs - (op.updatedAt || nowMs)) / 1000));
+          const predX = op.x + (op.vx || 0) * ageSec;
+          const predY = op.y + (op.vy || 0) * ageSec;
+          const distJump = Math.hypot(predX - stR.x, predY - stR.y);
+          if (distJump > 150) {
+            stR.x = predX;
+            stR.y = predY;
+          } else {
+            stR.x += (predX - stR.x) * lerpK;
+            stR.y += (predY - stR.y) * lerpK;
+          }
+          const movingVis = Math.hypot(op.vx || 0, op.vy || 0) > 6 || distJump > 2.5;
+          stR.walkPhase += frameDt * (movingVis ? 8.5 : 1.4);
+          drawX = Math.round(stR.x);
+          drawY = Math.round(stR.y);
+          dirMode = op.dirMode || 'down';
+          facing = op.facing || 1;
+          walkPhase = stR.walkPhase;
+          attacking = (op.lastAttackAt || 0) > nowMs - 2600;
         }
-        const movingVis = Math.hypot(op.vx || 0, op.vy || 0) > 6 || distJump > 3.5;
-        if (movingVis) stR.walkPhase += frameDt * 8.5;
-        else stR.walkPhase += frameDt * 1.4;
-        // Keep latest coords on op so clicking the moving sprite hits accurately
-        op._rx = stR.x;
-        op._ry = stR.y;
-        const attacking = (op.lastAttackAt || 0) > nowMs - 2600;
+        // Lưu tọa độ vẽ để click vào nhân vật đang di chuyển vẫn chính xác
+        const fsRef = fsById.get(op.uid);
+        if (fsRef) {
+          fsRef._rx = drawX;
+          fsRef._ry = drawY;
+        }
         drawList.push({
-          y: stR.y,
+          y: drawY,
           fn: () => {
             if (attacking) {
               const pulse = (Math.sin(this.time * 14) + 1) * 0.5;
@@ -2571,24 +2621,25 @@ export class GameWorld {
               ctx.lineWidth = 2.2;
               ctx.globalAlpha = 0.45 + pulse * 0.45;
               ctx.beginPath();
-              ctx.arc(stR.x, stR.y - 4, 24 + pulse * 18, 0, Math.PI * 2);
+              ctx.arc(drawX, drawY - 4, 24 + pulse * 18, 0, Math.PI * 2);
               ctx.stroke();
               ctx.restore();
             }
-            drawCharacterSprite(ctx, stR.x, stR.y, {
+            // Làm tròn tọa độ pixel (drawX, drawY) để sprite 16-bit không bị nhòe hoặc rung viền
+            drawCharacterSprite(ctx, drawX, drawY, {
               gender: op.gender || 'female',
               hat: op.hat || 'bamboo',
               robe: op.robe || 'jade',
               weapon: op.weaponId || 'sword',
               showWeapon: true,
-              dirMode: op.dirMode || 'down',
-              aimAngle: (op.facing || 1) >= 0 ? 0 : Math.PI,
-              walkPhase: stR.walkPhase,
+              dirMode,
+              aimAngle: facing >= 0 ? 0 : Math.PI,
+              walkPhase,
               atkAnim: attacking ? Math.abs(Math.sin(this.time * 10)) : 0,
-              facing: op.facing || 1,
+              facing,
               scale: 1.95
             });
-            fieldLabels.push({ kind: 'npc', text: attacking ? `⚔ ${op.name}` : `👤 ${op.name}`, x: stR.x, y: stR.y - 40, color: attacking ? '#ffd466' : '#7ef0ff', priority: 60 });
+            fieldLabels.push({ kind: 'npc', text: attacking ? `⚔ ${op.name}` : `👤 ${op.name}`, x: drawX, y: drawY - 40, color: attacking ? '#ffd466' : '#7ef0ff', priority: 60 });
           }
         });
       });

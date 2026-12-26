@@ -6,6 +6,31 @@ import { getWeaponLevelSprite, getWeaponLevelInfo } from './weaponLevels.js';
 import { renderWeaponVFX } from './weaponVfx.js';
 
 const spriteCache = new Map();
+// Cache sprite đã áp dụng ctx.filter (áo đỏ/đen/tint) để không phải chạy filter mỗi frame gây tụt FPS
+const _filteredSpriteCache = new WeakMap();
+function getFilteredSprite(img, filterStr) {
+  if (!filterStr || !img || typeof document === 'undefined') return img;
+  const w = img.naturalWidth || img.width || 0;
+  const h = img.naturalHeight || img.height || 0;
+  if (!w || !h) return img;
+  let byFilter = _filteredSpriteCache.get(img);
+  if (!byFilter) {
+    byFilter = new Map();
+    _filteredSpriteCache.set(img, byFilter);
+  }
+  const cached = byFilter.get(filterStr);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (!g) return img;
+  g.imageSmoothingEnabled = false;
+  g.filter = filterStr;
+  g.drawImage(img, 0, 0, w, h);
+  byFilter.set(filterStr, c);
+  return c;
+}
 
 function makeOffscreen(w, h, drawFn) {
   const c = document.createElement('canvas');
@@ -151,9 +176,13 @@ export function drawHudPortrait(ctx,opts={},size=44) {
     const crop=Math.round(Math.min(frame.width,frame.height)*.63);
     const sx=Math.round((frame.width-crop)/2);
     const sy=Math.round(frame.height*.045);
-    if(opts.robe==='crimson')ctx.filter='hue-rotate(140deg) saturate(1.25)';
-    else if(opts.robe==='obsidian')ctx.filter='saturate(0.3) brightness(0.75)';
-    ctx.drawImage(frame,sx,sy,crop,crop,0,0,size,size);
+    const portraitFilter = opts.robe === 'crimson'
+      ? 'hue-rotate(140deg) saturate(1.25)'
+      : opts.robe === 'obsidian'
+        ? 'saturate(0.3) brightness(0.75)'
+        : '';
+    const cachedFrame = portraitFilter ? getFilteredSprite(frame, portraitFilter) : frame;
+    ctx.drawImage(cachedFrame,sx,sy,crop,crop,0,0,size,size);
   }else{
     drawCharacterSprite(ctx,size/2,size*.69,{...opts,showWeapon:false,dirMode:'down',scale:size/38});
   }
@@ -311,18 +340,20 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     ctx.translate(rideX, rideY - soulLiftY);
     ctx.scale(flipX, 1);
 
+    let sideFilter = '';
     if (tintOnly) {
-      ctx.filter = tintOnly;
+      sideFilter = tintOnly;
     } else if (hitFlash) {
-      ctx.filter = 'brightness(1.35) sepia(0.35) hue-rotate(-30deg)';
+      sideFilter = 'brightness(1.35) sepia(0.35) hue-rotate(-30deg)';
     } else if (robe === 'crimson') {
-      ctx.filter = 'hue-rotate(140deg) saturate(1.25)';
+      sideFilter = 'hue-rotate(140deg) saturate(1.25)';
     } else if (robe === 'obsidian') {
-      ctx.filter = 'saturate(0.3) brightness(0.75)';
+      sideFilter = 'saturate(0.3) brightness(0.75)';
     }
 
     const footBaselineOffset = isDefeated ? 19 : 17;
-    ctx.drawImage(spriteImg,-wTarget/2,-hTarget+footBaselineOffset-(activeMount?0:bob),wTarget,hTarget);
+    const drawImg = sideFilter ? getFilteredSprite(spriteImg, sideFilter) : spriteImg;
+    ctx.drawImage(drawImg,-wTarget/2,-hTarget+footBaselineOffset-(activeMount?0:bob),wTarget,hTarget);
 
     ctx.restore();
     follower(rideX, rideY, activeMount ? 0 : bob, true);
@@ -427,15 +458,17 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     ctx.translate(rideX, rideY);
     ctx.rotate(lean);
     ctx.scale(flipX, 1);
+    let heroFilter = '';
     if (tintOnly) {
-      ctx.filter = tintOnly;
+      heroFilter = tintOnly;
     } else if (robe === 'crimson') {
-      ctx.filter = 'hue-rotate(155deg) saturate(1.15)';
+      heroFilter = 'hue-rotate(155deg) saturate(1.15)';
     } else if (robe === 'obsidian') {
-      ctx.filter = 'saturate(0.35) brightness(0.8)';
+      heroFilter = 'saturate(0.35) brightness(0.8)';
     }
 
-    ctx.drawImage(spriteImg,-wTarget/2,mountId?-hTarget+17:-hTarget*.65-bob,wTarget,hTarget);
+    const drawHero = heroFilter ? getFilteredSprite(spriteImg, heroFilter) : spriteImg;
+    ctx.drawImage(drawHero,-wTarget/2,mountId?-hTarget+17:-hTarget*.65-bob,wTarget,hTarget);
     ctx.restore();
 
     follower(rideX, rideY, bob, true);
@@ -563,7 +596,7 @@ function drawFollowingWeapon(ctx, weapon, o) {
   ctx.save();
   ctx.rotate(p.angle);
   if(image){
-    ctx.shadowColor=col;ctx.shadowBlur=(lv>=6?3:2)+4*p.strike;
+    // Bỏ shadowBlur mỗi frame để tránh tụt FPS khi nhiều nhân vật đứng chung
     ctx.drawImage(image,-drawSize/2,-drawSize/2,drawSize,drawSize);
   }else{
     ctx.scale(p.size/24,p.size/24);ctx.translate(0,3);
