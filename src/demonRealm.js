@@ -99,7 +99,7 @@ export function installDemonRealm(zones) {
       id: 'huyet_sa_hoang',
       name: 'Huyết Sa Hoang',
       chapter: 'Ma Giới · Huyết Vực',
-      tier: 'Kết Đan · Ma Giới',
+      tier: 'Hóa Thần · Ma Giới',
       weather: 'Bão Cát Huyết Nguyệt',
       baseMap: 'desert',
       biome: 'desert',
@@ -113,9 +113,9 @@ export function installDemonRealm(zones) {
       isSafeZone: false,
       demon: true,
       frontier: true,
-      realm: 7,
-      realmTier: 7,
-      recommendedCp: 58000,
+      realm: 10,
+      realmTier: 10,
+      recommendedCp: 395000,
       w: sd.w,
       h: sd.h,
       spawn: sc(sd, eastIn.x, eastIn.y),
@@ -129,10 +129,10 @@ export function installDemonRealm(zones) {
         { kind: 'herb', ...sc(sd, 1680, 1980), herbId: 'herb3' }
       ],
       spawns: [
-        mkSpawn('huyet_sa_doc_hat', 'Huyết Sa Độc Hạt', 'scorpion', 'Yêu Thú', 'swift', 19, 4300, 210, 1280, 22, 18, 'hue-rotate(-24deg) saturate(1.45)', false, 'demon_huyet_sa_doc_hat'),
-        mkSpawn('xich_giap_ma_tac', 'Xích Giáp Ma Tặc', 'bandit', 'Đạo Tặc', 'normal', 20, 4900, 228, 1460, 24, 16, 'hue-rotate(-28deg) saturate(1.3)', false, 'demon_xich_giap_ma_tac'),
-        mkSpawn('huyet_vu_ma_tu', 'Huyết Vũ Ma Tu', 'cultivator', 'Tà Tu', 'ranged', 21, 4450, 248, 1620, 26, 15, 'hue-rotate(-36deg) saturate(1.5)', false, 'demon_huyet_vu_ma_tu'),
-        mkSpawn('huyet_sa_ma_tuong', 'Huyết Sa Ma Tướng', 'demonFolk', 'Yêu Nhân', 'boss', 22, 22500, 390, 7400, 110, 1, 'hue-rotate(-22deg) saturate(1.5) brightness(1.08)', true, 'demon_huyet_sa_ma_tuong')
+        mkSpawn('huyet_sa_doc_hat', 'Huyết Sa Độc Hạt', 'scorpion', 'Yêu Thú', 'swift', 46, 152000, 3680, 5600, 62, 18, 'hue-rotate(-24deg) saturate(1.45)', false, 'demon_huyet_sa_doc_hat'),
+        mkSpawn('xich_giap_ma_tac', 'Xích Giáp Ma Tặc', 'bandit', 'Đạo Tặc', 'normal', 47, 168000, 3850, 5950, 66, 16, 'hue-rotate(-28deg) saturate(1.3)', false, 'demon_xich_giap_ma_tac'),
+        mkSpawn('huyet_vu_ma_tu', 'Huyết Vũ Ma Tu', 'cultivator', 'Tà Tu', 'ranged', 48, 158000, 4120, 6350, 70, 15, 'hue-rotate(-36deg) saturate(1.5)', false, 'demon_huyet_vu_ma_tu'),
+        mkSpawn('huyet_sa_ma_tuong', 'Huyết Sa Ma Tướng', 'demonFolk', 'Yêu Nhân', 'boss', 50, 790000, 6450, 26000, 280, 1, 'hue-rotate(-22deg) saturate(1.5) brightness(1.08)', true, 'demon_huyet_sa_ma_tuong')
       ]
     };
   }
@@ -143,7 +143,7 @@ export function installDemonRealm(zones) {
       id: 'u_minh_ma_uyen',
       name: 'U Minh Ma Uyên',
       chapter: 'Ma Giới · U Minh',
-      tier: 'Kết Đan · Hậu Kỳ',
+      tier: 'Luyện Hư · Ma Giới',
       weather: 'Tử Vụ · Ma Hỏa',
       baseMap: 'cavern',
       biome: 'cavern',
@@ -157,9 +157,9 @@ export function installDemonRealm(zones) {
       isSafeZone: false,
       demon: true,
       frontier: true,
-      realm: 8,
-      realmTier: 8,
-      recommendedCp: 86000,
+      realm: 11,
+      realmTier: 11,
+      recommendedCp: 520000,
       w: fv.w,
       h: fv.h,
       spawn: sc(fv, westIn.x, westIn.y),
@@ -173,10 +173,10 @@ export function installDemonRealm(zones) {
         { kind: 'herb', ...sc(fv, 1740, 960), herbId: 'herb3' }
       ],
       spawns: [
-        mkSpawn('u_minh_co_hon', 'U Minh Cô Hồn', 'wraith', 'Oan Hồn', 'ranged', 24, 5900, 285, 1980, 31, 18, 'hue-rotate(15deg) saturate(1.4)', false, 'demon_u_minh_co_hon'),
-        mkSpawn('huyen_duc_ma_buc', 'Huyền Dực Ma Bức', 'bat', 'Yêu Thú', 'swift', 25, 5600, 305, 2120, 33, 16, 'hue-rotate(8deg) brightness(1.06)', false, 'demon_huyen_duc_ma_buc'),
-        mkSpawn('ma_tinh_dao_khach', 'Ma Tinh Đạo Khách', 'rogue', 'Đạo Tặc', 'heavy', 26, 7200, 325, 2380, 36, 14, 'hue-rotate(24deg) saturate(1.3)', false, 'demon_ma_tinh_dao_khach'),
-        mkSpawn('u_minh_ma_quan', 'U Minh Ma Quân', 'demonFolk', 'Yêu Nhân', 'boss', 27, 32000, 480, 10800, 145, 1, 'hue-rotate(22deg) saturate(1.5) brightness(1.1)', true, 'demon_u_minh_ma_quan')
+        mkSpawn('u_minh_co_hon', 'U Minh Cô Hồn', 'wraith', 'Oan Hồn', 'ranged', 52, 198000, 4280, 7200, 78, 18, 'hue-rotate(15deg) saturate(1.4)', false, 'demon_u_minh_co_hon'),
+        mkSpawn('huyen_duc_ma_buc', 'Huyền Dực Ma Bức', 'bat', 'Yêu Thú', 'swift', 53, 186000, 4450, 7600, 82, 16, 'hue-rotate(8deg) brightness(1.06)', false, 'demon_huyen_duc_ma_buc'),
+        mkSpawn('ma_tinh_dao_khach', 'Ma Tinh Đạo Khách', 'rogue', 'Đạo Tặc', 'heavy', 54, 224000, 4680, 8150, 88, 14, 'hue-rotate(24deg) saturate(1.3)', false, 'demon_ma_tinh_dao_khach'),
+        mkSpawn('u_minh_ma_quan', 'U Minh Ma Quân', 'demonFolk', 'Yêu Nhân', 'boss', 56, 1060000, 7350, 34000, 360, 1, 'hue-rotate(22deg) saturate(1.5) brightness(1.1)', true, 'demon_u_minh_ma_quan')
       ]
     };
   }
