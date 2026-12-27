@@ -1,6 +1,6 @@
 // Original explorable frontier: independent terrain, monster designs and combat roles.
 export const FRONTIER = [
-  {id:'dewGrove',name:'Linh Lộ Cốc',tier:'Luyện Khí · Sơ kỳ',realm:0,anchor:'tea',biome:'orchard',weather:'Sương hoa',ground:'#4a6145',path:'#a38761',accent:'#f4ae70',pos:[18,18],lv:2,hp:300,atk:24,xp:95,jade:2,
+  {id:'dewGrove',name:'Linh Lộ Cốc',tier:'Luyện Khí · Sơ kỳ',realm:0,anchor:'tea',biome:'orchard',weather:'Sương hoa',ground:'#4a6145',path:'#a38761',accent:'#f4ae70',pos:[18,18],lv:2,hp:150,atk:12,xp:95,jade:2,
     beasts:[['dewHare','Linh Thỏ Tai Lá','hare','#d9c9a0','#86e7a2','swift'],['amberBee','Kim Văn Linh Phong','bee','#deb74c','#fff1a6','ranged'],['woodTotem','Mộc Nha Yêu','golem','#847348','#99e698','heavy'],['flowerStag','Hương Mộc Lộc Vương','stag','#a98652','#ffd392','boss']]},
   {id:'bambooHollow',name:'Trúc Ảnh Lâm',tier:'Luyện Khí · Hậu kỳ',realm:3,anchor:'sakura',biome:'bamboo',weather:'Gió trúc',ground:'#35594b',path:'#85966b',accent:'#81d5c3',pos:[43,18],lv:6,hp:650,atk:48,xp:190,jade:5,
     beasts:[['jadeMantis','Thanh Trúc Đường Lang','mantis','#75b870','#d6ffac','swift'],['reedSerpent','Lục Tuyến Xà','snake','#3d9971','#e3d86e','ranged'],['lanternSpirit','Trúc Đăng Linh','lantern','#c8ac56','#8fffc0','ranged'],['bambooOwl','U Trúc Hạc Quân','bird','#718d82','#f0f5c5','boss']]},

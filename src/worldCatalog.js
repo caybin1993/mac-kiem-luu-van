@@ -94,7 +94,15 @@ const standardRole=s=>s.boss?'boss':s.role==='swift'?'agile':s.role==='heavy'?'e
 export function attachLegacyCatalog(zones){
  const monsters=[...NEXT_MONSTERS];
  for(const z of Object.values(zones)){
-  if(z.expansion)continue;
+  if(z.expansion){
+   for(const s of z.spawns||[]){
+    if(!s.extraVariety||!s.catalogId||monsters.some(m=>m.id===s.catalogId))continue;
+    const role=standardRole(s);
+    monsters.push({id:s.catalogId,name:s.name,role,level:s.lv,hp:s.hp,atk:s.atk,scaleWithStatScale:true,spriteKey:s.kind,lootTableId:s.lootTableId||`${z.id}:normal`,mapId:z.id,statBasis:'base'});
+    if(Array.isArray(z.spawnRules)&&!z.spawnRules.some(r=>r.monsterId===s.catalogId))z.spawnRules.push({monsterId:s.catalogId,count:s.count});
+   }
+   continue;
+  }
   z.realmTier=realmFor(z);z.recommendedCp=z.safe?0:Math.round(cpCurve[z.realmTier]*STAT_SCALE);z.isSafeZone=!!z.safe;
   z.chapter=z.garden?'Nhân Giới · Trang Viên':z.spirit?'Linh Giới · Ngũ Cảnh':z.frontier?'Ngoại Vực · Bát Cảnh':'Nhân Giới';
   z.ambience={weather:z.weather||'Thanh Minh',biome:z.biome||z.baseMap,ground:z.ground,accent:z.accent||z.pathColor,motif:z.motif||'ambient'};

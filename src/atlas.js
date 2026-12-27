@@ -72,7 +72,7 @@ export function atlasDetail(z,p,world,quest){
       <span class="atlas-tier">${z.tier}</span>
       <div class="atlas-detail-tags">${marks.map((m,i)=>`<span class="${i===0&&s.here?'current':''}">${m}</span>`).join('')}</div>
     </div>
-    <button class="atlas-travel" id="atlas-travel" data-zone="${z.id}" ${s.here?'disabled':''}>${s.here?'Đang ở đây':'Dịch chuyển'} <span aria-hidden="true">${s.here?'':'›'}</span></button>`;
+    <button class="atlas-travel" id="atlas-travel" data-zone="${z.id}" ${s.here?'disabled':''}>${s.here?'Đang ở đây':'Đi tới'} <span aria-hidden="true">${s.here?'':'›'}</span></button>`;
 }
 export function mortalAtlasMarkup(zones,p,world,quest){
   const byId=new Map(zones.map(z=>[z.id,z]));

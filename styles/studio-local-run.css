@@ -1,0 +1,7 @@
+.studio-local-title-body{display:grid;gap:9px;padding:14px 16px 16px;text-align:center}
+.studio-local-title-body p{margin:0;line-height:1.45;font-size:13px;color:#e6d9ae}
+.studio-local-title-body #studio-local-detail{color:#bdc6b7;font-size:12px}
+.studio-local-title-body button:disabled{opacity:.52;cursor:wait}
+.studio-local-title-body .studio-local-error{color:#f2a89a}
+.studio-local-back{color:#c7d4be;font-size:13px;text-decoration:none;padding:6px}
+#studio-local-open-admin{min-width:36px;padding-inline:6px;font-size:11px;color:#ead49a;border-color:#927b4b}

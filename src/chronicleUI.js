@@ -8,8 +8,7 @@ const fmt=formatNumber;
 const icons={jade:'Ngọc',xp:'Tu Vi',iron:'Huyền Thiết',sand:'Minh Vân Sa',feather:'Linh Vũ',herb2:'Linh Thảo bậc 2'};
 const rewardText = r => Object.entries(r).map(([id,n])=>`+${fmt(n)} ${icons[id]||id}`).join(' · ');
 const tabs=[['codex','Yêu Phổ'],['daily','Truy Nã'],['weekly','Tuần Lịch'],['achievement','Thành Tựu']];
-const catalogById=new Map(CHRONICLE_CATALOG.map(e=>[e.id,e]));
-const maps=[...new Map(CHRONICLE_CATALOG.map(e=>[e.zoneId,e.zoneName])).entries()];
+const catalogMaps=()=>[...new Map(CHRONICLE_CATALOG.map(e=>[e.zoneId,e.zoneName])).entries()];
 const roleNames={normal:'Yêu thú',ranged:'Viễn công',agile:'Linh hoạt',elite:'Tinh anh',boss:'Yêu vương'};
 function taskCard({title,detail,progress,goal,reward,claimed,type,id,extra=''}) {
   const ready=progress>=goal&&!claimed;
@@ -23,6 +22,7 @@ function taskCard({title,detail,progress,goal,reward,claimed,type,id,extra=''}) 
 }
 
 export function chronicleMarkup(p,{tab='codex',zoneId='pine',cp=0,now=Date.now()}={}) {
+  const maps=catalogMaps(),catalogById=new Map(CHRONICLE_CATALOG.map(e=>[e.id,e]));
   const c=ensureChronicle(p,now,cp);
   if(!tabs.some(t=>t[0]===tab))tab='codex';
   if(!maps.some(m=>m[0]===zoneId))zoneId='pine';
@@ -60,7 +60,7 @@ export function chronicleMarkup(p,{tab='codex',zoneId='pine',cp=0,now=Date.now()
 export function renderChronicleModal({world,bodyEl,titleEl,onRefreshHud}) {
   titleEl.textContent='Sổ Thiên Đạo';
   const p=world.profile;
-  if(!world._chronicleZone)world._chronicleZone=maps.some(m=>m[0]===world.zone?.id)?world.zone.id:'pine';
+  if(!world._chronicleZone)world._chronicleZone=catalogMaps().some(m=>m[0]===world.zone?.id)?world.zone.id:'pine';
   const draw=()=>{
     const cp=computeStats(p).cp;
     const before=[p.chronicle?.daily?.day,p.chronicle?.daily?.entries?.length,p.chronicle?.weekly?.key].join('|');

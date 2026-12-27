@@ -8,10 +8,16 @@
       ".github/**",
       "functions/**",
       "scripts/**",
+      "studio/**",
+      "docs/**",
+      "server.mjs",
+      "*.mjs",
       "node_modules/**",
       "**/.*",
       "*.md",
       "*.bat",
+      "*.bak",
+      "*.zip",
       "firestore.rules",
       "database.rules.json"
     ]

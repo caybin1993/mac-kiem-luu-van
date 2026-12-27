@@ -1,0 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const ctx=new Proxy({}, {get(o,k){return k==='measureText'?s=>({width:String(s).length*6}):k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):k in o?o[k]:()=>{};},set(o,k,v){o[k]=v;return true;}});
+const canvas=()=>({width:450,height:800,getContext:()=>ctx,toDataURL:()=> 'data:image/png;base64,',parentElement:{getBoundingClientRect:()=>({width:420,height:800})}});
+const storage=new Map();
+const env=vm.createContext({console,Math,Date,JSON,Number,Array,Map,Set,window:{devicePixelRatio:1},document:{createElement:()=>canvas()},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},Image:class {},setTimeout,clearTimeout});
+const cache=new Map();
+function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file});cache.set(file,m);return m;}
+const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s)));await entry.evaluate();
+const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace;
+const state=ns('state'),aim=ns('skillAim'),flight=ns('weaponFlight'),data=ns('data');
+const profile=state.createDefaultProfile({name:'AimTest'});Object.defineProperty(profile,'_studioSandbox',{value:true});profile.zoneId='pine';profile.weaponId='sword';
+const w=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
+w.player.x=500;w.player.y=500;w.player.mp=10000;w.player.atkTimer=0;
+const skill=data.WEAPONS.sword.skills[1];
+const clamped=aim.planAim(w.player,w.zone,skill,1,{x:9000,y:500},[]);assert.equal(clamped.x,500+skill.radius+95);assert(clamped.clamped);
+const targets=[{id:1,x:510,y:500,hp:10000},{id:2,x:700,y:500,hp:10000},{id:3,x:800,y:500,hp:10000}];
+w.enemies=targets;w.targetEnemyId=1;
+const hits=[];w.damageEnemy=(e,damage,stats,isSkill)=>{hits.push({id:e.id,damage,isSkill});};
+const slot=Array.from({length:10},(_,i)=>i).find(i=>w.skillAimInfo(i)?.skill.id===skill.id);assert.notEqual(slot,undefined);
+const before=w.player.mp;
+w.useSkill(slot,{x:700,y:500});assert.deepEqual(hits.map(h=>h.id),[2,3]);assert.equal(w.player.mp,before-skill.mp);assert(w.getSkillCooldown(skill.id)>0);assert(w.weaponFlight);assert.equal(w.weaponFlight.end.x,700);
+const count=hits.length;for(let i=0;i<80;i++){flight.tickWeaponFlight(w,.02);flight.drawWeaponFlight(ctx,w.weaponFlight);}assert.equal(w.weaponFlight,null);assert.equal(hits.length,count);
+w.player.castLock=0;w.clearSkillCooldowns();w.player.mp=10000;hits.length=0;w.useSkill(slot);assert(hits.some(h=>h.id===1));assert(!hits.some(h=>h.id===3)); // tap retains legacy self AoE
+assert(w.weaponFlight);w.loadZone('village',true);assert.equal(w.weaponFlight,null);assert.equal(w.skillAim,null);
+const l=aim.planAim({x:100,y:100,aimAngle:0},{w:500,h:500},{type:'advanced',form:'line',radius:150,width:30},0,{x:100,y:400});assert.equal(l.form,'line');assert.equal(l.y,250);assert(Math.abs(l.angle-Math.PI/2)<.001);
+aim.drawSkillAim(ctx,l,1);aim.drawSkillAim(ctx,clamped,.75);
+state.saveProfile(profile);assert.equal(storage.size,0);
+console.log('PASS: targeted AoE vs tap, range clamp, MP/CD once, flight return/no duplicate damage, map reset, line aim render and no save.');

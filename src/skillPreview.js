@@ -27,7 +27,7 @@ export function bindSkillPreview(root,profile){
   root.querySelector('#pv-meta').textContent=`${s.mp} linh lực · Hồi ${s.cd}s · Tầm ${s.radius}`;
   root.querySelector('#pv-desc').textContent=(s.desc||'')+(s.legend===2?' · Hai đợt sát thương.':s.legend===4?' · Ba đợt sát thương.':'');
   const W=canvas.width,H=canvas.height,form=s.type==='advanced'?s.form:s.type,advanced=s.type==='advanced';
-  const scale=Math.min(s.legend===4?.82:1.07,(s.legend?385:300)/(Math.max(100,s.radius)*1.05+(s.legend?145:80)));
+  const scale=Math.min(1.07,(H-50)/(Math.max(100,s.radius)*2+70),(W-40)/(Math.max(100,s.radius)*2+150));
   const sx=-Math.min(s.radius*.54,135),sy=0,tx=Math.min(s.radius*.38,90),ty=0;
   const self=['heal','guard','orbit','chain','fan','line'].includes(form)||(form==='aoe'&&i!==3);
   const fx=makeSkillVfx({weapon:w.id,skill:s,slot:i,sourceX:sx,sourceY:sy,x:self?sx:tx,y:0,angle:0,points:[{x:tx,y:-10},{x:tx+36,y:-44},{x:tx+64,y:22}],seed:83+i*43,advanced});
@@ -43,7 +43,7 @@ export function bindSkillPreview(root,profile){
    for(let x=-500;x<=500;x+=50){g.beginPath();g.moveTo(x,-100);g.lineTo(x,250);g.stroke();}
    if(t>.13&&t<duration+.13)drawSkillVfx(g,fx,'ground');
    g.imageSmoothingEnabled=false;
-   drawCharacterSprite(g,sx,sy,{gender:profile.gender,robe:profile.robe,hat:profile.hat,weapon:w.id,weaponLevel:getActiveWeaponLevel(profile,w.id),facing:1,dirMode:'right',attacking:t>.13&&t<.75?Math.max(0,1-(t-.13)/.62):0,scale:1.75});
+   drawCharacterSprite(g,sx,sy,{characterId:profile.characterId||'',gender:profile.gender,robe:profile.robe,hat:profile.hat,weapon:w.id,weaponLevel:getActiveWeaponLevel(profile,w.id),facing:1,dirMode:'right',attacking:t>.13&&t<.75?Math.max(0,1-(t-.13)/.62):0,scale:1.75});
    const mon=getMonsterSprite('wolf');
    for(const [mx,my] of [[tx,ty],[tx+45,-44],[tx+68,28]]){
     g.fillStyle='#0005';g.beginPath();g.ellipse(mx,my+8,20,7,0,0,Math.PI*2);g.fill();

@@ -2,7 +2,7 @@
 // Uses dynamic CDN ES module imports so local/offline play & Node smoke tests stay zero-dependency.
 import { sparkOnlineGame } from './sparkOnline.js';
 import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js';
-import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, isAdminTestMode, isAdminPanelAllowed } from './state.js';
+import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, listCharacterSlots, hydrateAccountRoster, isAdminTestMode, isAdminPanelAllowed } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { WEAPONS, REALMS } from './data.js';
 import { normalizeOps } from './gameOps.js';
@@ -288,10 +288,13 @@ export async function saveCloudProfile(profile, { auto = false } = {}) {
       if (remote.profile && (!profile.cloudOwnerUid || rev !== expected)) throw Error('Cloud có bản lưu mới hơn. Hãy tải Cloud trước khi lưu.');
       const next = rev + 1, now = Date.now();
       const data = JSON.parse(JSON.stringify({...profile, cloudOwnerUid: uid, cloudRevision:next, lastSeenAt:now}));
-      tx.set(ref,{profile:data,revision:next,updatedAt:sdk.dbMod.serverTimestamp(),activeSessionId:getOrCreateSessionId()},{merge:true});
+      const roster = listCharacterSlots(uid);
+      const slotIdx = Math.max(0, Math.min(3, Number.isInteger(profile.slotIndex) ? profile.slotIndex : roster.activeSlot));
+      const syncedSlots = roster.slots.map((s, i) => (i === slotIdx ? data : (s ? JSON.parse(JSON.stringify({ ...s, cloudOwnerUid: uid, slotIndex: i })) : null)));
+      tx.set(ref,{profile:data,characterSlots:syncedSlots,revision:next,updatedAt:sdk.dbMod.serverTimestamp(),activeSessionId:getOrCreateSessionId()},{merge:true});
       const rawEmail = sdk?.auth?.currentUser?.email || '';
       const accountName = rawEmail.endsWith('@mklv.game') ? rawEmail.slice(0, -'@mklv.game'.length) : rawEmail;
-      tx.set(card,{uid,friendCode:code,name:profile.name,email:rawEmail,accountName,realmIdx:profile.realmIdx||0,realmName:st.realm?.name||REALMS[0]?.name,cp:st.cp||0,weaponId:profile.weaponId||'sword',weapon2:profile.dualWeapons?.[1]||'blade',arenaRank:profile.arena?.arenaRank||100,towerFloor:profile.towerFloor||1,maxHp:st.maxHp||1000,atk:st.atk||50,def:st.def||20,createdAt:profile.createdAt||now,lastActiveAt:now,updatedAt:now},{merge:true});
+      tx.set(card,{uid,friendCode:code,name:profile.name,email:rawEmail,accountName,characterId:profile.characterId||'',gender:profile.gender||'female',realmIdx:profile.realmIdx||0,realmName:st.realm?.name||REALMS[0]?.name,cp:st.cp||0,weaponId:profile.weaponId||'sword',weapon2:profile.dualWeapons?.[1]||'blade',arenaRank:profile.arena?.arenaRank||100,towerFloor:profile.towerFloor||1,maxHp:st.maxHp||1000,atk:st.atk||50,def:st.def||20,createdAt:profile.createdAt||now,lastActiveAt:now,updatedAt:now},{merge:true});
       return next;
     });
     profile.cloudOwnerUid=uid; profile.cloudRevision=next; saveProfile(profile);
@@ -313,6 +316,7 @@ export async function loadCloudProfile() {
     const recover=local?.cloudOwnerUid===uid && Number(local.cloudRevision||0)===revision && (Number(local.lastSeenAt)||0)>(Number(remote.profile.lastSeenAt)||0);
     const p=normalizeLoadedProfile(recover?local:{...remote.profile,cloudOwnerUid:uid,cloudRevision:revision});
     if(!p)return {ok:false,msg:'Dữ liệu Cloud không hợp lệ.'};
+    hydrateAccountRoster(uid, remote.characterSlots, p);
     saveProfile(p);
     return {ok:true,profile:p,msg:recover?'Đã khôi phục tiến trình cục bộ chưa đồng bộ.':'Đã tải bản lưu từ Cloud!'};
   }catch(err){return {ok:false,unavailable:isConnectionFailure(err),msg:err?.message||'Tải Cloud thất bại.'};}

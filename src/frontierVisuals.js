@@ -36,8 +36,9 @@ export function illustratedFrontierObstacles(z){
  return pts.filter(o=>!keyPoints.some(p=>Math.hypot(o.x-p.x,o.y-p.y)<o.r+52));
 }
 export function drawIllustratedFrontier(z,img){
- const c=document.createElement('canvas');c.width=z.w;c.height=z.h;
- const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(img,0,0,z.w,z.h);return c;
+ const s=Math.min(1,2048/Math.max(z.w,z.h));
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(z.w*s));c.height=Math.max(1,Math.round(z.h*s));
+ const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(img,0,0,c.width,c.height);return c;
 }
 function petal(g,x,y,sz,angle,color){
  g.save();g.translate(x,y);g.rotate(angle);g.fillStyle=color;g.beginPath();g.ellipse(0,0,sz,sz*.43,0,0,TAU);g.fill();g.restore();

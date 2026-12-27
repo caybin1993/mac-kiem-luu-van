@@ -9,7 +9,7 @@ const chrome=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Applicatio
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'vbd-hud-test-'));
 let source=fs.readFileSync(path.join(root,'index.html'),'utf8')
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
-  .replace(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?\s*>/g,(_,file)=>'<style>'+fs.readFileSync(path.join(root,file),'utf8')+'</style>')
+  .replace(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?\s*>/g,(_,file)=>'<style>'+fs.readFileSync(path.join(root,file.split('?')[0]),'utf8')+'</style>')
   .replace('<head>','<head><base href="'+pathToFileURL(root+path.sep).href+'">')
   .replace('id="title-screen" class="overlay-screen active"','id="title-screen" class="overlay-screen hidden"')
   .replace('id="game-screen" class="game-viewport hidden"','id="game-screen" class="game-viewport"');

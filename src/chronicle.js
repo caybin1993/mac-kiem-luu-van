@@ -11,14 +11,18 @@ export function chroniclePeriods(now = Date.now()) {
   return { day: dateKey(+local), week: dateKey(+local - ((local.getUTCDay()+6)%7)*DAY) };
 }
 
-export const CHRONICLE_CATALOG = Object.freeze(Object.values(ZONES)
+const buildCatalog=()=>Object.freeze([...new Map(Object.values(ZONES)
   .filter(z => !z.safe && !z.isSafeZone && !z.instance)
   .flatMap(z => z.spawns.map(s => Object.freeze({
     id: `${z.id}|${s.catalogId}`, zoneId:z.id, zoneName:z.name,
     catalogId:s.catalogId, name:s.name, kind:s.kind, lv:s.lv, boss:!!s.boss,
     role:s.catalogRole||s.role||'normal', cp:z.recommendedCp||0
-  }))));
-const byId = new Map(CHRONICLE_CATALOG.map(e=>[e.id,e]));
+  }))).map(e=>[e.id,e])).values()]);
+export let CHRONICLE_CATALOG=buildCatalog();
+let byId = new Map(CHRONICLE_CATALOG.map(e=>[e.id,e]));
+export function refreshChronicleCatalog(){
+ CHRONICLE_CATALOG=buildCatalog();byId=new Map(CHRONICLE_CATALOG.map(e=>[e.id,e]));
+}
 export const codexGoals = entry => entry.boss ? [1,3,6] : [1,10,30];
 export const codexReward = (entry,tier) => ({ jade:(entry.boss?8:3)*(tier+1), xp:(entry.boss?120:35)*(tier+1) });
 export const bountyGoal = entry => entry.boss ? 1 : 10;

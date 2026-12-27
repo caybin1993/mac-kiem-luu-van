@@ -1,0 +1,47 @@
+/* Tứ giới: small-screen, game-material panels with compact district drill-down. */
+.world-realm-layout,.realm-diagram{display:grid;gap:7px;min-width:0}
+.realm-band{--realm:#baa28a;--surface:#302a25;position:relative;border:1px solid color-mix(in srgb,var(--realm) 66%,#10171b);border-radius:4px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 90%,#111921),#151e23);padding:10px 8px 9px;box-shadow:inset 0 0 0 2px #141b2180;color:#ecd8ad}
+.realm-spirit{--realm:#b9afff;--surface:#32364f}
+.realm-frontier{--realm:#dfb778;--surface:#473729}
+.realm-mortal{--realm:#8fca9e;--surface:#283e35}
+.realm-demon{--realm:#d48c9c;--surface:#49292f}
+.realm-band header{text-align:center;margin:0 0 7px;line-height:1.25}
+.realm-band h3{margin:0;font-size:15px;font-weight:800;letter-spacing:.09em;color:var(--realm)}
+.realm-band header small{display:block;color:#c5c3b5;font-size:10px;margin-top:3px}
+.realm-nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative;isolation:isolate;gap:2px}
+.realm-nodes svg{position:absolute;inset:0;width:100%;height:50px;z-index:-1;overflow:visible;pointer-events:none}
+.realm-nodes svg path{fill:none;stroke:#cdb883;stroke-width:1.5;stroke-dasharray:4 5;vector-effect:non-scaling-stroke;opacity:.72}
+.realm-node{cursor:pointer;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;color:#e1d6ba;min-width:0;padding:3px 0;font:inherit;line-height:1.15}
+.realm-node:disabled{opacity:.4;cursor:default}
+.realm-medallion{width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--realm);background:#121e26;border-radius:50%;font-size:23px;font-weight:700;color:var(--realm);box-shadow:inset 0 0 0 3px #252c31;line-height:1}
+.realm-node b{font-size:12px;white-space:nowrap}
+.realm-node small{font-size:9px;color:#aab7b6;white-space:nowrap}
+.realm-node.selected .realm-medallion{outline:2px solid #f4d68d;outline-offset:2px;background:#34352f;color:#fff2bb}
+.realm-node.here .realm-medallion{box-shadow:0 0 0 2px #80f0ce,inset 0 0 0 3px #253a35}
+.realm-node.here small{color:#91e4c7}
+.realm-connector{display:flex;justify-content:center;align-items:center;position:relative;height:22px;color:#dac38d;font-size:11px}
+.realm-connector i{border-left:2px dashed #c7b47d;height:100%;position:absolute;left:50%;top:0}
+.realm-connector span{position:relative;margin-left:25px;padding:3px 5px;background:#17232a;transform:translateX(50%)}
+.realm-connector.unlinked{color:#9a9690}.realm-connector.unlinked i{border-color:#565b58}
+.realm-district,.realm-detail{padding:9px;border:1px solid #736344;background:#171e23;border-radius:4px;color:#ddd3bb}
+.realm-district h3,.realm-detail h3{font-size:15px;color:#f2d48e;margin:0 0 6px}
+.realm-district h3 span{font-size:11px;color:#b7b9aa;font-weight:400;float:right}
+.realm-map-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.realm-map-row{display:flex;align-items:center;text-align:left;gap:5px;padding:7px 5px;border:1px solid #3d4748;border-radius:3px;background:#263039;color:#e9dfc9;font:inherit;cursor:pointer;min-width:0}
+.realm-map-row.selected{border-color:#d5b570;background:#3b352a}
+.realm-map-row>span:nth-child(2){flex:1;min-width:0}
+.realm-map-row b{display:block;font-size:11px;overflow-wrap:anywhere}
+.realm-map-row small{display:block;font-size:9px;color:#b9c5be;margin-top:3px}
+.realm-map-mark{color:#dfbe72;font-size:13px}
+.realm-detail-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.realm-detail-head>div{flex:1;min-width:125px}
+.realm-detail-head small{font-size:10px;color:#aebdb8}
+.realm-detail-head h3{margin:3px 0;font-size:15px}
+.realm-detail-head span{font-size:11px;color:#c9c1ad}
+.realm-travel,.realm-portal{background:#483a27;border:1px solid #b99a5f;border-radius:3px;color:#f1dfb2;font:inherit;font-size:11px;cursor:pointer;padding:7px;text-decoration:none}
+.realm-travel:disabled{opacity:.5;cursor:default}
+.realm-portal{padding:3px 5px;margin:2px;background:#252f32;border-color:#6f7b70;color:#b6e1ce}
+.realm-detail p{font-size:11px;margin:7px 0 0;line-height:1.5;color:#c5d1c8;overflow-wrap:anywhere}
+.realm-route{font-size:10px!important;color:#c4b48c!important}
+.realm-travel.secondary{background:#26353b}
+@media(max-width:370px){.realm-map-list{grid-template-columns:1fr}.realm-medallion{width:40px;height:40px}.realm-nodes svg{height:44px}.realm-node b{font-size:11px}}

@@ -1,5 +1,8 @@
-import { DAO_NAME_POOL, REALMS, WEAPONS, skillUnlocked, skillRequirement } from './data.js';
-import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed } from './state.js?v=20261226p';
+import {bindSkillAimButtons} from './skillAimControls.js';
+import { DAO_NAME_POOL, REALMS, WEAPONS, ZONES, DAILY_TASKS, skillUnlocked, skillRequirement } from './data.js';
+import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, getOfflineCultivationGain, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed, MAX_CHARACTER_SLOTS, listCharacterSlots, saveCharacterToSlot, selectCharacterSlot, deleteCharacterSlot } from './state.js?v=20261227a';
+import { hasClaimableSideQuest } from './npcSideQuests.js';
+import { getQuestHubAlertFlags } from './questHub.js';
 import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
@@ -12,13 +15,22 @@ import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { signed, formatNumber, formatCompactNumber, GEAR_PROMPT_SECONDS } from './progressionFeedback.js?v=20261226p';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
-import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2 } from './onlineFeatures.js?v=20261227a';
+import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2, sendWorldChatV2, CHAT_CHANNELS, CHAT_EMOJIS } from './onlineFeatures.js?v=20261227b';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261227a';
+import { renderModalContent } from './modals.js?v=20261227region1';
+import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
 import { fetchPublishedGameOps } from './firebaseService.js?v=20261227a';
+import { applyProject as applyStudioProject } from './studioWorldModel.js';
+import { resolveLegacySkill } from './studioCombatModel.js';
+import { STARTER_CHARACTERS, resolveStarterCharacter } from './starterCharacters.js';
+import { setVfxSheetOverrides } from './elementalVfxArt.js';
+import { applyScreenPresentation } from './studioScreenRuntime.js';
+import { loadStudioImage } from './studioWorldRender.js';
+import {localRunRequested,parseLocalRun,createLocalRunSession,localRunAssets} from './studioLocalRun.js';
+import {validateRuntimeTerrain} from './studioTerrainValidation.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -28,11 +40,15 @@ const gameScreen = $('#game-screen');
 const previewCanvas = $('#preview-char-canvas');
 const loginCard = $('#login-card');
 const createCard = $('#create-card');
+const charSelectCard = $('#char-select-card');
 const savedProfileBox = $('#saved-profile-box');
+let _activeAccountUid = null;
+let _targetCreateSlot = 0;
 
 const draftChar = {
   name: DAO_NAME_POOL[0],
   gender: 'female',
+  characterId: 'nu',
   hat: 'bamboo',
   robe: 'jade',
   weapon: 'sword'
@@ -42,7 +58,8 @@ let world = null;
 let activeModalType = null;
 let alertTimer = null;
 let displayMode = 'wide';
-try { const stored=localStorage.getItem('vbvd_view_mode'); if(['wide','near','landscape'].includes(stored)) displayMode=stored; }catch{}
+const isLocalStudioRun=localRunRequested();
+try { if(!isLocalStudioRun){const stored=localStorage.getItem('vbvd_view_mode'); if(['wide','near','landscape'].includes(stored)) displayMode=stored;} }catch{}
 let avatarKey='';
 let skillHudKey='',equipPromptKey='',nextPromptRender=0,powerToastTimer=null,skillHudNodes=null;
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -70,8 +87,8 @@ function syncSkillButtons(refresh=false){
   const showDot=hasUnassigned(cfg.weapons.slot1,cfg.skills.group1)||hasUnassigned(cfg.weapons.slot2,cfg.skills.group2);
   editDot.classList.toggle('hidden',!showDot);
  }
- const slots=Array.from({length:10},(_,i)=>skillAtSlot(p,i));
- const layout=wid+'|'+slots.map(s=>s?.id||'-').join('|')+'|'+gameAssets.ready+'|'+p.realmIdx+'|'+p.mastery[wid]?.level;
+ const slots=Array.from({length:10},(_,i)=>{const raw=skillAtSlot(p,i);return raw&&p._studioSandbox&&world?.studioCombat?.skillOverrides?resolveLegacySkill(world.studioCombat,wid,raw):raw;});
+ const layout=wid+'|'+slots.map(s=>s?(s.id+':'+(s.replaceWith||'')+':'+(s.iconAsset||'')):'-').join('|')+'|'+gameAssets.ready+'|'+p.realmIdx+'|'+p.mastery[wid]?.level;
  const updateArt=refresh||skillHudKey!==layout;skillHudKey=layout;
  const player=world.player,blocked=skillControlBlocked(player),hard=(player.stunTimer||0)>0||(player.silenceTimer||0)>0||(player.freezeTimer||0)>0||(player.defeatTimer||0)>0;
  if(!skillHudNodes)skillHudNodes=Array.from({length:10},(_,i)=>({button:document.querySelector(`[data-skill="${i}"]`),slotEl:$(`#sk-icon-${i}`),mask:$(`#sk-cd-${i}`)}));
@@ -87,7 +104,7 @@ function syncSkillButtons(refresh=false){
   button.classList.toggle('skill-no-mana',mana&&!locked);button.classList.toggle('skill-controlled',!!sk&&hard&&!locked);button.classList.toggle('skill-casting',!!sk&&blocked&&!hard&&!locked);
   button.classList.toggle('empowered',!!sk&&world.combo>=6&&(WEAPONS[wid]?.skills.indexOf(sk)||0)>=3&&!locked);
   const unavailable=String(!!sk&&(locked||mana||blocked||rem>.05));if(button.getAttribute('aria-disabled')!==unavailable)button.setAttribute('aria-disabled',unavailable);
-  const reason=!sk||locked?'':hard?' · Bị khống chế':mana?' · Thiếu linh lực':rem>.05?' · Đang hồi chiêu':blocked?' · Đang thi triển':'';const label=button.dataset.baseLabel+reason;if(button.title!==label){button.title=label;button.setAttribute('aria-label',label);}
+  const reason=!sk||locked?'':hard?' · Bị khống chế':mana?' · Thiếu linh lực':rem>.05?' · Đang hồi chiêu':blocked?' · Đang thi triển':'';const label=button.dataset.baseLabel+reason+(sk&&!locked?" · Giữ và kéo để ngắm":"");if(button.title!==label){button.title=label;button.setAttribute('aria-label',label);}
   const cdText=rem>.05?rem.toFixed(1):'';mask.classList.toggle('cooling',rem>.05);if(mask.textContent!==cdText)mask.textContent=cdText;
  }
 }
@@ -95,7 +112,7 @@ function applyDisplayMode(mode=displayMode){
   displayMode=mode;
   const shell=$('#phone-shell');
   if(shell)shell.dataset.display=mode;
-  try{localStorage.setItem('vbvd_view_mode',mode);}catch{}
+  try{if(!isLocalStudioRun)localStorage.setItem('vbvd_view_mode',mode);}catch{}
   if(world)world.setDisplayMode(mode);
 }
 function weatherEmoji(name,isNight){
@@ -111,7 +128,7 @@ function cycleDisplayMode(){const modes=['wide','landscape','near'];applyDisplay
 
 function applyPixelIcons() {
   const mwIcon = $('#nav-mount-wing-icon');
-  if (mwIcon) mwIcon.src = getMountIconUrl('qilin');
+  if (mwIcon) mwIcon.src = 'assets/ui/hud-v392/fly.png';
   document.querySelectorAll('[data-ui-icon]').forEach((img) => {
     img.src = getUiIconUrl(img.dataset.uiIcon);
   });
@@ -239,29 +256,146 @@ function initOnboarding() {
     authMsg.classList.remove('hidden');
   };
   const localResume=$('#btn-local-resume'),authLocal=$('#btn-auth-local');
+  const renderCharSelect = (uid = _activeAccountUid) => {
+    const grid = $('#char-slot-grid');
+    const sub = $('#char-select-sub');
+    const newBtn = $('#btn-char-select-new');
+    if (!grid) return;
+    const roster = listCharacterSlots(uid);
+    const usedCount = roster.slots.filter(Boolean).length;
+    const firstEmpty = roster.slots.findIndex((s) => !s);
+    if (sub) sub.textContent = `${usedCount}/${MAX_CHARACTER_SLOTS} ô nhân vật đang dùng · Lưu riêng từng nhân vật`;
+    if (newBtn) {
+      newBtn.disabled = firstEmpty === -1;
+      newBtn.textContent = firstEmpty === -1 ? 'Đã đầy 4/4 ô' : `＋ Tạo ở Ô ${firstEmpty + 1}`;
+      newBtn.onclick = () => openCreateForSlot(firstEmpty >= 0 ? firstEmpty : 0);
+    }
+    grid.innerHTML = roster.slots.map((prof, idx) => {
+      if (!prof) {
+        return `<button type="button" class="char-slot-card is-empty" data-create-slot="${idx}">` +
+          `<span class="char-slot-num">Ô ${idx + 1}</span>` +
+          `<span class="char-slot-plus">＋</span>` +
+          `<b>Tạo nhân vật mới</b>` +
+          `<small>Ô trống</small>` +
+          `</button>`;
+      }
+      const st = computeStats(prof);
+      const ch = resolveStarterCharacter(prof.characterId, prof.gender);
+      const isActive = idx === roster.activeSlot;
+      const w1 = WEAPONS[prof.weaponId]?.name || prof.weaponId;
+      const w2 = WEAPONS[prof.dualWeapons?.[1]]?.name || '';
+      return `<div class="char-slot-card is-filled${isActive ? ' is-active' : ''}" style="--ch-accent:${ch.accent}">` +
+        `<div class="char-slot-head"><span class="char-slot-num">Ô ${idx + 1}${isActive ? ' · Đang chọn' : ''}</span>` +
+        `<button type="button" class="char-slot-del" data-del-slot="${idx}" title="Xóa nhân vật ở ô ${idx + 1}" aria-label="Xóa">×</button></div>` +
+        `<div class="char-slot-body">` +
+        `<img src="${ch.portrait}" alt="${ch.name}" />` +
+        `<div class="char-slot-info"><b>${String(prof.name || 'Đạo Hữu').replace(/</g, '&lt;')}</b>` +
+        `<small>${st.realm.name} · CP ${formatCompactNumber(st.cp)}</small>` +
+        `<small class="char-slot-wep">${w1}${w2 ? ` / ${w2}` : ''}</small></div>` +
+        `</div>` +
+        `<button type="button" class="char-slot-play" data-play-slot="${idx}">Vào game</button>` +
+        `</div>`;
+    }).join('');
+    grid.querySelectorAll('[data-create-slot]').forEach((btn) => {
+      btn.onclick = () => openCreateForSlot(Number(btn.dataset.createSlot));
+    });
+    grid.querySelectorAll('[data-play-slot]').forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.playSlot);
+        const chosen = selectCharacterSlot(idx, uid);
+        if (!chosen) return;
+        charSelectCard?.classList.add('hidden');
+        titleScreen.classList.remove('creating-mode');
+        startGame(chosen);
+      };
+    });
+    grid.querySelectorAll('[data-del-slot]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.delSlot);
+        const target = roster.slots[idx];
+        if (!target) return;
+        if (!confirm(`Xóa nhân vật "${target.name}" ở Ô ${idx + 1}? Hành động này không thể hoàn tác.`)) return;
+        deleteCharacterSlot(idx, uid);
+        renderCharSelect(uid);
+      };
+    });
+  };
+  const openCharSelect = (uid = _activeAccountUid) => {
+    _activeAccountUid = uid || null;
+    if (world) {
+      saveProfile(world.profile);
+      world.toggleAutoHunt?.(false);
+    }
+    gameScreen.classList.add('hidden');
+    titleScreen.classList.remove('hidden');
+    titleScreen.classList.add('active', 'creating-mode');
+    loginCard.classList.add('hidden');
+    authCard?.classList.add('hidden');
+    createCard.classList.add('hidden');
+    charSelectCard?.classList.remove('hidden');
+    $('.title-logo-wrap')?.classList.add('compact-logo');
+    renderCharSelect(uid);
+  };
+  const openCreateForSlot = (slotIdx) => {
+    _targetCreateSlot = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number(slotIdx) || 0));
+    charSelectCard?.classList.add('hidden');
+    loginCard.classList.add('hidden');
+    authCard?.classList.add('hidden');
+    createCard.classList.remove('hidden');
+    titleScreen.classList.add('creating-mode');
+    $('.title-logo-wrap')?.classList.add('compact-logo');
+    createCard.scrollTop = 0;
+  };
+  window.__mkOpenCharSelect = () => openCharSelect(_activeAccountUid);
+  $('#btn-char-select-back')?.addEventListener('click', () => {
+    charSelectCard?.classList.add('hidden');
+    loginCard.classList.remove('hidden');
+    titleScreen.classList.remove('creating-mode');
+    $('.title-logo-wrap')?.classList.remove('compact-logo');
+  });
+
   const resumeOffline=async()=>{
     const p=await getAuthenticatedLocalProfile();
     if(!p){showAuthMsg('Không tìm thấy bản lưu đúng tài khoản trên máy. Hãy kết nối lại máy chủ.',true);return;}
     if(!enterLocalOfflineMode())return;
     try{sessionStorage.removeItem('mklv_is_admin');}catch{}
-    titleScreen.classList.remove('creating-mode');
-    startGame(p);
-    showAlert('Chế độ ngoại tuyến: lưu trên máy, không kết nối máy chủ. Tải lại trang để chơi online.');
+    _activeAccountUid = p.cloudOwnerUid || null;
+    openCharSelect(_activeAccountUid);
   };
   const offerOffline=async(msg)=>{
     const p=await getAuthenticatedLocalProfile();
     authLocal?.classList.toggle('hidden',!p);
     showAuthMsg(p?`${msg} Có bản lưu đúng tài khoản trên máy; bạn có thể chơi ngoại tuyến.`:msg,true);
   };
-  if(localResume&&!isAdminTestMode()){localResume.onclick=resumeOffline;getAuthenticatedLocalProfile().then(p=>localResume.classList.toggle('hidden',!p)).catch(()=>{});}
+  if(localResume&&!isAdminTestMode()){
+    localResume.onclick=resumeOffline;
+    getAuthenticatedLocalProfile().then(p=>{
+      if(!p)return;
+      const r=listCharacterSlots(p.cloudOwnerUid||null);
+      const count=r.slots.filter(Boolean).length;
+      localResume.textContent=`Chọn nhân vật (${count}/${MAX_CHARACTER_SLOTS})`;
+      localResume.classList.remove('hidden');
+    }).catch(()=>{});
+  }
   if(authLocal)authLocal.onclick=resumeOffline;
   const localTest=$('#btn-local-test');
   if(localTest&&isAdminTestMode()){
+    const testRoster = listCharacterSlots(null);
+    const usedLocal = testRoster.slots.filter(Boolean).length;
+    localTest.textContent = usedLocal ? `Chọn nhân vật local (${usedLocal}/${MAX_CHARACTER_SLOTS})` : 'Vào game kiểm thử local';
     localTest.classList.remove('hidden');
+    $('#btn-studio-draft')?.classList.remove('hidden');
     localTest.onclick=()=>{
       if(!enterLocalOfflineMode())return;
-      const p=loadProfile()||createDefaultProfile({name:'Admin Test',weapon:'sword'});
-      saveProfile(p);startGame(p);
+      const r = listCharacterSlots(null);
+      if (r.slots.some(Boolean)) {
+        openCharSelect(null);
+      } else {
+        const p = createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });
+        saveCharacterToSlot(p, 0, null);
+        startGame(p);
+      }
     };
   }
   const openAuthWithMode = (mode) => {
@@ -339,12 +473,11 @@ function initOnboarding() {
           showAuthMsg('Đang xác nhận phiên đăng nhập...');
           const sid=await claimActiveSession();
           if(!sid)return await offerOffline(getSessionClaimFailure());
-          showAuthMsg(cloud.msg || 'Đã đăng nhập & tải nhân vật từ Cloud!');
+          _activeAccountUid = res.user?.uid || cloud.profile.cloudOwnerUid || null;
+          showAuthMsg(cloud.msg || 'Đã đăng nhập & tải danh sách nhân vật!');
           setTimeout(() => {
-            authCard?.classList.add('hidden');
-            titleScreen.classList.remove('creating-mode');
-            startGame(cloud.profile);
-          }, 500);
+            openCharSelect(_activeAccountUid);
+          }, 420);
         } else {
           if (!cloud.missing) return await offerOffline(cloud.msg || 'Không thể tải bản lưu.');
           showAuthMsg('Tài khoản chưa có nhân vật — mời tạo mới!');
@@ -405,9 +538,47 @@ function initOnboarding() {
       };
     });
   };
+  const renderCharPicker = () => {
+    const charGrid = $('#starter-char-grid');
+    if (!charGrid) return;
+    charGrid.innerHTML = STARTER_CHARACTERS.map((ch) =>
+      `<button type="button" class="starter-char-card${draftChar.characterId === ch.id ? ' active' : ''}" data-char="${ch.id}" style="--ch-accent:${ch.accent}" title="${ch.name} · ${ch.tag}">` +
+      `<img src="${ch.portrait}" alt="${ch.name}" />` +
+      `<b>${ch.name.replace(/^(\S+\s+\S+).*/, '$1')}</b>` +
+      `<small>${ch.tag}</small>` +
+      `</button>`
+    ).join('');
+    charGrid.querySelectorAll('[data-char]').forEach((btn) => {
+      btn.onclick = () => {
+        const ch = resolveStarterCharacter(btn.dataset.char);
+        draftChar.characterId = ch.id;
+        draftChar.gender = ch.gender;
+        const chibiImg = $('#chibi-preview-img');
+        if (chibiImg) chibiImg.src = ch.portrait;
+        const nameInput = $('#input-dao-name');
+        const defaultNames = new Set(STARTER_CHARACTERS.map((x) => x.defaultDaoName));
+        if (nameInput && (defaultNames.has(nameInput.value.trim()) || !nameInput.value.trim())) {
+          nameInput.value = ch.defaultDaoName;
+          draftChar.name = ch.defaultDaoName;
+        }
+        document.querySelectorAll('#gender-group button').forEach((g) => {
+          g.classList.toggle('active', g.dataset.gender === ch.gender);
+        });
+        renderCharPicker();
+      };
+    });
+  };
   bindGroup('#gender-group', 'gender', 'gender');
   bindGroup('#hat-group', 'hat', 'hat');
   bindGroup('#robe-group', 'robe', 'robe');
+  document.querySelectorAll('#gender-group button').forEach((b) => {
+    b.addEventListener('click', () => {
+      const ch = resolveStarterCharacter(null, b.dataset.gender);
+      draftChar.characterId = ch.id;
+      renderCharPicker();
+    });
+  });
+  renderCharPicker();
 
   // Dual-weapon picker (must select exactly 2 distinct weapons out of 13)
   let selectedDual = [draftChar.weapon || 'sword', draftChar.weapon2 || 'blade'];
@@ -460,7 +631,10 @@ function initOnboarding() {
         weapon2: selectedDual[1],
         name: chosenName
       });
-      saveProfile(p);
+      if (_activeAccountUid) p.cloudOwnerUid = _activeAccountUid;
+      const rNow = listCharacterSlots(_activeAccountUid);
+      const targetSlot = rNow.slots[_targetCreateSlot] ? rNow.slots.findIndex((s) => !s) : _targetCreateSlot;
+      saveCharacterToSlot(p, targetSlot >= 0 ? targetSlot : _targetCreateSlot, _activeAccountUid);
       await claimActiveSession();
       const firstSave = await saveCloudProfile(p);
       if(!firstSave.ok && !isAdminPanelAllowed()) console.warn(firstSave.msg);
@@ -506,11 +680,11 @@ function syncHud() {
   $('#hud-realm-name').title=st.realm.name;
   $('#hud-player-name').textContent=p.name;
   $('#hud-player-name').title=p.name;
-  const key=[p.gender,p.hat,p.robe,p.weaponId,gameAssets.ready].join('|');
+  const key=[p.characterId||'',p.gender,p.hat,p.robe,p.weaponId,gameAssets.ready].join('|');
   if(avatarKey!==key){
     avatarKey=key;
     const c=$('#hud-avatar-canvas'),g=c.getContext('2d');
-    drawHudPortrait(g,{gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId});
+    drawHudPortrait(g,{characterId:p.characterId,gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId});
   }
   const cpEl = $('#hud-cp-val');
   if (cpEl) {
@@ -606,7 +780,7 @@ function syncHud() {
       <button type="button" data-gh="water">💧<span>Tưới hết</span></button>
       <button type="button" data-gh="harvest" class="is-gold">🌾<span>Thu hết</span></button>
       <button type="button" data-gh="exchange">🧺<span>Đổi đồ</span></button>
-      <button type="button" data-gh="exit" class="is-exit">🚪<span>Về Làng</span></button>
+      <button type="button" data-gh="exit" class="is-exit">🚪<span>Hồi Thành</span></button>
     `;
     gBar.querySelector('[data-gh="plant"]').addEventListener('click', () => quickPlantAll(world));
     gBar.querySelector('[data-gh="water"]').addEventListener('click', () => quickWaterAll(world));
@@ -615,11 +789,16 @@ function syncHud() {
       world._gardenModalState = { mode: 'warehouse', plotIdx: 0 };
       openModal('garden');
     });
-    gBar.querySelector('[data-gh="exit"]').addEventListener('click', () => world.returnToVillage());
+    gBar.querySelector('[data-gh="exit"]').addEventListener('click', () => world.returnToCity());
     $('#game-screen')?.appendChild(gBar);
   }
   if (gBar) gBar.classList.toggle('hidden', !inGarden);
 
+  const retBtn = $('#btn-return-town');
+  if (retBtn && world?.getHomeCityId) {
+    const hName = ZONES[world.getHomeCityId()]?.name || 'Làng Thê Hà';
+    retBtn.title = `Hồi Thành · ${hName}`;
+  }
   syncSkillButtons();
 
   const dashBtn = $('#btn-dash');
@@ -645,6 +824,28 @@ function syncHud() {
   const canBreak = Boolean(nextRealm && p.xp >= st.realm.xpCap);
   $('#btn-breakthrough-ready').classList.toggle('hidden', !canBreak);
   $('#btn-breakthrough-ready').classList.toggle('is-ready', canBreak);
+  const questReady = Boolean(q && p.questProgress >= q.goal);
+  ensureDailyProgress(p);
+  const dailyReady = DAILY_TASKS.some((t) => !(p.dailies?.claimed || []).includes(t.id) && (p.dailies?.progress?.[t.stat] || 0) >= t.goal);
+  const sideQuestReady = hasClaimableSideQuest(p);
+  const offlineReady = (getOfflineCultivationGain(p)?.xp || 0) > 0;
+  const hubReady = getQuestHubAlertFlags(p).any;
+  const mailNotice = Boolean($('#hud-mail-dot') && !$('#hud-mail-dot').classList.contains('hidden'));
+  const welfareNotice = Boolean($('#hud-welfare-dot') && !$('#hud-welfare-dot').classList.contains('hidden'));
+  const menuDot = $('#hud-menu-dot');
+  if (menuDot) menuDot.classList.toggle('hidden', !(canBreak || offlineReady || questReady || dailyReady || sideQuestReady || hubReady || mailNotice || welfareNotice));
+
+  const trPill = $('#travel-status-pill');
+  const trText = $('#travel-status-text');
+  if (trPill && trText) {
+    const tr = world.autoTravel;
+    trPill.classList.toggle('hidden', !tr);
+    if (tr) {
+      trText.textContent = tr.stage === 'hub-flight'
+        ? `🧭 Qua ${tr.viaHubName} → ${tr.targetName}`
+        : `🧭 Đang đi tới ${tr.targetName} (${tr.hopIndex}/${tr.totalHops})${tr.nextPortalLabel ? ` · qua ${tr.nextPortalLabel}` : ''}`;
+    }
+  }
 
   $('#btn-auto-hunt').classList.toggle('active', world.autoHunt);
   $('#btn-auto-hunt').textContent = world.autoHunt ? 'Đang Tự Động' : 'Tự Động';
@@ -668,7 +869,7 @@ function syncHud() {
 
 function openModal(type) {
   if (!world) return;
-  if(isLocalOfflineMode()&&['online','chat','friends','mail','welfare','rank','worldBoss','serverEvents','giftcode','feedback'].includes(type)){showAlert('Chức năng này cần kết nối máy chủ.');return;}
+  if(isLocalOfflineMode()&&['online','friends','mail','welfare','rank','worldBoss','serverEvents','giftcode','feedback'].includes(type)){showAlert('Chức năng này cần kết nối máy chủ.');return;}
   if(type==='admin'&&!isAdminUnlocked())return;
   if(type==='bag') {world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';world._bagSearch='';}
   activeModalType = type;
@@ -691,7 +892,7 @@ function closeModal() {
   $('#modal-backdrop').classList.add('hidden');
 }
 
-function startGame(profile) {
+function startGame(profile,studioRun=null) {
   sound.ensureReady();
   sound.startBgm();
   applyPixelIcons();
@@ -700,8 +901,8 @@ function startGame(profile) {
   titleScreen.classList.add('hidden');
   gameScreen.classList.remove('hidden');
   if(isLocalOfflineMode()){
-    $('#hud-player-name')?.setAttribute('title','Chế độ ngoại tuyến · lưu trên máy');
-    ['btn-hud-mail','btn-hud-welfare','btn-hud-rank','btn-hud-boss','btn-hud-chat','mini-chat-open'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+    $('#hud-player-name')?.setAttribute('title',studioRun?'Chạy game cục bộ · hồ sơ thử trong bộ nhớ':'Chế độ ngoại tuyến · lưu trên máy');
+    ['btn-hud-mail','btn-hud-welfare','btn-hud-rank','btn-hud-boss','btn-hud-chat'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
   }
 
   world = new GameWorld({
@@ -714,6 +915,12 @@ function startGame(profile) {
     onAlert: showAlert,
     onPowerGain: showPowerToast
   });
+  if(studioRun){
+    world.studioCombat=studioRun.combat;world.studioContent=studioRun.content;
+    world.studioCharacter=studioRun.character;world._studioRun=studioRun;
+    displayMode=studioRun.config.display;
+    pushLootLog(studioRun.label+' · phiên thử cục bộ, không lưu tiến trình.');
+  }
   world._onChangeDisplayMode = applyDisplayMode;
   // The localhost draft is only consumed by the isolated Admin Test save.
   let nextOps=0,opsPending=false,opsSignature='';
@@ -725,6 +932,9 @@ function startGame(profile) {
   }catch{/* Missing/unpublished rules leave default gameplay in place. */world.gameOps=null;}finally{opsPending=false;}};
   refreshOps();
   applyDisplayMode();
+  if(studioRun&&studioRun.project.content?.presentation){
+    applyScreenPresentation(studioRun.content.presentation,{root:document,world,includeTitle:true});
+  }
   window.addEventListener('resize', () => world && world.resize());
   // Label placement receives the HUD's real occupied heights, including opened legend/boss rows.
   const hudTop=$('#hud-top'),hudBottom=$('#hud-bottom');
@@ -735,9 +945,15 @@ function startGame(profile) {
   }
   measureFieldInsets();
   bindGameplayControls();
+  // Both local Admin Test and Studio playtest begin on the actual game field.
+  // The tools are opt-in so the full-screen modal cannot cover the avatar at spawn.
+  if(isAdminPanelAllowed()){
+    const tools=document.querySelector('.hud-action-group');
+    if(tools&&!$('#studio-local-open-admin')){const b=document.createElement('button');b.type='button';b.id='studio-local-open-admin';b.className='hud-settings-btn';b.textContent='Test';b.title=(studioRun?.label||'Admin Test')+' · Bảng công cụ kiểm thử (F8)';b.setAttribute('aria-label','Bảng công cụ kiểm thử cục bộ');b.onclick=()=>openModal('admin');tools.insertBefore(b,$('#btn-hud-menu'));}
+  }
   syncHud();
   // Single-device login protection: kick older device if another device signs in
-  claimActiveSession().then((sid) => {
+  if(!studioRun)claimActiveSession().then((sid) => {
     if (!sid) return;
     watchActiveSession(async () => {
       try { leaveMobRoom(); } catch {}
@@ -747,8 +963,6 @@ function startGame(profile) {
       location.reload();
     });
   }).catch(() => {});
-  if(isAdminPanelAllowed())openModal('admin');
-
   let last = performance.now();
   let nextPresenceAt = 0;
   let nextCloudAt = performance.now() + CLOUD_AUTOSAVE_MS;
@@ -775,11 +989,7 @@ function startGame(profile) {
         const hasUnread = mails.some((m) => !claimed.has(m.id));
         $('#hud-mail-dot')?.classList.toggle('hidden', !hasUnread);
       }).catch(() => {});
-      fetchWorldChatV2(2).then((msgs) => {
-        const el = $('#mini-chat-open');
-        const lastMsg = msgs[msgs.length - 1];
-        if (el && lastMsg) el.textContent = `💬 [${lastMsg.kind === 'gm' ? 'GM' : lastMsg.kind === 'system' ? 'Thiên Đạo' : (lastMsg.name || 'Tu Sĩ')}] ${lastMsg.text}`;
-      }).catch(() => {});
+      if (typeof window.__mkRefreshHudChat === 'function') window.__mkRefreshHudChat();
       isBossTestOpen().then((testOn) => {
         $('#btn-hud-boss')?.classList.toggle('hidden', !(isScheduledBossTime() || testOn));
       }).catch(() => {});
@@ -911,6 +1121,11 @@ function stSyncCooldowns() {
     $('#dungeon-progress-fill').style.width=Math.max(0,trial.timer/150*100)+'%';
   }
 
+  const retBtn = $('#btn-return-town');
+  if (retBtn && world?.getHomeCityId) {
+    const hName = ZONES[world.getHomeCityId()]?.name || 'Làng Thê Hà';
+    retBtn.title = `Hồi Thành · ${hName}`;
+  }
   syncSkillButtons();syncEquipPrompt();
   const dashBtn = $('#btn-dash');
   const dashMask = $('#dash-cd-mask');
@@ -993,8 +1208,10 @@ function bindGameplayControls() {
       openModal('character');
     };
   }
-  $('#btn-hud-chat')?.addEventListener('click', () => openModal('chat'));
-  $('#btn-hud-settings').onclick = () => openModal('settings');
+  $('#btn-hud-chat')?.addEventListener('click', () => $('#btn-chat-fab')?.click());
+  $('#travel-cancel-btn')?.addEventListener('click', () => world?.stopAutoTravel('Đã dừng tự di chuyển.'));
+  const menuBtn = $('#btn-hud-menu');
+  if (menuBtn) menuBtn.onclick = () => openModal('menu');
   const questRow = $('#quest-banner-row');
   const questCollapseBtn = $('#btn-quest-collapse');
   if (questCollapseBtn && questRow) {
@@ -1019,7 +1236,7 @@ function bindGameplayControls() {
   $('#btn-auto-hunt').onclick = () => world.toggleAutoHunt();
   $('#btn-meditate').onclick = () => world.toggleMeditate();
   $('#btn-toggle-mount').onclick = () => world.toggleMount();
-  $('#btn-return-town').onclick = () => world.returnToVillage();
+  $('#btn-return-town').onclick = () => world.returnToCity();
   $('#btn-breakthrough-ready').onclick = () => world.startBreakthrough();
   $('#btn-dash').onclick = () => world.triggerDash();
   $('#btn-basic-attack').onclick = () => world.useBasicAttack();
@@ -1042,17 +1259,173 @@ function bindGameplayControls() {
   $('#btn-hud-welfare')?.addEventListener('click', () => openModal('welfare'));
   $('#btn-hud-rank')?.addEventListener('click', () => openModal('rank'));
   $('#btn-hud-boss')?.addEventListener('click', () => openModal('worldBoss'));
-  $('#mini-chat-open')?.addEventListener('click', () => openModal('chat'));
+  const chatBox = $('#mini-world-chat');
+  const chatFab = $('#btn-chat-fab');
+  const chatDot = $('#hud-chat-dot');
+  const chatList = $('#hud-chat-list');
+  const chatInput = $('#hud-chat-input');
+  const chatNote = $('#hud-chat-note');
+  const chatWhisperRow = $('#hud-chat-whisper-row');
+  const chatTarget = $('#hud-chat-target');
+  const chatEmojiPop = $('#hud-chat-emoji-pop');
+  const escChat = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let activeChatCh = world._activeChatChannel || 'world';
+  let chatNoteTimer = 0;
+  let lastSeenChatSig = '';
+  let chatInitialized = false;
+  let hasUnreadChat = false;
+
+  const syncChatDotUi = () => {
+    chatDot?.classList.toggle('hidden', !hasUnreadChat);
+    chatFab?.classList.toggle('has-unread', hasUnreadChat);
+  };
+  const chatMsgSig = (msgs) => {
+    if (!msgs || !msgs.length) return '';
+    const last = msgs[msgs.length - 1];
+    return `${msgs.length}|${last.id || ''}|${last.name || ''}|${last.text || ''}`;
+  };
+
+  const setChatNote = (msg, isWarn = true) => {
+    if (!chatNote) return;
+    clearTimeout(chatNoteTimer);
+    if (!msg) { chatNote.classList.add('hidden'); chatNote.textContent = ''; return; }
+    chatNote.textContent = msg;
+    chatNote.style.color = isWarn ? '#ffd466' : '#7ef0be';
+    chatNote.classList.remove('hidden');
+    chatNoteTimer = setTimeout(() => chatNote.classList.add('hidden'), 2600);
+  };
+
+  const renderHudChat = async () => {
+    if (!chatBox || !chatList) return;
+    const ch = activeChatCh;
+    const msgs = await fetchWorldChatV2(40, ch).catch(() => []);
+    if (ch !== activeChatCh) return;
+    const sig = chatMsgSig(msgs);
+    const isClosed = (chatBox.dataset.chatState || 'closed') === 'closed';
+    if (!chatInitialized) {
+      chatInitialized = true;
+      lastSeenChatSig = sig;
+    } else if (isClosed && sig && sig !== lastSeenChatSig) {
+      hasUnreadChat = true;
+      syncChatDotUi();
+    } else if (!isClosed) {
+      lastSeenChatSig = sig;
+      if (hasUnreadChat) { hasUnreadChat = false; syncChatDotUi(); }
+    }
+    const atBottom = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 64;
+    chatList.innerHTML = msgs.map((m) => `
+      <div class="mk-chat-msg ${m.kind === 'gm' ? 'is-gm' : m.kind === 'system' ? 'is-sys' : ''}">
+        <b>${escChat(m.kind === 'gm' ? 'GM' : m.kind === 'system' ? 'Thiên Đạo' : (m.name || 'Đạo Hữu'))}${m.targetName ? ` → ${escChat(m.targetName)}` : ''} :</b>
+        <span>${escChat(m.text)}</span>
+      </div>
+    `).join('');
+    if (atBottom || chatList.scrollTop === 0) chatList.scrollTop = chatList.scrollHeight;
+  };
+  window.__mkRefreshHudChat = renderHudChat;
+
+  const syncChatChannelUi = (ch) => {
+    activeChatCh = ch;
+    world._activeChatChannel = ch;
+    const meta = CHAT_CHANNELS.find((c) => c.id === ch) || CHAT_CHANNELS[0];
+    chatBox?.setAttribute('data-channel', ch);
+    chatBox?.querySelectorAll('.mk-chat-tab').forEach((t) => {
+      const on = t.dataset.ch === ch;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    if (chatInput) chatInput.placeholder = meta.placeholder;
+    chatWhisperRow?.classList.toggle('hidden', ch !== 'whisper');
+    renderHudChat();
+  };
+
+  if (chatEmojiPop && !chatEmojiPop.children.length) {
+    chatEmojiPop.innerHTML = CHAT_EMOJIS.map((em) => `<button type="button" class="mk-emoji-item" data-em="${escChat(em)}">${escChat(em)}</button>`).join('');
+    chatEmojiPop.querySelectorAll('.mk-emoji-item').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (chatInput) { chatInput.value += btn.dataset.em || ''; chatInput.focus(); }
+        chatEmojiPop.classList.add('hidden');
+      });
+    });
+  }
+
+  chatBox?.querySelectorAll('.mk-chat-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      syncChatChannelUi(btn.dataset.ch || 'world');
+      if (chatBox.dataset.chatState === 'collapsed') chatBox.dataset.chatState = 'compact';
+    });
+  });
+
+  const setChatState = (next) => {
+    if (!chatBox) return;
+    chatBox.dataset.chatState = next;
+    const open = next !== 'closed';
+    chatFab?.classList.toggle('is-open', open);
+    chatFab?.setAttribute('aria-expanded', String(open));
+    chatEmojiPop?.classList.add('hidden');
+    if (open) {
+      hasUnreadChat = false;
+      syncChatDotUi();
+      renderHudChat();
+      if (chatList) requestAnimationFrame(() => { chatList.scrollTop = chatList.scrollHeight; });
+    }
+  };
+
+  chatFab?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const cur = chatBox?.dataset.chatState || 'closed';
+    setChatState(cur === 'closed' ? 'compact' : 'closed');
+  });
+  $('#mini-chat-close')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setChatState('closed');
+  });
+  $('#mini-chat-open')?.addEventListener('click', () => {
+    const cur = chatBox?.dataset.chatState || 'compact';
+    setChatState(cur === 'expanded' ? 'compact' : 'expanded');
+  });
   $('#mini-chat-toggle')?.addEventListener('click', () => {
-    const bar = $('#mini-world-chat');
-    if (!bar) return;
-    const collapsed = bar.classList.toggle('is-collapsed');
-    $('#mini-chat-toggle').textContent = collapsed ? '▴' : '▾';
+    const cur = chatBox?.dataset.chatState || 'compact';
+    if (cur === 'expanded') setChatState('compact');
+    else setChatState('closed');
   });
+  $('#hud-chat-emoji-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    chatEmojiPop?.classList.toggle('hidden');
+  });
+  document.addEventListener('click', (e) => {
+    if (chatEmojiPop && !chatEmojiPop.classList.contains('hidden') && !chatBox?.contains(e.target)) {
+      chatEmojiPop.classList.add('hidden');
+    }
+  });
+
+  const sendHudChat = async () => {
+    const txt = chatInput?.value || '';
+    if (!txt.trim()) return;
+    if (activeChatCh === 'whisper' && !String(chatTarget?.value || '').trim()) {
+      setChatNote('Nhập tên người nhận trước khi gửi mật đàm.');
+      chatTarget?.focus();
+      return;
+    }
+    const res = await sendWorldChatV2(world.profile, txt, 'player', activeChatCh, {
+      targetName: chatTarget?.value || '',
+      zoneId: world.zone?.id || ''
+    });
+    if (!res.ok) { setChatNote(res.msg || 'Gửi tin thất bại.'); return; }
+    if (chatInput) chatInput.value = '';
+    setChatNote('');
+    if (chatBox?.dataset.chatState === 'collapsed') setChatState('compact');
+    await renderHudChat();
+  };
+  $('#hud-chat-send')?.addEventListener('click', sendHudChat);
+  chatInput?.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); sendHudChat(); }
+  });
+  chatTarget?.addEventListener('keydown', (e) => e.stopPropagation());
+  syncChatChannelUi(activeChatCh);
   $('#btn-legend-toggle').onclick = () => { const row=$('#legend-row'),open=row.hidden;row.hidden=!open;$('#btn-legend-toggle').setAttribute('aria-expanded',String(open));$('#btn-legend-toggle').classList.toggle('is-open',open); };
-  document.querySelectorAll('.skill-btn').forEach((btn) => {
-    btn.onclick = () => {const i=Number(btn.dataset.skill);if(!skillAtSlot(world.profile,i)){world._weaponsSubTab='active';world._vbcPane='loadout';openModal('weapons');return;}world.useSkill(i);};
-  });
+  bindSkillAimButtons({buttons:document.querySelectorAll('.skill-btn'),canvas:wc,getWorld:()=>world,onSound:()=>sound.ensureReady(),onEmpty:i=>{if(skillAtSlot(world.profile,i))return false;world._weaponsSubTab='active';world._vbcPane='loadout';openModal('weapons');return true;}});
 
   document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
     btn.onclick = () => openModal(btn.dataset.modal);
@@ -1109,16 +1482,91 @@ function bindGameplayControls() {
   });
 }
 
-preloadGameAssets()
+// Local Studio launch bypasses the login and normal/admin saved-profile flow.
+// The selected snapshot is loaded, validated, and applied before the first world load.
+async function initLocalStudioRun(preload){
+  const banner=$('#title-test-banner');
+  if(banner){banner.textContent='CHẠY CỤC BỘ · KHÔNG LƯU TIẾN TRÌNH';banner.classList.remove('hidden');}
+  loginCard.innerHTML='<div class="mklv-corner tl"></div><div class="mklv-corner tr"></div><div class="mklv-corner bl"></div><div class="mklv-corner br"></div><div class="panel-header-ornament mklv-panel-head">PHIÊN KIỂM THỬ CỤC BỘ</div><div class="studio-local-title-body"><p id="studio-local-status" role="status">Đang nạp bản đồ và tài nguyên…</p><p id="studio-local-detail"></p><button id="studio-local-start" type="button" class="btn-primary-cinnabar mklv-btn-primary" disabled>Vào game kiểm thử</button><a class="studio-local-back" href="/studio/run.html">← Chọn lại cấu hình</a></div>';
+  const status=$('#studio-local-status'),detail=$('#studio-local-detail'),start=$('#studio-local-start');
+  const audio=$('#btn-title-audio');
+  if(audio)audio.onclick=()=>{sound.setEnabled(!sound.enabled);audio.textContent=sound.enabled?'Nhạc Nền':'Đã Tắt';};
+  try{
+    if(!enterLocalOfflineMode())throw Error('Chạy Studio chỉ được phép trên máy cục bộ.');
+    const config=parseLocalRun();
+    let state=null;
+    if(config.source!=='base'){
+      const r=await fetch('/api/studio/state',{cache:'no-store'});if(!r.ok)throw Error('Không đọc được phiên bản Studio.');state=await r.json();
+    }
+    const session=createLocalRunSession(state,config);
+    await preload;
+    const terrainErrors=validateRuntimeTerrain(session.project);if(terrainErrors.length)throw Error(terrainErrors[0]);
+    await Promise.all(localRunAssets(session).map(loadStudioImage));
+    applyStudioProject(session.project);
+    setVfxSheetOverrides(session.combat.vfxOverrides);
+    if(session.project.content?.presentation){
+      const p=applyScreenPresentation(session.content.presentation,{root:document,includeTitle:true});
+      sound.bgmVolume=p.bgm/100;sound.sfxVolume=p.sfx/100;sound.syncGains();
+    }
+    status.textContent=session.label+' · '+session.map.name;
+    detail.textContent=REALMS[session.profile.realmIdx].name+' · '+WEAPONS[session.profile.weaponId].name+' · Thuần thục '+config.mastery+' · Hồ sơ mới trong bộ nhớ';
+    start.disabled=false;
+    start.onclick=()=>{if(start.disabled)return;start.disabled=true;startGame(session.profile,session);};
+  }catch(e){status.textContent='Không thể chạy thử: '+e.message;status.classList.add('studio-local-error');detail.textContent='Quay lại Studio để kiểm tra hoặc chọn phiên bản khác.';}
+}
+
+const loadingOverlay = $('#game-loading-overlay');
+const loadingFillEl = $('#loading-fill');
+const loadingPctEl = $('#loading-pct');
+const loadingStageEl = $('#loading-stage');
+let _loadingMaxPct = 0;
+let _loadingDone = false;
+function updateLoadingProgress(pct, label) {
+  if (!loadingOverlay || _loadingDone) return;
+  const clamped = Math.max(_loadingMaxPct, Math.max(0, Math.min(100, Math.round(Number(pct) || 0))));
+  _loadingMaxPct = clamped;
+  if (loadingFillEl) loadingFillEl.style.width = `${clamped}%`;
+  if (loadingPctEl) loadingPctEl.textContent = `${clamped}%`;
+  if (label && loadingStageEl) loadingStageEl.textContent = label;
+}
+function hideLoadingOverlay() {
+  if (!loadingOverlay || _loadingDone) return;
+  _loadingDone = true;
+  updateLoadingProgress(100, 'Sẵn sàng bước vào tiên đồ!');
+  if (loadingFillEl) loadingFillEl.style.width = '100%';
+  if (loadingPctEl) loadingPctEl.textContent = '100%';
+  loadingOverlay.classList.add('is-hidden');
+  setTimeout(() => { loadingOverlay.style.display = 'none'; }, 460);
+}
+const _loadingFailsafe = setTimeout(hideLoadingOverlay, 10000);
+
+const initialAssets=preloadGameAssets(updateLoadingProgress)
   .then(() => {
+    clearTimeout(_loadingFailsafe);
+    updateLoadingProgress(100, 'Sẵn sàng bước vào tiên đồ!');
     applyPixelIcons();
-    const existing = loadProfile();
+    const existing = isLocalStudioRun?null:loadProfile();
     if (existing && $('#saved-meta-text')) {
       const st = computeStats(existing);
       $('#saved-meta-text').innerHTML = `<img class="px-icon xs" src="${getUiIconUrl('sword')}" alt="" /> Lực Chiến ${st.cp} · <img class="px-icon xs" src="${getUiIconUrl('jade')}" alt="" /> ${existing.jade} Linh Ngọc`;
     }
     syncHud();
+    setTimeout(hideLoadingOverlay, 240);
   })
-  .catch(() => {});
+  .catch(() => {
+    clearTimeout(_loadingFailsafe);
+    hideLoadingOverlay();
+  });
 
-initOnboarding();
+if(isLocalStudioRun)initLocalStudioRun(initialAssets);
+else {
+  initialAssets.catch(()=>{});
+  initOnboarding();
+  if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('create')==='1'){
+    loginCard?.classList.add('hidden');
+    $('#auth-card')?.classList.add('hidden');
+    createCard?.classList.remove('hidden');
+    titleScreen?.classList.add('creating-mode');
+    $('.title-logo-wrap')?.classList.add('compact-logo');
+  }
+}

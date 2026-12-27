@@ -40,14 +40,14 @@ const SLOT_SUB_POOL = {
   back:     ['skillDmg', 'critDmg', 'lifesteal', 'atk', 'hp', 'def', 'cdr', 'armorPen', 'dodge']
 };
 
-function randRange(min, max) {
-  return min + Math.random() * (max - min);
+function randRange(min, max, rng = Math.random) {
+  return min + rng() * (max - min);
 }
 
-function rollStatValue(key, scale, rarMult, rarityIdx, isPrimary) {
+function rollStatValue(key, scale, rarMult, rarityIdx, isPrimary, rng = Math.random) {
   const def = GEAR_STAT_MAP[key];
   if (!def) return 0;
-  const variance = randRange(0.86, 1.22);
+  const variance = randRange(0.86, 1.22, rng);
   const roleMult = isPrimary ? 1.0 : 0.78;
   if (def.unit === '%') {
     // Percentage stats scale gently with rarity & item variance so they stay balanced
@@ -62,22 +62,22 @@ function rollStatValue(key, scale, rarMult, rarityIdx, isPrimary) {
   return Math.max(1, Math.round(def.base * scale * variance * roleMult));
 }
 
-export function rollGearAffixes(slotId, level = 1, rarityIdx = 0, rarMult = 1.0) {
+export function rollGearAffixes(slotId, level = 1, rarityIdx = 0, rarMult = 1.0, rng = Math.random) {
   const scale = (1 + level * 0.22) * rarMult;
   const stats = {};
 
   // Pick a random primary pair for this slot (so two items of the same slot can differ!)
   const primaryChoices = SLOT_PRIMARY_POOLS[slotId] || [['atk', 'hp']];
-  const primaryKeys = primaryChoices[Math.floor(Math.random() * primaryChoices.length)];
+  const primaryKeys = primaryChoices[Math.floor(rng() * primaryChoices.length)];
   for (const k of primaryKeys) {
-    stats[k] = rollStatValue(k, scale, rarMult, rarityIdx, true);
+    stats[k] = rollStatValue(k, scale, rarMult, rarityIdx, true, rng);
   }
 
   // Decide total stat lines by rarity: Common 3, Fine 3-4, Rare 4, Mystic 5, Earth 6
   const targetLines = rarityIdx === 0
-    ? (Math.random() < 0.45 ? 3 : 2)
+    ? (rng() < 0.45 ? 3 : 2)
     : rarityIdx === 1
-      ? (Math.random() < 0.55 ? 4 : 3)
+      ? (rng() < 0.55 ? 4 : 3)
       : rarityIdx === 2
         ? 4
         : rarityIdx === 3
@@ -90,14 +90,14 @@ export function rollGearAffixes(slotId, level = 1, rarityIdx = 0, rarMult = 1.0)
   let guard = 0;
   while (Object.keys(stats).length < targetLines && guard < 32) {
     guard++;
-    const source = pool.length > 0 && Math.random() < 0.8 ? pool : extraPool;
-    const pick = source[Math.floor(Math.random() * source.length)];
+    const source = pool.length > 0 && rng() < 0.8 ? pool : extraPool;
+    const pick = source[Math.floor(rng() * source.length)];
     if (stats[pick] !== undefined) {
       const idx = pool.indexOf(pick);
       if (idx !== -1) pool.splice(idx, 1);
       continue;
     }
-    stats[pick] = rollStatValue(pick, scale, rarMult, rarityIdx, false);
+    stats[pick] = rollStatValue(pick, scale, rarMult, rarityIdx, false, rng);
     const idx = pool.indexOf(pick);
     if (idx !== -1) pool.splice(idx, 1);
   }

@@ -7,7 +7,7 @@ const at=Date.parse('2026-12-27T16:59:00Z'); // Sunday 23:59 in Vietnam
 const next=at+120000;
 assert.deepEqual(chroniclePeriods(at),{day:'2026-12-27',week:'2026-12-21'});
 assert.deepEqual(chroniclePeriods(next),{day:'2026-12-28',week:'2026-12-28'});
-assert.equal(CHRONICLE_CATALOG.length,112);
+assert.equal(CHRONICLE_CATALOG.length,Object.values(ZONES).filter(z=>!z.safe&&!z.isSafeZone&&!z.instance).reduce((n,z)=>n+z.spawns.length,0)); assert(CHRONICLE_CATALOG.length>=112);
 assert.equal(new Set(CHRONICLE_CATALOG.map(e=>e.id)).size,CHRONICLE_CATALOG.length);
 assert(CHRONICLE_CATALOG.every(e=>!ZONES[e.zoneId].safe&&!ZONES[e.zoneId].instance));
 const p=createDefaultProfile({name:'Chronicle tester'});
@@ -43,4 +43,4 @@ assert.equal(ensureChronicle(loaded,at,oldCp).daily.day,'2026-12-28');assert.equ
 // Invalid loaded record cannot grant arbitrary rewards or unearned titles.
 loaded.chronicle.codex[entry.id]={kills:1,claimed:99};loaded.chronicle.title='invalid';loaded.chronicle.achievements.push('invalid','slayer');normalizeChronicle(loaded);
 assert.equal(loaded.chronicle.codex[entry.id].claimed,1);assert.equal(getChronicleTitle(loaded),'');assert.deepEqual(loaded.chronicle.achievements,['slayer']);
-console.log('PASS: 112 stable entries, old saves & CP, distinct targets, three milestones, daily/weekly Vietnam rollover, capped progress, no double claims, achievement titles, reload & invalid records');
+console.log('PASS: complete stable entries, old saves & CP, distinct targets, three milestones, daily/weekly Vietnam rollover, capped progress, no double claims, achievement titles, reload & invalid records');

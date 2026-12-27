@@ -182,7 +182,8 @@ export function getOrbIconUrl(orbId) {
 }
 
 export function getUiIconUrl(kind) {
-  if (kind === 'nguyenBao') return 'assets/ui/nguyen-bao.png';
+  if (kind === 'nguyenBao') return 'assets/ui/nguyen-bao.png?v=20261227a';
+  if (kind === 'jade') return 'assets/ui/linh-ngoc.png?v=20261227a';
   if (gameAssets.ready) {
     if (gameAssets.itemIcons && gameAssets.itemIcons[kind]) return gameAssets.itemIcons[kind];
     if (gameAssets.uiTabIcons && gameAssets.uiTabIcons[kind]) return gameAssets.uiTabIcons[kind];
@@ -204,8 +205,8 @@ export function getUiIconUrl(kind) {
     p(g, 6, 8, 6, 4, col);
     p(g, 12, 6, 6, 4, col);
     p(g, 9, 3, 6, 4, '#e3ffef');
-  } else if (kind === 'hpPot' || kind === 'mpPot' || kind === 'cultivatePill' || kind === 'breakthroughPill') {
-    const col = kind === 'hpPot' ? '#e64242' : kind === 'mpPot' ? '#3693eb' : kind === 'cultivatePill' ? '#4de8d5' : '#ffd24d';
+  } else if (kind === 'hpPot' || kind === 'hpPotMid' || kind === 'mpPot' || kind === 'cultivatePill' || kind === 'breakthroughPill') {
+    const col = kind === 'hpPotMid' ? '#d77b51' : kind === 'hpPot' ? '#e64242' : kind === 'mpPot' ? '#3693eb' : kind === 'cultivatePill' ? '#4de8d5' : '#ffd24d';
     p(g, 9, 4, 6, 3, '#d4a359');
     p(g, 7, 8, 10, 12, '#10151c');
     p(g, 8, 9, 8, 10, col);

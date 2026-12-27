@@ -233,7 +233,7 @@ export function drawMythicVfx(g,fx,t){
 // Compact impact flashes are keyed to the existing damage times (initial, second, third hit).
 export function drawMythicImpacts(g,fx,t){
  if(!fx.legend)return;const {p}=spiritSpec(fx),elapsed=t*fx.maxLife;
- const times=fx.legend===4?[0,.85,1.55]:fx.legend===2?[0,.70]:[0];
+ const times=fx.phaseTimes||(fx.legend===4?[0,.85,1.55]:fx.legend===2?[0,.70]:[0]);
  const targets=fx.points?.length?fx.points.slice(0,6):[{x:fx.x,y:fx.y}];
  g.save();g.globalAlpha=1;g.globalCompositeOperation='lighter';
  for(const at of times){const e=elapsed-at;if(e<0||e>.42)continue;const q=e/.42,f=(1-q)*Math.min(1,e*30+.25);

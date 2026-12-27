@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {createDefaultProfile,computeStats} from '../src/state.js';
 import {chronicleMarkup} from '../src/chronicleUI.js';
-import {ensureChronicle,recordChronicleKill,claimChronicle} from '../src/chronicle.js';
+import {CHRONICLE_CATALOG,WEEKLY_TASKS,ACHIEVEMENTS,ensureChronicle,recordChronicleKill,claimChronicle} from '../src/chronicle.js';
 import {ZONES} from '../src/data.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -22,7 +22,7 @@ const cases=[{w:320,h:568},{w:360,h:640},{w:390,h:844},{w:720,h:1280},{w:1440,h:
 for(const c of cases){
   assert(c.markup.includes('class="chronicle-panel"'));
   assert(c.markup.includes(`data-chronicle-tab="${c.tab}" aria-pressed="true"`));
-  assert.equal((c.markup.match(/data-chronicle-claim=/g)||[]).length,{codex:5,daily:3,weekly:6,achievement:12}[c.tab]);
+  assert.equal((c.markup.match(/data-chronicle-claim=/g)||[]).length,{codex:CHRONICLE_CATALOG.filter(e=>e.zoneId==='originPrismCourt').length,daily:p.chronicle.daily.entries.length,weekly:WEEKLY_TASKS.length,achievement:ACHIEVEMENTS.length}[c.tab]);
   assert(!c.markup.includes('undefined'));
 }
 if(process.argv.includes('--markup-only')){console.log('PASS: markup for all four tabs, controls, 20 viewport/tab fixtures (geometry not measured).');process.exit(0);}

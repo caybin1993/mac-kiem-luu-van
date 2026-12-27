@@ -166,7 +166,8 @@ export function drawSpiritMap(z,preview=false){
   mapCache.set(z.id,c);
  }
  const source=mapCache.get(z.id);if(preview)return source;
- const c=document.createElement('canvas');c.width=z.w;c.height=z.h;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(source,0,0,z.w,z.h);return c;
+ const sc=Math.min(1,2048/Math.max(z.w,z.h));
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(z.w*sc));c.height=Math.max(1,Math.round(z.h*sc));const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(source,0,0,c.width,c.height);return c;
 }
 
 const beastCache=new Map();

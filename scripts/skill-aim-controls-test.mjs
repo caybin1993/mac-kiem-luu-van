@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {bindSkillAimButtons} from '../src/skillAimControls.js';
+const handlers=new Map(),win=new Map(),classes=new Set();let captures=new Set();
+globalThis.window={addEventListener:(k,f)=>win.set(k,f)};
+globalThis.document={elementFromPoint:()=>({closest:()=>null})};
+const button={dataset:{skill:'0'},classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},addEventListener:(k,f)=>handlers.set(k,f),setPointerCapture:i=>captures.add(i),releasePointerCapture:i=>captures.delete(i),hasPointerCapture:i=>captures.has(i),getBoundingClientRect:()=>({left:70,right:100,top:70,bottom:100})};
+const canvas={getBoundingClientRect:()=>({left:0,top:0,right:100,bottom:100})};
+const calls=[],w={zone:{id:'tea'},profile:{weaponId:'sword'},player:{defeatTimer:0},skillAimInfo:()=>({skill:{id:'s1'}}),aimAt:(i,x,y)=>({x,y}),useSkill:(...a)=>calls.push(a)};
+bindSkillAimButtons({buttons:[button],canvas,getWorld:()=>w,onEmpty:()=>false});
+const fire=(k,x=85,y=85,pointerId=1)=>handlers.get(k)({button:0,clientX:x,clientY:y,pointerId,preventDefault(){},stopPropagation(){},detail:1});
+fire('pointerdown');assert(w.skillAim);fire('pointermove',20,20);assert.equal(w.skillAim.plan.x,20);fire('pointerup',20,20);assert.deepEqual(calls,[[0,{x:20,y:20}]]);assert.equal(w.skillAim,null);
+fire('pointerdown');fire('pointermove',20,20);fire('pointermove',85,85);fire('pointerup');assert.equal(calls.length,1);
+fire('pointerdown');fire('pointermove',20,20);fire('pointercancel');assert.equal(calls.length,1);assert.equal(captures.size,0);assert.equal(classes.size,0);
+fire('pointerdown');fire('pointerup');assert.deepEqual(calls[1],[0]);
+fire('pointerdown');fire('pointermove',-10,50);fire('pointerup',-10,50);assert.equal(calls.length,2);
+fire('pointerdown');fire('pointermove',10,10,2);assert.equal(w.skillAim.plan.x,85);win.get('blur')();assert.equal(w.skillAim,null);
+fire('pointerdown');w.profile.weaponId='blade';fire('pointerup',20,20);assert.equal(calls.length,2);
+console.log('PASS skill pointer: drag, tap, return-to-button cancellation, pointercancel, outside canvas, multi-touch isolation, blur, weapon swap.');

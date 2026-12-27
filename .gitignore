@@ -3,3 +3,12 @@ node_modules/
 Thumbs.db
 *.log
 *.tmp
+
+.firebase/
+.wrangler/
+.dev.vars*
+.env*
+!.env.example
+
+.studio-data/
+assets/studio/

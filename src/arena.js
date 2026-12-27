@@ -304,7 +304,7 @@ function drawBespokeNpc(ctx, id, x, y, bob, time) {
   ctx.restore();
 }
 
-export function drawVillageNpc(ctx, npc, time, badgeType = '') {
+export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '') {
   const meta = VILLAGE_NPCS_META[npc.id] || { role: '', roleColor: '#ffe3a0', title: npc.name };
   const x = Math.round(npc.x);
   const y = Math.round(npc.y);
@@ -329,7 +329,7 @@ export function drawVillageNpc(ctx, npc, time, badgeType = '') {
 
   // Compact two-line ornate nameplate
   const roleTxt = meta.role || '';
-  const nameTxt = meta.title || npc.name;
+  const nameTxt = overrideTitle || npc.title || meta.title || npc.name;
   ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
   const rw = roleTxt ? ctx.measureText(roleTxt).width : 0;
   ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
@@ -370,6 +370,272 @@ export function drawVillageNpc(ctx, npc, time, badgeType = '') {
     ctx.fillStyle = badgeType === '?' ? '#6dffbe' : '#ffd84d';
     ctx.strokeStyle = '#1f1608';
     ctx.lineWidth = 2.5;
+    ctx.font = '900 18px system-ui, sans-serif';
+    ctx.strokeText(badgeType, x, qy);
+    ctx.fillText(badgeType, x, qy);
+  }
+  ctx.restore();
+}
+
+// ===== Bespoke Tà Đạo (Demonic / Dark-Path) NPC Sprites for U Minh Ma Thành =====
+export const DEMON_NPCS_META = {
+  elder: { role: '[Ma Sư]', roleColor: '#d998ff', aura: '#9c4dff', title: 'Mặc Uyên' },
+  smith: { role: '[Huyết Lò]', roleColor: '#ff7b4d', aura: '#ff4b2b', title: 'Huyết Lô' },
+  alchemist: { role: '[Độc Sư]', roleColor: '#98f57f', aura: '#7c4dff', title: 'Tử Yên' },
+  merchant: { role: '[Hắc Thị]', roleColor: '#ffd166', aura: '#b8324a', title: 'Quỷ Chưởng Quỹ' },
+  chief: { role: '[Ma Tướng]', roleColor: '#ff5d73', aura: '#c92338', title: 'U Minh Ma Tướng' }
+};
+
+export function drawDemonNpc(ctx, npc, time, badgeType = '', overrideTitle = '') {
+  const meta = DEMON_NPCS_META[npc.id] || { role: '[Ma Đạo]', roleColor: '#ff8a9b', aura: '#b3344a', title: npc.name };
+  const x = Math.round(npc.x);
+  const y = Math.round(npc.y);
+  const bob = Math.sin(time * 2.8 + x * 0.04) * 2.0;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3.4 + x * 0.02);
+
+  ctx.save();
+  // Dark demonic rune circle aura under feet
+  ctx.fillStyle = 'rgba(8, 3, 10, 0.58)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 18, 22, 8.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = meta.aura;
+  ctx.globalAlpha = 0.45 + pulse * 0.3;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 18, 20 + pulse * 2.5, 7.5 + pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  ctx.translate(x, Math.round(y + bob));
+
+  // Role-specific pixel-art Tà Đạo character
+  if (npc.id === 'elder') {
+    // Mặc Uyên [Ma Sư]: obsidian-violet warlock with horned bone crown & soul-orb staff
+    ctx.fillStyle = '#1d102b';
+    ctx.fillRect(-13, -12, 26, 29);
+    ctx.fillStyle = '#3f1e5d';
+    ctx.fillRect(-9, -12, 18, 27);
+    ctx.fillStyle = '#9c4dff';
+    ctx.fillRect(-2, -10, 4, 24);
+    ctx.fillStyle = '#d9b56a';
+    ctx.fillRect(-9, 3, 18, 2);
+    // Cloak collar & pale head
+    ctx.fillStyle = '#160b21';
+    ctx.fillRect(-13, -16, 26, 8);
+    ctx.fillStyle = '#e6dce8';
+    ctx.fillRect(-7, -26, 14, 12);
+    // Glowing violet eyes & third eye
+    ctx.fillStyle = '#cf6bff';
+    ctx.fillRect(-5, -21, 3, 2);
+    ctx.fillRect(2, -21, 3, 2);
+    ctx.fillRect(-1, -24, 2, 2);
+    // Twin curved obsidian-bone horns & dark hair
+    ctx.fillStyle = '#140b1c';
+    ctx.fillRect(-9, -29, 18, 5);
+    ctx.fillStyle = '#e8dfd1';
+    ctx.fillRect(-12, -36, 4, 9);
+    ctx.fillRect(8, -36, 4, 9);
+    ctx.fillRect(-14, -39, 3, 4);
+    ctx.fillRect(11, -39, 3, 4);
+    // Soul-orb staff
+    ctx.fillStyle = '#4e353d';
+    ctx.fillRect(14, -32, 3, 48);
+    ctx.fillStyle = `rgba(186, 108, 255, ${0.45 + pulse * 0.4})`;
+    ctx.beginPath(); ctx.arc(15.5, -35, 7 + pulse * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f3d9ff';
+    ctx.beginPath(); ctx.arc(15.5, -35, 3.2, 0, Math.PI * 2); ctx.fill();
+  } else if (npc.id === 'smith') {
+    // Huyết Lô [Huyết Lò]: horned demon forgemaster with magma runes & crimson warhammer
+    ctx.fillStyle = '#2d181a';
+    ctx.fillRect(-14, -12, 28, 29);
+    ctx.fillStyle = '#472824';
+    ctx.fillRect(-11, -11, 22, 26);
+    // Glowing lava apron runes
+    ctx.fillStyle = '#ff6b35';
+    ctx.fillRect(-5, -6, 10, 2);
+    ctx.fillRect(-2, -6, 4, 13);
+    ctx.fillStyle = '#ffd266';
+    ctx.fillRect(-1, -4, 2, 9);
+    // Bare scarred shoulders & iron pauldrons
+    ctx.fillStyle = '#8b5f52';
+    ctx.fillRect(-15, -13, 6, 7);
+    ctx.fillRect(9, -13, 6, 7);
+    ctx.fillStyle = '#332426';
+    ctx.fillRect(-16, -15, 7, 4);
+    ctx.fillRect(9, -15, 7, 4);
+    // Bronze demon mask head
+    ctx.fillStyle = '#5c433a';
+    ctx.fillRect(-8, -27, 16, 14);
+    ctx.fillStyle = '#ff5722';
+    ctx.fillRect(-5, -22, 3, 2);
+    ctx.fillRect(2, -22, 3, 2);
+    // Big curved horns
+    ctx.fillStyle = '#cfc1ad';
+    ctx.fillRect(-13, -33, 5, 8);
+    ctx.fillRect(8, -33, 5, 8);
+    ctx.fillRect(-15, -36, 4, 4);
+    ctx.fillRect(11, -36, 4, 4);
+    // Magma warhammer
+    ctx.fillStyle = '#4d3a35';
+    ctx.fillRect(14, -26, 3, 40);
+    ctx.fillStyle = '#361e1d';
+    ctx.fillRect(8, -32, 15, 9);
+    ctx.fillStyle = '#ff7b33';
+    ctx.fillRect(9, -29, 13, 3);
+    ctx.fillStyle = '#ffe17a';
+    ctx.fillRect(12, -28, 7, 1);
+  } else if (npc.id === 'alchemist') {
+    // Tử Yên [Độc Sư]: venom witch with plum silk, silver crescent & bubbling emerald-violet cauldron
+    ctx.fillStyle = '#24112f';
+    ctx.fillRect(-12, -11, 24, 28);
+    ctx.fillStyle = '#542063';
+    ctx.fillRect(-9, -11, 18, 25);
+    ctx.fillStyle = '#a8f07e';
+    ctx.fillRect(-10, -2, 20, 2);
+    ctx.fillStyle = '#2d1438';
+    ctx.fillRect(-13, -12, 5, 16);
+    ctx.fillRect(8, -12, 5, 16);
+    // Head + translucent dark veil
+    ctx.fillStyle = '#eedce6';
+    ctx.fillRect(-7, -25, 14, 12);
+    ctx.fillStyle = '#4a1b54';
+    ctx.fillRect(-7, -18, 14, 6);
+    ctx.fillStyle = '#9dff70';
+    ctx.fillRect(-4, -21, 2, 2);
+    ctx.fillRect(2, -21, 2, 2);
+    // Dark hair & glowing crescent ornament
+    ctx.fillStyle = '#180d22';
+    ctx.fillRect(-9, -29, 18, 6);
+    ctx.fillStyle = '#e4dcff';
+    ctx.fillRect(-3, -34, 6, 3);
+    ctx.fillRect(-5, -32, 2, 4);
+    ctx.fillRect(3, -32, 2, 4);
+    // Floating venom cauldron on left
+    ctx.fillStyle = '#251a2e';
+    ctx.beginPath(); ctx.ellipse(-16, 4, 7.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6dff57';
+    ctx.beginPath(); ctx.ellipse(-16, 0, 5.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(130, 255, 110, ${0.4 + pulse * 0.45})`;
+    ctx.beginPath(); ctx.arc(-16 + Math.sin(time * 4) * 2, -6 - ((time * 12) % 10), 2.4, 0, Math.PI * 2); ctx.fill();
+  } else if (npc.id === 'merchant') {
+    // Quỷ Chưởng Quỹ [Hắc Thị]: hooded broker with bone half-mask, gold trim & ghost-fire abacus
+    ctx.fillStyle = '#290d16';
+    ctx.fillRect(-13, -12, 26, 29);
+    ctx.fillStyle = '#5c1728';
+    ctx.fillRect(-9, -11, 18, 26);
+    ctx.fillStyle = '#dfb055';
+    ctx.fillRect(-2, -11, 4, 24);
+    ctx.fillRect(-10, 4, 20, 2);
+    // Pointed shadow hood
+    ctx.fillStyle = '#1b0910';
+    ctx.fillRect(-11, -30, 22, 16);
+    ctx.fillRect(-8, -33, 16, 4);
+    // White bone half-mask
+    ctx.fillStyle = '#ebe1d1';
+    ctx.fillRect(-6, -24, 12, 9);
+    ctx.fillStyle = '#240b12';
+    ctx.fillRect(-5, -21, 3, 3);
+    ctx.fillRect(2, -21, 3, 3);
+    // Glowing golden broker eyes
+    ctx.fillStyle = '#ffd859';
+    ctx.fillRect(-4, -20, 2, 2);
+    ctx.fillRect(3, -20, 2, 2);
+    // Floating crimson-gold jade ledger & ghost flame
+    ctx.fillStyle = '#8b1e2e';
+    ctx.fillRect(12, -10, 9, 12);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(12, -10, 9, 12);
+    ctx.fillStyle = `rgba(255, 205, 86, ${0.45 + pulse * 0.45})`;
+    ctx.beginPath(); ctx.arc(16.5, -16, 4, 0, Math.PI * 2); ctx.fill();
+  } else {
+    // U Minh Ma Tướng [Ma Tướng]: spiked obsidian-crimson plate, feathered helm & serrated halberd
+    ctx.fillStyle = '#1b1218';
+    ctx.fillRect(-14, -13, 28, 30);
+    // Tattered blood-red cape
+    ctx.fillStyle = '#8d1929';
+    ctx.fillRect(-17, -14, 6, 26);
+    ctx.fillRect(11, -14, 6, 26);
+    // Spiked armor chest & bronze core
+    ctx.fillStyle = '#362733';
+    ctx.fillRect(-11, -12, 22, 24);
+    ctx.fillStyle = '#d14338';
+    ctx.fillRect(-5, -8, 10, 10);
+    ctx.fillStyle = '#f2be63';
+    ctx.fillRect(-2, -6, 4, 6);
+    // Helm & glowing red visor eyes
+    ctx.fillStyle = '#251a24';
+    ctx.fillRect(-9, -29, 18, 15);
+    ctx.fillStyle = '#ff384f';
+    ctx.fillRect(-5, -21, 3, 2);
+    ctx.fillRect(2, -21, 3, 2);
+    // Tall crimson plume + twin demon horns
+    ctx.fillStyle = '#c82438';
+    ctx.fillRect(-2, -41, 4, 13);
+    ctx.fillStyle = '#e6d8c3';
+    ctx.fillRect(-14, -36, 5, 9);
+    ctx.fillRect(9, -36, 5, 9);
+    // Serrated demon halberd
+    ctx.fillStyle = '#40343e';
+    ctx.fillRect(15, -39, 3, 55);
+    ctx.fillStyle = '#cc2f3e';
+    ctx.fillRect(11, -41, 10, 11);
+    ctx.fillStyle = '#ff998a';
+    ctx.fillRect(13, -39, 6, 3);
+  }
+
+  // Subtle floating purple-crimson soul wisp beside every demon NPC
+  const wx = Math.sin(time * 2.2 + x) * 14;
+  const wy = -18 + Math.cos(time * 3.1 + y) * 6;
+  ctx.fillStyle = meta.aura;
+  ctx.globalAlpha = 0.55;
+  ctx.beginPath(); ctx.arc(wx, wy, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.translate(-x, -Math.round(y + bob));
+
+  // Demonic obsidian-crimson ornate nameplate
+  const roleTxt = meta.role || '';
+  const nameTxt = overrideTitle || npc.title || meta.title || npc.name;
+  ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
+  const rw = roleTxt ? ctx.measureText(roleTxt).width : 0;
+  ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
+  const nw = ctx.measureText(nameTxt).width;
+  const boxW = Math.ceil(Math.max(rw, nw) + 16);
+  const boxH = roleTxt ? 28 : 18;
+  const bx = Math.round(x - boxW / 2);
+  const by = Math.round(y - 54 - (roleTxt ? 10 : 0));
+
+  ctx.fillStyle = 'rgba(20, 7, 16, 0.88)';
+  ctx.strokeStyle = 'rgba(218, 86, 68, 0.88)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(bx, by, boxW, boxH, 5);
+  else ctx.rect(bx, by, boxW, boxH);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (roleTxt) {
+    ctx.font = 'bold 9.5px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = meta.roleColor;
+    ctx.fillText(roleTxt, x, by + 8.5);
+    ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#ffe8d8';
+    ctx.fillText(nameTxt, x, by + 20.5);
+  } else {
+    ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#ffe8d8';
+    ctx.fillText(nameTxt, x, by + boxH / 2);
+  }
+
+  if (badgeType) {
+    const qBob = Math.sin(time * 5.2) * 3.5;
+    const qy = by - 11 + qBob;
+    ctx.fillStyle = badgeType === '?' ? '#a8ff8e' : '#ff9452';
+    ctx.strokeStyle = '#1b070e';
+    ctx.lineWidth = 2.6;
     ctx.font = '900 18px system-ui, sans-serif';
     ctx.strokeText(badgeType, x, qy);
     ctx.fillText(badgeType, x, qy);

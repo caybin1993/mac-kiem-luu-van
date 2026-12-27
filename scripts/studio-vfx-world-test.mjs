@@ -1,0 +1,23 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const ctx=new Proxy({}, {get(o,k){return k==='measureText'?s=>({width:String(s).length*6}):k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):k in o?o[k]:()=>{};},set(o,k,v){o[k]=v;return true;}});
+const canvas=()=>({width:450,height:800,getContext:()=>ctx,toDataURL:()=> 'data:image/png;base64,',parentElement:{getBoundingClientRect:()=>({width:420,height:800})}});
+const storage=new Map();
+const env=vm.createContext({console,Math,Date,JSON,Number,Array,Map,Set,window:{devicePixelRatio:1},document:{createElement:()=>canvas()},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},Image:class {},setTimeout,clearTimeout});
+const cache=new Map();
+function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file});cache.set(file,m);return m;}
+const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s)));await entry.evaluate();
+const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace;
+const state=ns('state'),data=ns('data'),model=ns('studioCombatModel'),runtime=ns('studioVfxRuntime');
+const profile=state.createDefaultProfile({name:'VfxEditorTest',weapon:'sword'});
+Object.defineProperty(profile,'_studioSandbox',{value:true});profile.zoneId='pine';profile.weaponId='sword';profile.realmIdx=data.REALMS.length-1;profile.mastery.sword={level:12,hits:0};
+const w=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
+const s=data.WEAPONS.sword.skills[9],c=model.emptyCombat();c.skillOverrides['sword:'+s.id]={vfxEditor:true,radius:180,timeline:[{at:0,power:2},{at:.3,power:2},{at:.6,power:2},{at:.9,power:2}],vfxAsset:'assets/vfx/sword_sheet.png',vfxDuration:.5};w.studioCombat=c;
+w.player.x=500;w.player.y=500;w.player.mp=10000;w.player.atkTimer=0;w.enemies=[{id:1,x:550,y:500,hp:10000},{id:2,x:900,y:500,hp:10000}];
+const hits=[];w.damageEnemy=(e,d)=>hits.push([e.id,d]);const slot=Array.from({length:10},(_,i)=>i).find(i=>w.skillAimInfo(i)?.skill.id===s.id);assert.notEqual(slot,undefined);
+const before=w.player.mp;w.useSkill(slot,{x:550,y:500});assert.equal(w.player.mp,before-s.mp);assert(w.getSkillCooldown(s.id)>0);assert(w.weaponFlight);assert.equal(hits.length,1);assert(w.effects.some(f=>f.type==='studioImpact'));
+for(let i=0;i<10;i++)runtime.tickEditedVfxHits(w,.1);assert.equal(hits.length,4);assert(hits.every(h=>h[0]===1));assert.equal(w.player.mp,before-s.mp);assert.equal(w.legendHits.length,0);
+state.saveProfile(profile);assert.equal(storage.size,0);
+console.log('PASS actual GameWorld.useSkill: four real hits, correct target, MP/CD once, no default legend duplicates, weapon flight, custom VFX, save isolated.');

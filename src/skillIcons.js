@@ -22,11 +22,24 @@ export const GEMINI_SKILL_ICON_WEAPONS = new Set([
 
 export function getSkillIconUrl(skill, weaponId = null) {
   if (!skill) return getUiIconUrl('sword');
+  if (typeof skill.iconAsset === 'string' && /^assets\/[A-Za-z0-9_./-]+\.(png|webp|jpe?g)$/i.test(skill.iconAsset) && !skill.iconAsset.includes('..') && !skill.iconAsset.includes('//')) {
+    return skill.iconAsset;
+  }
   let wid = weaponId;
   let slotIdx = -1;
-  if (wid && WEAPONS[wid]) {
+  if (typeof skill.replaceWith === 'string' && skill.replaceWith.includes(':') && !skill.replaceWith.startsWith('studio_')) {
+    const [rw, rs] = skill.replaceWith.split(':');
+    if (WEAPONS[rw]) {
+      const ridx = WEAPONS[rw].skills.findIndex((s) => s.id === rs);
+      if (ridx >= 0) {
+        wid = rw;
+        slotIdx = ridx;
+      }
+    }
+  }
+  if (slotIdx < 0 && wid && WEAPONS[wid]) {
     slotIdx = WEAPONS[wid].skills.findIndex((s) => s.id === skill.id);
-  } else {
+  } else if (slotIdx < 0) {
     for (const [id, w] of Object.entries(WEAPONS)) {
       const idx = w.skills.findIndex((s) => s.id === skill.id);
       if (idx >= 0) {

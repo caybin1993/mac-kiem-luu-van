@@ -337,28 +337,55 @@ export async function fetchPinnedChat() {
   return readJson(MOCK_CFG_KEY, {}).pinnedChat || '';
 }
 
-export async function fetchWorldChatV2(limitCount = 50) {
+export const CHAT_CHANNELS = [
+  { id: 'world', label: 'Thế giới', short: 'TG', placeholder: 'Thế giới · Nhập tin nhắn' },
+  { id: 'nearby', label: 'Lân cận', short: 'Lân', placeholder: 'Lân cận · Nhập tin nhắn' },
+  { id: 'party', label: 'Đội', short: 'Đội', placeholder: 'Đội · Nhập tin nhắn' },
+  { id: 'sect', label: 'Tông môn', short: 'Môn', placeholder: 'Tông môn · Nhập tin nhắn' },
+  { id: 'whisper', label: 'Riêng', short: 'Riêng', placeholder: 'Riêng · Nhập tin nhắn' }
+];
+export const CHAT_EMOJIS = ['😊', '😂', '👍', '⚔', '🔥', '💎', '🙏', '🎉', '😭', '😎', '❤', '✨', '⚡', '🐉', '🍵', '🛡'];
+
+const CHAT_CHANNEL_SET = new Set(CHAT_CHANNELS.map((c) => c.id));
+const normalizeChatChannel = (ch) => CHAT_CHANNEL_SET.has(ch) ? ch : 'world';
+
+function defaultMockChatMessages(now = Date.now()) {
+  return [
+    { id: 'sys_world', channel: 'world', kind: 'system', name: 'Thiên Đạo', realmName: '', text: 'Chào mừng đạo hữu đến với Mặc Kiếm Lưu Vân!', ts: now - 90000 },
+    { id: 'sys_nearby', channel: 'nearby', kind: 'system', name: 'Lân Cận', realmName: '', text: 'Bạn đang trò chuyện với đạo hữu quanh khu vực hiện tại.', ts: now - 70000 },
+    { id: 'sys_party', channel: 'party', kind: 'system', name: 'Tổ Đội', realmName: '', text: 'Lập tổ đội Tiên Hội để trò chuyện riêng và cùng săn Boss.', ts: now - 50000 },
+    { id: 'sys_sect', channel: 'sect', kind: 'system', name: 'Tông Môn', realmName: '', text: 'Chưa vào tông môn hoặc đang ở chế độ thử cục bộ.', ts: now - 35000 },
+    { id: 'sys_whisper', channel: 'whisper', kind: 'system', name: 'Mật Đàm', realmName: '', text: 'Nhập tên đạo hữu rồi gửi lời nhắn riêng tư.', ts: now - 20000 }
+  ];
+}
+
+export async function fetchWorldChatV2(limitCount = 50, channel = 'world') {
+  const ch = normalizeChatChannel(channel);
   const sdk = await getFs();
   if (sdk && sdk.auth.currentUser) {
     try {
       const count = Math.max(1, Math.min(100, Math.ceil(Number(limitCount) || 50)));
-      const snap = await sdk.dbMod.getDocs(sdk.dbMod.query(sdk.dbMod.collection(sdk.db, 'world_chat'), sdk.dbMod.orderBy('ts', 'desc'), sdk.dbMod.limit(Math.min(200, count * 2))));
+      const snap = await sdk.dbMod.getDocs(sdk.dbMod.query(sdk.dbMod.collection(sdk.db, 'world_chat'), sdk.dbMod.orderBy('ts', 'desc'), sdk.dbMod.limit(Math.min(200, count * 3))));
       const rows = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((m) => !m.deleted);
+        .filter((m) => !m.deleted && normalizeChatChannel(m.channel) === ch);
       rows.sort((a, b) => (a.ts || 0) - (b.ts || 0));
       return rows.slice(-limitCount);
     } catch {}
   }
-  const local = readJson(MOCK_CHAT_KEY, [
-    { id: 'sys_welcome', kind: 'system', name: 'Thiên Đạo', realmName: '', text: 'Chào mừng đạo hữu đến với Mặc Kiếm Lưu Vân!', ts: Date.now() - 60000 }
-  ]).filter((m) => !m.deleted);
-  return local.slice(-limitCount);
+  const stored = readJson(MOCK_CHAT_KEY, null);
+  const base = Array.isArray(stored) && stored.length ? stored : defaultMockChatMessages();
+  const filtered = base.filter((m) => !m.deleted && normalizeChatChannel(m.channel) === ch);
+  if (!filtered.length) {
+    return defaultMockChatMessages().filter((m) => m.channel === ch);
+  }
+  return filtered.slice(-limitCount);
 }
 
-export async function sendWorldChatV2(profile, rawText, kind = 'player') {
+export async function sendWorldChatV2(profile, rawText, kind = 'player', channel = 'world', extra = {}) {
   ensureOnlineState(profile);
-  if (kind === 'player' && profile.muted) {
+  const ch = normalizeChatChannel(channel);
+  if (kind === 'player' && profile?.muted) {
     return { ok: false, msg: 'Tài khoản của bạn đang bị cấm chat (Mute).' };
   }
   const now = Date.now();
@@ -368,13 +395,17 @@ export async function sendWorldChatV2(profile, rawText, kind = 'player') {
   }
   const clean = String(rawText || '').trim().slice(0, CHAT_MAX_LEN);
   if (!clean) return { ok: false, msg: 'Chưa nhập nội dung.' };
-  const st = computeStats(profile);
+  const targetName = ch === 'whisper' ? String(extra?.targetName || '').trim().slice(0, 32) : '';
+  const st = profile ? computeStats(profile) : { realm: null };
   const sdk = await getFs();
   const payload = {
     uid: kind === 'player' ? (sdk?.auth?.currentUser?.uid || 'local') : kind,
     name: kind === 'gm' ? 'GM' : kind === 'system' ? 'Thiên Đạo' : (profile?.name || 'Đạo Hữu'),
     realmName: kind === 'player' ? (st.realm?.name || '') : '',
     kind,
+    channel: ch,
+    ...(targetName ? { targetName } : {}),
+    ...(extra?.zoneId ? { zoneId: String(extra.zoneId) } : {}),
     text: clean,
     ts: now,
     deleted: false
@@ -383,13 +414,14 @@ export async function sendWorldChatV2(profile, rawText, kind = 'player') {
   if (sdk && sdk.auth.currentUser) {
     try {
       await sdk.dbMod.addDoc(sdk.dbMod.collection(sdk.db, 'world_chat'), payload);
-      return { ok: true, mode: 'cloud' };
+      return { ok: true, mode: 'cloud', message: payload };
     } catch {}
   }
-  const arr = readJson(MOCK_CHAT_KEY, []);
+  const existing = readJson(MOCK_CHAT_KEY, null);
+  const arr = Array.isArray(existing) && existing.length ? existing : defaultMockChatMessages(now);
   arr.push({ id: `wc_${now}`, ...payload });
-  writeJson(MOCK_CHAT_KEY, arr.slice(-50));
-  return { ok: true, mode: 'mock' };
+  writeJson(MOCK_CHAT_KEY, arr.slice(-120));
+  return { ok: true, mode: 'mock', message: payload };
 }
 
 // Phát thông báo tự động [Thiên Đạo] (độ kiếp thành công / Top 1 Lôi Đài)

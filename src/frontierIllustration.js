@@ -218,13 +218,14 @@ function terrainLandmarks(g,z,t,r){
 }
 const terrainCache=new Map();
 export function drawNewFrontierMap(z,preview=false){
- if(terrainCache.has(z.id)){const low=terrainCache.get(z.id);if(preview)return low;const bg=document.createElement('canvas');bg.width=z.w;bg.height=z.h;const c=bg.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(low,0,0,z.w,z.h);return bg;}
+ const toBg=low=>{const sc=Math.min(1,2048/Math.max(z.w,z.h));const bg=document.createElement('canvas');bg.width=Math.max(1,Math.round(z.w*sc));bg.height=Math.max(1,Math.round(z.h*sc));const c=bg.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(low,0,0,bg.width,bg.height);return bg;};
+ if(terrainCache.has(z.id)){const low=terrainCache.get(z.id);return preview?low:toBg(low);}
  const t=THEMES[z.biome],r=rnd(hash(z.id)+6629),low=document.createElement('canvas');low.width=600;low.height=700;const g=low.getContext('2d');g.imageSmoothingEnabled=false;
  noiseGround(g,t,r);if(['ruins','cloud'].includes(z.biome))tiles(g,76,61,448,574,t,r);paths(g,t,z.biome,r);detailGround(g,z,t,r);terrainLandmarks(g,z,t,r);altar(g,t,z.biome,r);edgeDecor(g,z,t,r);
  // Tiny light flecks / leaf litter around the entrances, but untouched walkable roads.
  for(const [x,y] of [[95,350],[505,350]]){g.strokeStyle=t.accent;g.lineWidth=1.4;g.beginPath();g.ellipse(x,y,14,10,0,0,TAU);g.stroke();}
  terrainCache.set(z.id,low);if(preview)return low;
- const bg=document.createElement('canvas');bg.width=z.w;bg.height=z.h;const c=bg.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(low,0,0,z.w,z.h);return bg;
+ return toBg(low);
 }
 const monsterCache=new Map();
 export function drawNewFrontierSprite(kind,frame=0){

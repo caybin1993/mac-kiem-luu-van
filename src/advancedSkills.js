@@ -1,15 +1,17 @@
 import { makeSkillVfx, enqueueSkillVfx } from './skillVfx.js';
+import { emitEditedVfx } from './studioVfxRuntime.js';
+import { editedCastGeometry } from './studioVfxModel.js';
 const TAU=Math.PI*2;
 
 // New techniques are original gameplay patterns. Damage uses the existing combat pipeline.
-export function castAdvanced(world, st, skill, target, angle) {
+export function castAdvanced(world, st, skill, target, angle, aimed=null) {
   const p=world.player, form=skill.form, r=skill.radius;
   const cx=p.x,cy=p.y;
   const candidates=world.enemies.filter(e=>!e.dead);
   const dist=e=>Math.hypot(e.x-cx,e.y-cy);
   const validTarget=target&&dist(target)<=r?target:null;
-  const tx=form==='field'?(validTarget?.x??cx+Math.cos(angle)*Math.min(70,r)):cx;
-  const ty=form==='field'?(validTarget?.y??cy+Math.sin(angle)*Math.min(70,r)):cy;
+  const tx=form==='field'?(aimed?.x??validTarget?.x??cx+Math.cos(angle)*Math.min(70,r)):cx;
+  const ty=form==='field'?(aimed?.y??validTarget?.y??cy+Math.sin(angle)*Math.min(70,r)):cy;
   const ux=Math.cos(angle),uy=Math.sin(angle);
   let hits;
   if(form==='line') {
@@ -20,7 +22,7 @@ export function castAdvanced(world, st, skill, target, angle) {
   } else if(form==='fan') {
     hits=candidates.filter(e=>dist(e)<=r&&((e.x-cx)*ux+(e.y-cy)*uy)>=dist(e)*.42);
   } else if(form==='chain') {
-    hits=candidates.filter(e=>dist(e)<=r).sort((a,b)=>dist(a)-dist(b));
+    hits=candidates.filter(e=>dist(e)<=r).sort((a,b)=>aimed?Math.hypot(a.x-aimed.x,a.y-aimed.y)-Math.hypot(b.x-aimed.x,b.y-aimed.y):dist(a)-dist(b));
     if(validTarget)hits=[validTarget,...hits.filter(e=>e!==validTarget)];
     hits=hits.slice(0,skill.maxTargets||4);
   } else {
@@ -30,6 +32,9 @@ export function castAdvanced(world, st, skill, target, angle) {
   const points=hits.map(e=>({x:e.x,y:e.y-10}));
   const primary=hits.includes(validTarget)?validTarget:hits.reduce((best,e)=>!best||dist(e)<dist(best)?e:best,null);
   const phases=skill.legend===4?[[0,.52],[.85,.26],[1.55,.22]]:skill.legend===2?[[0,.67],[.70,.33]]:[[0,1]];
+  const customVisual=world.profile?._studioSandbox&&(skill.vfxAsset||skill.vfxAnimationId||skill.vfxEditor&&(skill.vfxScale!==undefined||skill.vfxDuration!==undefined));
+  const slot=st.weapon.skills.findIndex(s=>s.id===skill.id);
+  const visual=customVisual?{cast:editedCastGeometry({...skill,schoolId:st.weapon.id},p,{x:tx,y:ty},angle,slot,aimed),weapon:st.weapon.id,slot}:null;
   const pending=[];
   let drain=0;
   for(const [i,e] of hits.entries()) {
@@ -41,14 +46,15 @@ export function castAdvanced(world, st, skill, target, angle) {
     if(!e.dead)pending.push({enemy:e,raw});
     drain+=Math.max(0,before-e.hp)*(skill.leech||0);
   }
-  if(pending.length&&phases.length>1){
+  if((pending.length||visual)&&phases.length>1){
     world.legendHits??=[];
-    for(const [delay,share] of phases.slice(1))world.legendHits.push({delay,share,targets:pending,stats:st,slow:skill.slow||0,zone:world.zone});
+    for(const [delay,share] of phases.slice(1))world.legendHits.push({delay,share,targets:pending,stats:st,slow:skill.slow||0,zone:world.zone,visual});
   }
   if(skill.guard)p.invuln=Math.max(p.invuln||0,skill.guard);
   const heal=Math.min(st.maxHp-p.hp,Math.round(st.maxHp*(skill.healPct||0)+Math.min(st.maxHp*.28,drain)));
   if(heal>0){p.hp+=heal;world.spawnText(cx,cy-35,'+'+heal,'#79ffd3');}
-  enqueueSkillVfx(world,makeSkillVfx({weapon:st.weapon.id,skill,slot:st.weapon.skills.findIndex(s=>s.id===skill.id),sourceX:cx,sourceY:cy,x:tx,y:ty,angle,points,seed:Math.floor(world.time*911)+53,advanced:true}));
+  if(visual)emitEditedVfx(world,visual.cast,visual.weapon,visual.slot);
+  else enqueueSkillVfx(world,makeSkillVfx({weapon:st.weapon.id,skill,slot:st.weapon.skills.findIndex(s=>s.id===skill.id),sourceX:cx,sourceY:cy,x:tx,y:ty,angle,points,seed:Math.floor(world.time*911)+53,advanced:true}));
   world.spawnText(cx,cy-54,skill.manualName?`${skill.name} · ${skill.manualName}`:skill.name,skill.color,true);
   world.shake=Math.max(world.shake,skill.legend?Math.min(10,5+skill.legend):form==='guard'?2:5);
   return hits.length;
@@ -62,6 +68,7 @@ export function tickLegendHits(world,dt){
  world.legendHits=world.legendHits.filter(h=>h.delay>0);
  for(const hit of due){
   if(hit.zone!==world.zone)continue;
+  if(hit.visual&&world.profile?._studioSandbox)emitEditedVfx(world,hit.visual.cast,hit.visual.weapon,hit.visual.slot,false);
   for(const target of hit.targets){
    if(hit.zone!==world.zone)break;
    if(target.enemy.dead||!world.enemies.includes(target.enemy))continue;

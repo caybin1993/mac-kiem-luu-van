@@ -238,44 +238,81 @@ export const gameAssets = {
   icons: {}
 };
 
-export async function preloadGameAssets() {
-  if (gameAssets.ready) return gameAssets;
-  const frontierLoads=Promise.all([
-    ...FRONTIER_IMAGE_MAPS.map(id=>loadImage('assets/frontier/'+id+'.png').then(img=>gameAssets.frontierMaps[id]=img).catch(()=>null)),
-    ...FRONTIER_IMAGE_BEASTS.map(id=>loadImage('assets/frontier/beasts/'+id+'.png').then(img=>gameAssets.frontierBeasts[id]=img).catch(()=>null))
-  ]);
+export async function preloadGameAssets(onProgress) {
+  if (gameAssets.ready) {
+    onProgress?.(100, 'Sẵn sàng!');
+    return gameAssets;
+  }
+  const emit = (pct, label) => {
+    try { onProgress?.(Math.max(0, Math.min(100, Math.round(pct))), label); } catch {}
+  };
   const wingIds = ['feather', 'frost', 'thunder', 'flame', 'void', 'celestial'];
-  const gearSlots = ['head', 'body', 'boots', 'back', 'weapon', 'treasure'];
   const propIds = ['pine', 'plum', 'rock', 'log', 'shrine', 'crystal', 'pavilion'];
   const terrainIds = ['village', 'pine', 'peak'];
+  const gearSlots = ['head', 'body', 'boots', 'back', 'weapon', 'treasure'];
+
+  const coreCount = 19 + wingIds.length + propIds.length + terrainIds.length + 8;
+  const totalLoads = coreCount + FRONTIER_IMAGE_MAPS.length + FRONTIER_IMAGE_BEASTS.length;
+  let loadedCount = 0;
+  let maxPct = 0;
+  const track = (promise, label) => promise.then((res) => {
+    loadedCount += 1;
+    const pct = Math.min(90, Math.round((loadedCount / Math.max(1, totalLoads)) * 90));
+    if (pct > maxPct) maxPct = pct;
+    emit(maxPct, label);
+    return res;
+  }, (err) => {
+    loadedCount += 1;
+    const pct = Math.min(90, Math.round((loadedCount / Math.max(1, totalLoads)) * 90));
+    if (pct > maxPct) maxPct = pct;
+    emit(maxPct, label);
+    throw err;
+  });
+  const trackSoft = (promise, label) => track(promise.catch(() => null), label);
+
+  emit(2, 'Đang mở cổng tiên giới...');
+  const frontierLoads = Promise.all([
+    ...FRONTIER_IMAGE_MAPS.map(id => trackSoft(loadImage('assets/frontier/' + id + '.png').then(img => gameAssets.frontierMaps[id] = img), 'Đang tải địa đồ Ngoại Vực...')),
+    ...FRONTIER_IMAGE_BEASTS.map(id => trackSoft(loadImage('assets/frontier/beasts/' + id + '.png').then(img => gameAssets.frontierBeasts[id] = img), 'Đang tải linh thú & yêu quái...'))
+  ]);
 
   const [
-    mapVillage, mapPine, mapPeak, mapCity, mapTown,
+    mapVillage, mapPine, mapPeak, mapCity, mapTown, mapFrontierCity,
     heroImg, heroSheetImg, nuSideImg, namSideImg, nuFrontImg, namFrontImg, defeatBothImg,
     mountSheetImg, monSheet, iconSheet, gearSheetImg, itemsSheetImg, weaponsUiSheetImg, ...restImgs
   ] = await Promise.all([
-    loadImage('assets/map-village.jpg'),
-    loadImage('assets/map-pine.jpg'),
-    loadImage('assets/map-peak.jpg'),
-    loadImage('assets/map-city.png').catch(()=>null),
-    loadImage('assets/map-town.png').catch(()=>null),
-    loadImage('assets/hero-sprite.jpg'),
-    loadImage('assets/hero-sheet.jpg'),
-    loadImage('assets/player_nu_side_4x3.png'),
-    loadImage('assets/player_nam_side_4x3.png'),
-    loadImage('assets/player_nu_front_4x3.png'),
-    loadImage('assets/player_nam_front_4x3.png'),
-    loadImage('assets/player_defeat_both_6x2.png'),
-    loadImage('assets/mounts-sheet.jpg'),
-    loadImage('assets/monsters-sheet.jpg'),
-    loadImage('assets/icons-sheet.jpg'),
-    loadImage('assets/gear-sheet.jpg'),
-    loadImage('assets/items-sheet.jpg'),
-    loadImage('assets/weapons-ui-sheet.jpg'),
-    ...wingIds.map((id) => loadImage(`assets/wings/${id}.png`)),
-    ...propIds.map((id) => loadImage(`assets/props/${id}.png`)),
-    ...terrainIds.map((id) => loadImage(`assets/terrain/${id}.png`))
+    track(loadImage('assets/map-village.jpg'), 'Đang tải bản đồ Phàm Giới...'),
+    track(loadImage('assets/map-pine.jpg'), 'Đang tải bản đồ Phàm Giới...'),
+    track(loadImage('assets/map-peak.jpg'), 'Đang tải bản đồ Phàm Giới...'),
+    trackSoft(loadImage('assets/map-city.png'), 'Đang tải thành trì...'),
+    trackSoft(loadImage('assets/map-town.png'), 'Đang tải thành trì...'),
+    trackSoft(loadImage('assets/map-frontier-city.jpg'), 'Đang tải Vân Khê Thành...'),
+    track(loadImage('assets/hero-sprite.jpg'), 'Đang tải nhân vật...'),
+    track(loadImage('assets/hero-sheet.jpg'), 'Đang tải nhân vật...'),
+    track(loadImage('assets/player_nu_side_4x3.png'), 'Đang tải hoạt ảnh nhân vật...'),
+    track(loadImage('assets/player_nam_side_4x3.png'), 'Đang tải hoạt ảnh nhân vật...'),
+    track(loadImage('assets/player_nu_front_4x3.png'), 'Đang tải hoạt ảnh nhân vật...'),
+    track(loadImage('assets/player_nam_front_4x3.png'), 'Đang tải hoạt ảnh nhân vật...'),
+    track(loadImage('assets/player_defeat_both_6x2.png'), 'Đang tải hoạt ảnh nhân vật...'),
+    track(loadImage('assets/mounts-sheet.jpg'), 'Đang tải linh thú...'),
+    track(loadImage('assets/monsters-sheet.jpg'), 'Đang tải yêu quái...'),
+    track(loadImage('assets/icons-sheet.jpg'), 'Đang tải biểu tượng...'),
+    track(loadImage('assets/gear-sheet.jpg'), 'Đang tải trang bị...'),
+    track(loadImage('assets/items-sheet.jpg'), 'Đang tải vật phẩm...'),
+    track(loadImage('assets/weapons-ui-sheet.jpg'), 'Đang tải binh khí...'),
+    ...wingIds.map((id) => track(loadImage(`assets/wings/${id}.png`), 'Đang tải linh dực...')),
+    ...propIds.map((id) => track(loadImage(`assets/props/${id}.png`), 'Đang tải cảnh vật...')),
+    ...terrainIds.map((id) => track(loadImage(`assets/terrain/${id}.png`), 'Đang tải địa hình...')),
+    trackSoft(loadImage('assets/player_thanh_nu_side_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
+    trackSoft(loadImage('assets/player_thanh_nu_front_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
+    trackSoft(loadImage('assets/player_bang_nu_side_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
+    trackSoft(loadImage('assets/player_bang_nu_front_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
+    trackSoft(loadImage('assets/player_hoa_tu_side_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
+    trackSoft(loadImage('assets/player_hoa_tu_front_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
+    trackSoft(loadImage('assets/player_loi_tu_side_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
+    trackSoft(loadImage('assets/player_loi_tu_front_4x3.png'), 'Đang tải đạo nhân khởi đầu...')
   ]);
+  emit(92, 'Đang giải mã trang bị & binh khí...');
 
   let idx = 0;
   wingIds.forEach((id) => {
@@ -287,6 +324,10 @@ export async function preloadGameAssets() {
   terrainIds.forEach((id) => {
     gameAssets.terrain[id] = restImgs[idx++];
   });
+  const extraCharPacks = {};
+  for (const [cid, defeatRow] of [['thanh_nu', 0], ['bang_nu', 0], ['hoa_tu', 1], ['loi_tu', 1]]) {
+    extraCharPacks[cid] = { side: restImgs[idx++], front: restImgs[idx++], defeatRow };
+  }
 
   // Slice 30 Gemini-generated equipment icons (6 columns x 5 rarity tiers)
   gearSlots.forEach((sl, col) => {
@@ -342,6 +383,7 @@ export async function preloadGameAssets() {
     village: mapVillage,
     city: mapCity,
     town: mapTown,
+    frontierCity: mapFrontierCity,
     pine: mapPine,
     valley: mapPine,
     peak: mapPeak
@@ -371,6 +413,13 @@ export async function preloadGameAssets() {
     female: buildSidePack(nuSideImg, nuFrontImg, 0),
     male: buildSidePack(namSideImg, namFrontImg, 1)
   };
+  gameAssets.playerSide.nu = gameAssets.playerSide.female;
+  gameAssets.playerSide.nam = gameAssets.playerSide.male;
+  for (const [cid, pair] of Object.entries(extraCharPacks)) {
+    if (pair.side && pair.front) {
+      gameAssets.playerSide[cid] = buildSidePack(pair.side, pair.front, pair.defeatRow);
+    }
+  }
 
   gameAssets.mounts = {
     fox: sliceAndKey({ img: mountSheetImg, cols: 2, rows: 2, col: 0, row: 0, mode: 'green', padFrac: 0.02 }),
@@ -433,13 +482,16 @@ export async function preloadGameAssets() {
     gameAssets.icons[key] = ic.toDataURL('image/png');
   });
 
-  if (gameAssets.itemIcons.jade) gameAssets.icons.jade = gameAssets.itemIcons.jade;
-  gameAssets.icons.nguyenBao = 'assets/ui/nguyen-bao.png';
-  gameAssets.itemIcons.nguyenBao = 'assets/ui/nguyen-bao.png';
+  gameAssets.icons.jade = 'assets/ui/linh-ngoc.png?v=20261227a';
+  gameAssets.itemIcons.jade = 'assets/ui/linh-ngoc.png?v=20261227a';
+  gameAssets.icons.nguyenBao = 'assets/ui/nguyen-bao.png?v=20261227a';
+  gameAssets.itemIcons.nguyenBao = 'assets/ui/nguyen-bao.png?v=20261227a';
   if (gameAssets.itemIcons.hpPot) gameAssets.icons.potion = gameAssets.itemIcons.hpPot;
   if (gameAssets.uiTabIcons.tab_all) gameAssets.icons.bag = gameAssets.uiTabIcons.tab_all;
 
+  emit(96, 'Đang hoàn tất đồng bộ Ngoại Vực...');
   await frontierLoads;
   gameAssets.ready = true;
+  emit(100, 'Sẵn sàng bước vào tiên đồ!');
   return gameAssets;
 }

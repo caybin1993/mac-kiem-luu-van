@@ -3,6 +3,8 @@ import { FRONTIER, installFrontier } from './frontier.js';
 import { SPIRIT_REALM, installSpiritRealm } from './spiritRealm.js';
 import { installNextRealms, attachLegacyCatalog, scaledSpawnStats, NEXT_REALM_MAPS, NEXT_MONSTERS, WORLD_LOOT_TABLES, canonicalMapView, rollNextLoot } from './worldCatalog.js';
 import { rollGearAffixes, STAT_SCALE } from './gearStats.js';
+import { expandHuntingWorld3x } from './extraMonsters.js';
+import { installDemonRealm } from './demonRealm.js';
 // Game Data: 8 Weapons, Cultivation Realms, 4 Zones, Monsters, Alchemy, Quests & Gift Codes
 
 // Cờ cấu hình tính năng Võ Đài Thử Chiêu (false: ẩn hoàn toàn UI & chặn gọi hàm; KHÔNG ảnh hưởng Lôi Đài 1v1)
@@ -433,8 +435,8 @@ export const ZONES = {
       { kind: 'herb', x: 1560, y: 1660, herbId: 'herb1' }
     ],
     spawns: [
-      { kind: 'ape', name: 'Trà Sơn Linh Hầu', lv: 2, hp: 310, atk: 24, xp: 95, jade: 2, count: 20 },
-      { kind: 'wolf', name: 'Thanh Phong Lang', lv: 3, hp: 380, atk: 29, xp: 115, jade: 3, count: 14 }
+      { kind: 'ape', name: 'Trà Sơn Linh Hầu', lv: 2, hp: 155, atk: 12, xp: 95, jade: 2, count: 20 },
+      { kind: 'wolf', name: 'Thanh Phong Lang', lv: 3, hp: 190, atk: 15, xp: 115, jade: 3, count: 14 }
     ]
   },
   pine: {
@@ -464,9 +466,9 @@ export const ZONES = {
       { kind: 'herb', x: 1540, y: 1680, herbId: 'herb1' }
     ],
     spawns: [
-      { kind: 'wolf', name: 'Sương Lang', lv: 1, hp: 280, atk: 24, xp: 85, jade: 2, count: 20 },
-      { kind: 'ape', name: 'Linh Hầu', lv: 3, hp: 420, atk: 34, xp: 125, jade: 3, count: 14 },
-      { kind: 'wolfBoss', name: 'Bạch Lang Vương', lv: 5, hp: 1650, atk: 62, xp: 520, jade: 18, count: 1, boss: true }
+      { kind: 'wolf', name: 'Sương Lang', lv: 1, hp: 140, atk: 12, xp: 85, jade: 2, count: 20 },
+      { kind: 'ape', name: 'Linh Hầu', lv: 3, hp: 210, atk: 17, xp: 125, jade: 3, count: 14 },
+      { kind: 'wolfBoss', name: 'Bạch Lang Vương', lv: 5, hp: 825, atk: 31, xp: 520, jade: 18, count: 1, boss: true }
     ]
   },
   marsh: {
@@ -495,8 +497,8 @@ export const ZONES = {
       { kind: 'herb', x: 580, y: 1680, herbId: 'herb2' }
     ],
     spawns: [
-      { kind: 'spider', name: 'Đầm Lầy Độc Chu', lv: 4, hp: 560, atk: 42, xp: 175, jade: 4, count: 24 },
-      { kind: 'wolfBoss', name: 'Thiên Thoa Trạch Quân', lv: 6, hp: 2100, atk: 74, xp: 680, jade: 24, count: 1, boss: true }
+      { kind: 'spider', name: 'Đầm Lầy Độc Chu', lv: 4, hp: 280, atk: 21, xp: 175, jade: 4, count: 24 },
+      { kind: 'wolfBoss', name: 'Thiên Thoa Trạch Quân', lv: 6, hp: 1050, atk: 37, xp: 680, jade: 24, count: 1, boss: true }
     ]
   },
   sakura: {
@@ -579,8 +581,11 @@ export const ZONES = {
       { x: 1700, y: 930, target: 'valley', label: 'Đông Môn → Đoạn Bi Cốc', tx: 170, ty: 1200 }
     ],
     npcs: [
-      { id: 'smith', name: 'Thợ Rèn Chiếu Xuyên', x: 760, y: 970, modal: 'bag' },
-      { id: 'alchemist', name: 'Chưởng Quỹ Dịch Trạm', x: 1040, y: 970, modal: 'workshop' }
+      { id: 'smith', name: 'Thợ Rèn Chiếu Xuyên', title: 'Thợ Rèn Chiếu Xuyên', x: 740, y: 950, modal: 'bag' },
+      { id: 'alchemist', name: 'Tô Vận · Dược Quán', title: 'Tô Vận', x: 1060, y: 950, modal: 'workshop' },
+      { id: 'merchant', name: 'Chu Đại Quản Sự', title: 'Chu Quản Sự', x: 740, y: 1210, modal: 'bag' },
+      { id: 'swordmaster', name: 'Lý Phi Kiếm', title: 'Lý Phi Kiếm', x: 1060, y: 1210, modal: 'weapons' },
+      { id: 'chief', name: 'Trấn Trưởng Chiếu Xuyên', title: 'Trấn Trưởng', x: 900, y: 840, modal: 'quests' }
     ],
     props: [
       { kind: 'portal', x: 900, y: 1050, label: 'Dịch Trạm Truyền Tống' },
@@ -814,9 +819,11 @@ export const ZONES = {
       { x: 100, y: 1050, target: 'dragon', label: 'Tây Trận → Long Miên Lĩnh', tx: 1920, ty: 1200 }
     ],
     npcs: [
-      { id: 'smith', name: 'Thành Chủ · Phủ Rèn', x: 760, y: 970, modal: 'bag' },
-      { id: 'alchemist', name: 'Vân Cẩm Các · Dược Sư', x: 1040, y: 970, modal: 'workshop' },
-      { id: 'elder', name: 'Thiên Sư · Truyền Đạo', x: 900, y: 830, modal: 'cultivation' }
+      { id: 'smith', name: 'Thành Chủ · Phủ Rèn', title: 'Phủ Rèn', x: 730, y: 950, modal: 'bag' },
+      { id: 'alchemist', name: 'Vân Cẩm Các · Dược Sư', title: 'Vân Cẩm Các', x: 1070, y: 950, modal: 'workshop' },
+      { id: 'elder', name: 'Thiên Sư · Truyền Đạo', title: 'Thiên Sư', x: 900, y: 825, modal: 'cultivation' },
+      { id: 'merchant', name: 'Bảo Các Chưởng Quỹ', title: 'Bảo Các', x: 730, y: 1220, modal: 'bag' },
+      { id: 'swordmaster', name: 'Hộ Thành Kiếm Tôn', title: 'Kiếm Tôn', x: 1070, y: 1220, modal: 'weapons' }
     ],
     props: [
       { kind: 'portal', x: 900, y: 1050, label: 'Thành Chủ Truyền Tống Trận' },
@@ -952,6 +959,176 @@ const PORTAL_PATH_POSITIONS={
 for(const [id,positions] of Object.entries(PORTAL_PATH_POSITIONS))for(const portal of ZONES[id].portals){
   const point=positions[portal.target];if(point){[portal.x,portal.y]=point;}
 }
+
+// Safe resting hub cities for Ngoại Vực, Linh Giới, and Ma Giới
+Object.assign(ZONES, {
+  frontierCity: {
+    id: 'frontierCity',
+    name: 'Vân Khê Thành',
+    chapter: 'Ngoại Vực · Vân Khê',
+    tier: 'Thành Trì · Ngoại Vực',
+    weather: 'Thanh Phong · Sơn Vụ',
+    baseMap: 'frontierCity',
+    filter: '',
+    mapPos: { x: 49, y: 24 },
+    links: ['dewGrove', 'moonLake', 'cloudTerrace'],
+    safe: true,
+    frontier: true,
+    w: SAFE_W,
+    h: SAFE_H,
+    ground: '#6b8b65',
+    pathColor: '#c4b898',
+    spawn: { x: 900, y: 1120 },
+    portals: [
+      { x: 900, y: 1990, target: 'dewGrove', label: 'Nam Môn → Linh Lộ Cốc', tx: ZONES.dewGrove.spawn.x, ty: ZONES.dewGrove.spawn.y },
+      { x: 1700, y: 1050, target: 'moonLake', label: 'Đông Môn → Nguyệt Kính Hồ', tx: ZONES.moonLake.spawn.x, ty: ZONES.moonLake.spawn.y },
+      { x: 900, y: 120, target: 'cloudTerrace', label: 'Bắc Môn → Bạch Vân Thiên Đài', tx: ZONES.cloudTerrace.spawn.x, ty: ZONES.cloudTerrace.spawn.y }
+    ],
+    npcs: [
+      { id: 'elder', name: 'Lâm Hạc · Dẫn Lộ', title: 'Lâm Hạc', x: 900, y: 915, modal: 'cultivation' },
+      { id: 'smith', name: 'Thiết Chủy · Đoạn Lò', title: 'Thiết Chủy', x: 720, y: 950, modal: 'bag' },
+      { id: 'alchemist', name: 'Lục Diệp · Dược Sư', title: 'Lục Diệp', x: 1080, y: 950, modal: 'workshop' },
+      { id: 'merchant', name: 'Vân Thương · Khách Sạn', title: 'Vân Thương', x: 720, y: 1220, modal: 'bag' },
+      { id: 'chief', name: 'Thành Chủ · Vân Khê', title: 'Thành Chủ', x: 1080, y: 1220, modal: 'quests' }
+    ],
+    props: [
+      { kind: 'portal', x: 900, y: 1050, label: 'Vân Khê Truyền Tống Trận' },
+      { kind: 'herb', x: 780, y: 1460, herbId: 'herb2' },
+      { kind: 'herb', x: 1020, y: 1460, herbId: 'herb3' }
+    ],
+    spawns: []
+  },
+  spiritCity: {
+    id: 'spiritCity',
+    name: 'Thiên Khuyết Tiên Thành',
+    chapter: 'Linh Giới · Tiên Thành',
+    tier: 'Tiên Thành · An Toàn',
+    weather: 'Tiên Quang · Tường Vân',
+    baseMap: 'spiritCity',
+    filter: '',
+    mapPos: { x: 50, y: 71 },
+    links: ['heavenIsle', 'astralPalace', 'nineHeavens'],
+    safe: true,
+    spirit: true,
+    w: SAFE_W,
+    h: SAFE_H,
+    ground: '#284f6e',
+    pathColor: '#e4e8f0',
+    spawn: { x: 900, y: 1120 },
+    portals: [
+      { x: 900, y: 1990, target: 'heavenIsle', label: 'Nam Môn → Thiên Khuyết Tiên Đảo', tx: ZONES.heavenIsle.spawn.x, ty: ZONES.heavenIsle.spawn.y },
+      { x: 100, y: 1050, target: 'astralPalace', label: 'Tây Môn → Tinh Thần Cổ Điện', tx: ZONES.astralPalace.spawn.x, ty: ZONES.astralPalace.spawn.y },
+      { x: 900, y: 120, target: 'nineHeavens', label: 'Bắc Môn → Cửu Tiêu Lăng Vân Đài', tx: ZONES.nineHeavens.spawn.x, ty: ZONES.nineHeavens.spawn.y }
+    ],
+    npcs: [
+      { id: 'elder', name: 'Tiên Sứ · Tinh Đài', title: 'Tiên Sứ', x: 900, y: 915, modal: 'cultivation' },
+      { id: 'smith', name: 'Âu Dã · Tiên Lò', title: 'Âu Dã', x: 720, y: 950, modal: 'bag' },
+      { id: 'alchemist', name: 'Bạch Liên · Tiên Dược', title: 'Bạch Liên', x: 1080, y: 950, modal: 'workshop' },
+      { id: 'merchant', name: 'Thiên Bảo · Tiên Các', title: 'Thiên Bảo', x: 720, y: 1220, modal: 'bag' },
+      { id: 'swordmaster', name: 'Tinh Thần Kiếm Chủ', title: 'Kiếm Chủ', x: 1080, y: 1220, modal: 'weapons' }
+    ],
+    props: [
+      { kind: 'portal', x: 900, y: 1050, label: 'Thiên Khuyết Truyền Tống Trận' },
+      { kind: 'herb', x: 780, y: 1460, herbId: 'herb3' },
+      { kind: 'herb', x: 1020, y: 1460, herbId: 'herb3' }
+    ],
+    spawns: []
+  },
+  demonCity: {
+    id: 'demonCity',
+    name: 'U Minh Ma Thành',
+    chapter: 'Ma Giới · Ma Môn',
+    tier: 'Ma Thành · An Toàn',
+    weather: 'Tro Đỏ · Hắc Vụ',
+    baseMap: 'demonCity',
+    filter: '',
+    mapPos: { x: 50, y: 50 },
+    links: ['ink', 'fungalVault'],
+    safe: true,
+    demon: true,
+    w: SAFE_W,
+    h: SAFE_H,
+    ground: '#2a232b',
+    pathColor: '#4b4048',
+    spawn: { x: 900, y: 1120 },
+    portals: [
+      { x: 900, y: 1990, target: 'ink', label: 'Nam Môn → Trầm Mặc Quật', tx: ZONES.ink.spawn.x, ty: ZONES.ink.spawn.y },
+      { x: 1700, y: 1050, target: 'fungalVault', label: 'Đông Môn → Tử Tinh U Động', tx: ZONES.fungalVault.spawn.x, ty: ZONES.fungalVault.spawn.y }
+    ],
+    npcs: [
+      { id: 'elder', name: 'Mặc Uyên · Ma Sư', title: 'Mặc Uyên', x: 900, y: 915, modal: 'cultivation' },
+      { id: 'smith', name: 'Huyết Lô · Đoạn Ma', title: 'Huyết Lô', x: 720, y: 950, modal: 'bag' },
+      { id: 'alchemist', name: 'Tử Yên · Độc Sư', title: 'Tử Yên', x: 1080, y: 950, modal: 'workshop' },
+      { id: 'merchant', name: 'Quỷ Chưởng Quỹ · Hắc Thị', title: 'Quỷ Chưởng Quỹ', x: 720, y: 1220, modal: 'bag' },
+      { id: 'chief', name: 'U Minh Ma Tướng · Trấn Thủ', title: 'U Minh Ma Tướng', x: 1080, y: 1220, modal: 'quests' }
+    ],
+    props: [
+      { kind: 'portal', x: 900, y: 1050, label: 'U Minh Truyền Tống Trận' },
+      { kind: 'herb', x: 780, y: 1460, herbId: 'herb2' },
+      { kind: 'herb', x: 1020, y: 1460, herbId: 'herb3' }
+    ],
+    spawns: []
+  }
+});
+
+// Add reciprocal return portals from neighbor hunting maps back to the new resting cities
+const RETURN_GATES = [
+  ['dewGrove', 'frontierCity', '↑ Vân Khê Thành', 1260, 260, 900, 1840],
+  ['moonLake', 'frontierCity', '↑ Vân Khê Thành', 1260, 260, 1520, 1050],
+  ['cloudTerrace', 'frontierCity', '↓ Vân Khê Thành', 1260, 2640, 900, 280],
+  ['heavenIsle', 'spiritCity', '↑ Thiên Khuyết Thành', 1470, 280, 900, 1840],
+  ['astralPalace', 'spiritCity', '↑ Thiên Khuyết Thành', 1470, 280, 260, 1050],
+  ['nineHeavens', 'spiritCity', '↓ Thiên Khuyết Thành', 1470, 3040, 900, 280],
+  ['ink', 'demonCity', 'Ma Thành → U Minh Ma Thành', 2400, 2720, 900, 1840],
+  ['fungalVault', 'demonCity', '← U Minh Ma Thành', 320, 240, 1520, 1050]
+];
+for (const [fromId, target, label, x, y, tx, ty] of RETURN_GATES) {
+  const z = ZONES[fromId];
+  if (!z) continue;
+  if (!z.links.includes(target)) z.links.push(target);
+  if (!z.portals.some((p) => p.target === target)) {
+    z.portals.push({ x, y, target, label, tx, ty });
+  }
+}
+
+expandHuntingWorld3x(ZONES, 3, 1.45);
+installDemonRealm(ZONES);
+
+// Đồng bộ cổng dịch chuyển hợp lý (2 chiều đầy đủ & đúng hướng Đông/Tây/Nam/Bắc theo bản đồ)
+(function syncLogicalPortals(zones) {
+  const ensureLink = (a, b) => {
+    if (zones[a] && !zones[a].links.includes(b)) zones[a].links.push(b);
+  };
+  const upsertPortal = (fromId, target, portal) => {
+    const z = zones[fromId];
+    if (!z || !zones[target]) return;
+    ensureLink(fromId, target);
+    const idx = z.portals.findIndex((p) => p.target === target);
+    if (idx >= 0) Object.assign(z.portals[idx], portal);
+    else z.portals.push({ target, ...portal });
+  };
+
+  // 1) Phàm Giới: hoàn thiện 5 cổng một chiều thành 2 chiều (chống kẹt đường khi đi bộ)
+  upsertPortal('village', 'city', { x: 900, y: 1690, label: 'Nam Môn → Hà Lĩnh Thành', tx: 900, ty: 1840 });
+  upsertPortal('city', 'village', { x: 900, y: 1990, label: 'Nam Môn → Làng Thê Hà', tx: 900, ty: 1580 });
+
+  upsertPortal('town', 'gorge', { x: 900, y: 1970, label: 'Nam Môn → Nghịch Lưu Hạp', tx: 412, ty: 2910 });
+  upsertPortal('gorge', 'town', { tx: 900, ty: 1840 });
+
+  upsertPortal('sakura', 'tea', { x: 293, y: 2787, label: 'Tây Đạo → Vụ Trà Bình', tx: zones.tea.spawn.x, ty: zones.tea.spawn.y });
+  upsertPortal('valley', 'echo', { x: 1650, y: 320, label: 'Bắc Cốc → Hồi Thanh Động', tx: zones.echo.spawn.x, ty: zones.echo.spawn.y });
+  upsertPortal('dragon', 'mine', { x: 2720, y: 290, label: 'Bắc Lĩnh → Phong Sa Khoáng Tỉnh', tx: zones.mine.spawn.x, ty: zones.mine.spawn.y });
+
+  // 2) Ngoại Vực · Vân Khê Thành: thành trung tâm đủ 4 cổng (thêm Tây Môn ↔ Trúc Ảnh Lâm)
+  upsertPortal('frontierCity', 'bambooHollow', { x: 100, y: 1050, label: 'Tây Môn → Trúc Ảnh Lâm', tx: 2182, ty: 620 });
+  upsertPortal('bambooHollow', 'frontierCity', { x: 2182, y: 450, label: '↑ Vân Khê Thành', tx: 240, ty: 1050 });
+
+  // 3) Linh Giới · Thiên Khuyết Tiên Thành: căn đúng hướng Đông/Tây theo Địa Đồ & đủ 4 cổng
+  upsertPortal('spiritCity', 'astralPalace', { x: 1700, y: 1050, label: 'Đông Môn → Tinh Thần Cổ Điện', tx: zones.astralPalace.spawn.x, ty: zones.astralPalace.spawn.y });
+  upsertPortal('astralPalace', 'spiritCity', { tx: 1560, ty: 1050 });
+  upsertPortal('spiritCity', 'dawnSealTerrace', { x: 100, y: 1050, label: 'Tây Môn → Đài Ấn Tịch Dương', tx: 2546, ty: 660 });
+  upsertPortal('dawnSealTerrace', 'spiritCity', { x: 2546, y: 485, label: '↑ Thiên Khuyết Thành', tx: 240, ty: 1050 });
+})(ZONES);
 
 export const WORLD_MONSTERS = attachLegacyCatalog(ZONES);
 export { NEXT_REALM_MAPS, NEXT_MONSTERS, WORLD_LOOT_TABLES, canonicalMapView, rollNextLoot };

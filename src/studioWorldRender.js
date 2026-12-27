@@ -1,0 +1,33 @@
+// Shared renderer: the editor and actual sandbox GameWorld draw identical placements.
+const cache=new Map(),tinted=new Map();
+export function studioImage(id){
+ if(!id||typeof Image==='undefined')return null;
+ if(!cache.has(id)){const i=new Image();i.src='/'+id;cache.set(id,i);}
+ const i=cache.get(id);return i.complete&&i.naturalWidth>0?i:null;
+}
+export async function loadStudioImage(id){
+ if(!id)return null;if(cache.has(id)){const v=cache.get(id);if(v.complete&&v.naturalWidth)return v;}
+ const i=cache.get(id)||new Image();cache.set(id,i);
+ return new Promise((resolve,reject)=>{i.addEventListener('load',()=>resolve(i),{once:true});i.addEventListener('error',()=>reject(Error('Không đọc được ảnh '+id)),{once:true});if(!i.src)i.src='/'+id;if(i.complete){if(i.naturalWidth)resolve(i);else reject(Error('Không đọc được ảnh '+id));}});
+}
+export function drawStudioDecoration(ctx,d){
+ const i=studioImage(d.asset);if(!i)return;
+ ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=d.opacity;ctx.translate(d.x,d.y);ctx.rotate(d.rotation*Math.PI/180);ctx.scale(d.flipX?-1:1,1);
+ const x=-d.width*d.anchorX,y=-d.height*d.anchorY;
+ let source=i;
+ if(d.tint&&typeof document!=='undefined'){
+  const key=d.asset+'|'+d.tint;if(!tinted.has(key)){const c=document.createElement('canvas'),s=Math.min(1,1024/Math.max(i.naturalWidth,i.naturalHeight));c.width=Math.max(1,Math.round(i.naturalWidth*s));c.height=Math.max(1,Math.round(i.naturalHeight*s));const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(i,0,0,c.width,c.height);g.globalCompositeOperation='source-atop';g.globalAlpha=.35;g.fillStyle=d.tint;g.fillRect(0,0,c.width,c.height);if(tinted.size>=64)tinted.delete(tinted.keys().next().value);tinted.set(key,c);}source=tinted.get(key);
+ }
+ ctx.drawImage(source,x,y,d.width,d.height);
+ ctx.restore();
+}
+export function drawStudioLayer(ctx,zone,layer,view=null){
+ for(const d of zone.studio?.decorations||[])if(d.layer===layer&&(!view||d.x+d.width>view.x&&d.x-d.width<view.x+view.w&&d.y+d.height>view.y&&d.y-d.height<view.y+view.h))drawStudioDecoration(ctx,d);
+}
+export function drawStudioBackground(ctx,z){
+ if(!z.studio?.background&&!z.studio?.blank)return false;
+ ctx.fillStyle=z.ground;ctx.fillRect(0,0,z.w,z.h);
+ const i=studioImage(z.studio.background);if(i){ctx.imageSmoothingEnabled=false;ctx.drawImage(i,0,0,z.w,z.h);}
+ return true;
+}
+

@@ -1,5 +1,6 @@
 // Procedural + Gemini Pixel-Art Sprite & Scene Renderer
 import { gameAssets } from './assets.js';
+import { getArchetypeSprite, tryGetCustomMonsterImage } from './archetypeSprites.js';
 import { WEAPONS } from './data.js';
 import { drawMountInWorld, drawWingsInWorld, getMountMetrics } from './itemArt.js';
 import { getWeaponLevelSprite, getWeaponLevelInfo } from './weaponLevels.js';
@@ -171,7 +172,10 @@ export function drawTitleBackground(ctx, w, h, t) {
 // Reuse the actual forward-facing sprite, crop to its head and shoulders at point sampling.
 export function drawHudPortrait(ctx,opts={},size=44) {
   ctx.save();ctx.clearRect(0,0,size,size);ctx.imageSmoothingEnabled=false;
-  const frame=gameAssets.playerSide?.[opts.gender==='male'?'male':'female']?.idleDown?.[0];
+  const packKey = opts.characterId && gameAssets.playerSide?.[opts.characterId]
+    ? opts.characterId
+    : (opts.gender==='male'?'male':'female');
+  const frame=gameAssets.playerSide?.[packKey]?.idleDown?.[0];
   if(frame?.width&&frame?.height){
     const crop=Math.round(Math.min(frame.width,frame.height)*.63);
     const sx=Math.round((frame.width-crop)/2);
@@ -194,6 +198,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     hat = 'bamboo',
     robe = 'jade',
     gender = 'female',
+    characterId = '',
     weapon = 'sword',
     walkPhase = 0,
     facing = 1,
@@ -225,7 +230,9 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
   };
 
   const sidePack = gameAssets.ready && gameAssets.playerSide
-    ? (gender === 'male' ? gameAssets.playerSide.male : gameAssets.playerSide.female)
+    ? (characterId && gameAssets.playerSide[characterId]
+        ? gameAssets.playerSide[characterId]
+        : (gender === 'male' ? gameAssets.playerSide.male : gameAssets.playerSide.female))
     : null;
 
   if (sidePack) {
@@ -573,6 +580,15 @@ export function weaponFollowPose(weapon, o) {
   return {x,y,size,angle,strike,side};
 }
 
+// Same existing equipped sprite, rendered independently during flight.
+export function drawFlyingWeapon(ctx,weapon,level,x,y,angle,color){
+ const img=getWeaponLevelSprite(weapon,level)||gameAssets.weaponSprites?.[weapon];
+ const sz=['spear','scythe'].includes(weapon)?58:52;
+ ctx.save();ctx.translate(x,y);ctx.imageSmoothingEnabled=false;ctx.rotate(angle+(img?Math.PI/3:Math.PI/2));
+ if(img)ctx.drawImage(img,-sz/2,-sz/2,sz,sz);
+ else {ctx.scale(sz/24,sz/24);drawMiniWeapon(ctx,weapon);}
+ ctx.restore();
+}
 function drawFollowingWeapon(ctx, weapon, o) {
   const p=weaponFollowPose(weapon,o);
   const lv=o.weaponLevel||1;
@@ -779,10 +795,19 @@ function drawMiniWeapon(g, weapon) {
   }
 }
 
-export function getMonsterSprite(kind) {
+export function getMonsterSprite(kind, meta = null) {
+  const customKey = meta?.customAssetKey || meta?.spriteKey || kind;
+  const customImg = tryGetCustomMonsterImage(customKey);
+  if (customImg) return customImg;
+  if (meta?.visualKind) {
+    const arch = getArchetypeSprite(meta.visualKind, { boss: Boolean(meta.boss) });
+    if (arch) return arch;
+  }
   if (gameAssets.ready && gameAssets.monsters[kind]) {
     return gameAssets.monsters[kind];
   }
+  const archDirect = getArchetypeSprite(kind, { boss: Boolean(meta?.boss) });
+  if (archDirect) return archDirect;
   const key = `mon_${kind}`;
   if (spriteCache.has(key)) return spriteCache.get(key);
   const c = makeOffscreen(32, 32, (g) => {

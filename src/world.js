@@ -1,7 +1,18 @@
 import { petExperience, tickPet, drawPet, normalizeDepth, DUNGEON_MODES } from './cultivationDepth.js';
 import { recordChronicleKill, recordChronicleActivity } from './chronicle.js';
+import { recordQuestHubEvent } from './questHub.js';
 import { evolvedSkill, recordManualBoss, recordLineageClear, MANUALS } from './inheritance.js';
+import { portalRoute, worldGroup } from './worldHierarchy.js';
+
+const REALM_HUB_CITY = {
+  mortal: 'village',
+  frontier: 'frontierCity',
+  spirit: 'spiritCity',
+  demon: 'demonCity'
+};
 import { beginTribulation, finishTribulation, strikeVolley } from './forgeTribulation.js';
+import {contentRates} from './studioContentModel.js';
+import {studioGear,studioQuestProgress,drawStudioPlayer,tickStudioPlayerAnimation} from './studioContentRuntime.js';
 import { eventRates } from './gameOps.js';
 import { drawFrontierAmbience,drawFrontierBossAura,frontierBody } from './frontierVisuals.js';
 import { drawZoneAmbience } from './mapAmbience.js';
@@ -9,12 +20,19 @@ import {spiritBossCast,threatAreas,threatHits} from './spiritCombat.js';
 import { isSettlement,buildSettlementBackground,settlementObstacles,drawSettlementAmbient } from './settlementArt.js';
 import { ZONES, WEAPONS, REALMS, BALANCE, skillUnlocked, skillRequirement, WEATHER_CYCLE, rollGear } from './data.js';
 import { drawCharacterSprite, getMonsterSprite, drawProp } from './sprites.js';
+import { ARCHETYPE_COLORS } from './archetypeSprites.js';
 import { gameAssets } from './assets.js';
 import { getUiIconUrl } from './itemArt.js';
 import { computeStats, addWeaponHit, advanceQuestProgress, getActiveQuest, saveProfile, trackDaily, isAdminTestMode, switchActiveWeaponSlot } from './state.js';
 import { sound } from './audio.js';
+import {tickStudioMonster,tickStudioPlayer,drawStudioMonster,drawStudioCast,castLegacySkillTimeline,emitLegacySkillVfx,castReplacedStudioSkill} from './studioCombatRuntime.js';
+import {resolveLegacySkill} from './studioCombatModel.js';
 import { DUNGEON, drawThreat, drawImpact, drawMonsterAnimated } from './expansion.js';
+import { editedCastGeometry } from './studioVfxModel.js';
+import { castEditedVfxTimeline,tickEditedVfxHits,emitEditedVfx } from './studioVfxRuntime.js';
 import { castAdvanced, tickLegendHits } from './advancedSkills.js';
+import { planAim,drawSkillAim } from './skillAim.js';
+import { launchWeaponFlight,tickWeaponFlight,drawWeaponFlight } from './weaponFlight.js';
 import { enqueueSkillVfx, skillVfxForCast, drawSkillVfx, drawStyledProjectile } from './skillVfx.js';
 import { getActiveWeaponLevel, FORGE_MATERIALS, forgeBossRewards } from './weaponLevels.js';
 import { tickAutoHeal } from './autoHeal.js';
@@ -31,6 +49,8 @@ import { getGardenMapImage, drawGardenMap, handleGardenClick, loadGardenAssets, 
 import { Navigator } from './navigation.js';
 import { CollisionField,PLAYER_RADIUS,WALK,FLY } from './collision.js';
 import { tiledTerrainObstacles } from './terrainColliders.js';
+import { runtimeColliders, rollStudioLoot, terrainBase } from './studioWorldModel.js';
+import { drawStudioBackground, drawStudioDecoration, drawStudioLayer, studioImage } from './studioWorldRender.js';
 import { drawFlightTrail, makeFlightTrail, enqueueFlightTrail } from './flightSwords.js';
 import { drawWingPulse, makeWingPulse, enqueueWingPulse } from './wingVfx.js';
 import { layoutFieldLabels, drawFieldLabels } from './fieldLabels.js';
@@ -39,7 +59,7 @@ import { GearPromptQueue, CombatPowerTracker, formatNumber } from './progression
 import { STAT_SCALE, isScaledFlatStat } from './gearStats.js';
 import { rollNextLoot } from './worldCatalog.js';
 import { addSectContribution } from './sect.js';
-import { ARENA_ENTRY, ARENA_MATCH_SECONDS, getVillageMapImage, drawVillageNpc, drawArenaEntryProp, drawArenaBackground, ensureArenaState, generateArenaOpponents } from './arena.js';
+import { ARENA_ENTRY, ARENA_MATCH_SECONDS, getVillageMapImage, drawVillageNpc, drawDemonNpc, drawArenaEntryProp, drawArenaBackground, ensureArenaState, generateArenaOpponents } from './arena.js';
 import { getNpcBadge } from './npcSideQuests.js';
 import { triggerDualSwitchCombo, castDualSynergySkill, castMountActiveSkill, castWingActiveSkill, tickSectCompanions, drawSectCompanions } from './gameplayDepth.js';
 
@@ -109,6 +129,8 @@ export class GameWorld {
     this.comboTimer = 0;
     this.autoHunt = false;
     this.autoQuestMode = false;
+    this.autoTravel = null;
+    this._travelTransition = false;
     this.questTravelAt = 0;
     this.obstacles = [];
     this.zoneBgCanvas = null;
@@ -119,7 +141,9 @@ export class GameWorld {
     this.drops = [];
     this.projectiles = [];
     this.effects = [];
+    this.skillAim=null;this.weaponFlight=null;
     this.legendHits = [];
+    this.studioVfxHits = [];
     this.texts = [];
     this.rainDrops = Array.from({ length: 42 }, () => ({
       x: Math.random() * 500,
@@ -156,7 +180,7 @@ export class GameWorld {
 
   updateView() {
     const mode=this.displayMode||'near';
-    const base=mode==='near'?1:mode==='wide'?0.76:0.78;
+    const base=(mode==='near'?1:mode==='wide'?0.76:0.78)*(Number.isFinite(this._studioCameraZoom)?this._studioCameraZoom:1);
     // Keep the entire visible rectangle inside even a small instance map.
     this.zoom=Math.max(base,(this.screenW||400)/this.zone.w,(this.screenH||760)/this.zone.h);
     this.viewW=(this.screenW||400)/this.zoom;
@@ -182,6 +206,10 @@ export class GameWorld {
 
   loadZone(zoneId, keepSpawn = false, customPos = null) {
     if(this.tribulation)this.cancelTribulation();
+    this._studioPlayerCast=null;
+    const preserveTravel = Boolean(this._travelTransition && this.autoTravel);
+    this._travelTransition = false;
+    if (!preserveTravel) this.autoTravel = null;
     const zone = ZONES[zoneId] || ZONES.village;
     if(zone.spirit)this._mapSubTab='spirit';
     else if(this.zone?.spirit)this._mapSubTab=zone.frontier?'frontier':'mortal';
@@ -190,6 +218,11 @@ export class GameWorld {
     this.autoProgress = null;
     this.autoSkip = new Map();
     this.profile.zoneId = zone.instance ? 'village' : zone.id;
+    if (!zone.instance) {
+      const zRealm = worldGroup(zone)?.realm;
+      const hubCity = zRealm && REALM_HUB_CITY[zRealm] && ZONES[REALM_HUB_CITY[zRealm]] ? REALM_HUB_CITY[zRealm] : 'village';
+      this.profile.homeCityId = hubCity;
+    }
     this.combo = 0;
     this.comboTimer = 0;
     // Preserve guaranteed crafting loot if a player travels before the pickup animation ends.
@@ -222,7 +255,9 @@ export class GameWorld {
     this.targetEnemyId = null;
     this.projectiles = [];
     this.effects = [];
+    this.skillAim=null;this.weaponFlight=null;
     this.legendHits = [];
+    this.studioVfxHits = [];
 
     this.herbs = zone.props
       .filter((p) => p.kind === 'herb')
@@ -244,11 +279,15 @@ export class GameWorld {
 
     zone.spawns.forEach((sp) => {
       if (sp.boss) {
-        const home = { x: zone.w * 0.5, y: zone.h * 0.25 };
+        const home = sp.studioHome || { x: zone.w * 0.5, y: zone.h * 0.25 };
         this.enemies.push({
           id: eid++,
           kind: sp.kind,
+          visualKind: sp.visualKind || null,
+          archetype: sp.archetype || null,
+          customAssetKey: sp.customAssetKey || null,
           catalogId: sp.catalogId,
+          studioMonster:sp.studioMonster||null,
           role: sp.role || null,
           variant: sp.variant || null,
           lootTableId: sp.lootTableId || null,
@@ -281,7 +320,9 @@ export class GameWorld {
       while (placed < sp.count) {
         const packSize = Math.min(sp.count - placed, packIdx % 2 === 0 ? 4 : 5);
         let cx, cy;
-        if (packIdx === 0) {
+        if (sp.studioHome) {
+          cx=sp.studioHome.x;cy=sp.studioHome.y;
+        } else if (packIdx === 0) {
           // Place a starter pack within sightline of zone entry so mobs appear right away
           const toCenterAngle = Math.atan2(zone.h * 0.5 - zone.spawn.y, zone.w * 0.5 - zone.spawn.x);
           cx = Math.max(220, Math.min(zone.w - 220, zone.spawn.x + Math.cos(toCenterAngle) * 320));
@@ -292,19 +333,23 @@ export class GameWorld {
           cx = Math.max(220, Math.min(zone.w - 220, zone.w * 0.5 + Math.cos(angle) * rad));
           cy = Math.max(240, Math.min(zone.h - 240, zone.h * 0.5 + Math.sin(angle) * rad));
         }
-        if (isNearPortalOrSpawn(cx, cy)) {
+        if (!sp.studioHome && isNearPortalOrSpawn(cx, cy)) {
           cx = Math.max(220, Math.min(zone.w - 220, cx + (cx < zone.w * 0.5 ? 200 : -200)));
         }
 
         for (let k = 0; k < packSize; k++) {
           const a = k * 1.256 + packIdx * 0.75;
-          const r = k === 0 ? 20 : 48 + (k % 3) * 18;
-          const hx = Math.max(150, Math.min(zone.w - 150, cx + Math.cos(a) * r));
-          const hy = Math.max(170, Math.min(zone.h - 170, cy + Math.sin(a) * r));
+          const r = sp.studioHome ? sp.studioHome.radius * Math.sqrt((placed+1)/sp.count) : k === 0 ? 20 : 48 + (k % 3) * 18;
+          const hx = Math.max(sp.studioHome?42:150, Math.min(zone.w - (sp.studioHome?42:150), cx + Math.cos(a) * r));
+          const hy = Math.max(sp.studioHome?50:170, Math.min(zone.h - (sp.studioHome?50:170), cy + Math.sin(a) * r));
           this.enemies.push({
             id: eid++,
             kind: sp.kind,
+            visualKind: sp.visualKind || null,
+            archetype: sp.archetype || null,
+            customAssetKey: sp.customAssetKey || null,
             catalogId: sp.catalogId,
+          studioMonster:sp.studioMonster||null,
           role: sp.role || null,
           variant: sp.variant || null,
           lootTableId: sp.lootTableId || null,
@@ -313,6 +358,7 @@ export class GameWorld {
             maxHp: sp.hp,
             hp: sp.hp,
             atk: sp.atk,
+            ...(sp.studioMonster||sp.studioBalanced?{def:sp.def||0}:{}),
             xp: sp.xp,
             jade: sp.jade,
             boss: false,
@@ -351,37 +397,46 @@ export class GameWorld {
       mob.homeX = mob.x;
       mob.homeY = mob.y;
     }
+    studioQuestProgress(this,'visit',zone.id);
+    if (!zone.instance) recordQuestHubEvent(this.profile, 'visit', zone.id);
     this.onLootLog(`Tiến vào ${zone.name}${zone.spirit?' · Điểm vào an toàn':''}`);
     sound.setZone(zone);
     this.onHudSync();
+    if (preserveTravel && this.autoTravel && !this.questFlight) {
+      this.advanceAutoTravelLeg();
+    }
   }
 
   buildZoneBackground(zone) {
+    const runtimeId=zone.id;
+    zone=terrainBase(zone);
     if(isSettlement(zone)){
-      if(this.zoneBgKey===zone.id&&this.zoneBgCanvas)return this.zoneBgCanvas;
+      if(this.zoneBgKey===runtimeId&&this.zoneBgCanvas)return this.zoneBgCanvas;
       this.zoneBgCanvas=buildSettlementBackground(zone,gameAssets.ready&&gameAssets.maps[zone.id]);
-      this.zoneBgKey=zone.id;return this.zoneBgCanvas;
+      this.zoneBgKey=runtimeId;return this.zoneBgCanvas;
     }
     if (zone.frontier) {
       const art=gameAssets.frontierMaps[zone.id]||null;
-      if(this.zoneBgKey===zone.id&&this.zoneBgCanvas&&this.zoneBgArt===art)return this.zoneBgCanvas;
+      if(this.zoneBgKey===runtimeId&&this.zoneBgCanvas&&this.zoneBgArt===art)return this.zoneBgCanvas;
       this.zoneBgCanvas=buildFrontierBackground(zone,frontierObstacles(zone,Boolean(art)),art);
-      this.zoneBgArt=art;this.zoneBgKey=zone.id;return this.zoneBgCanvas;
+      this.zoneBgArt=art;this.zoneBgKey=runtimeId;return this.zoneBgCanvas;
     }
     const mapKey = zone.baseMap || zone.id;
     const mapImg = gameAssets.ready && gameAssets.maps[mapKey];
     if (!mapImg) return null;
 
+    const bgScale = Math.min(1, 2048 / Math.max(zone.w, zone.h));
     const bg = document.createElement('canvas');
-    bg.width = zone.w;
-    bg.height = zone.h;
+    bg.width = Math.max(1, Math.round(zone.w * bgScale));
+    bg.height = Math.max(1, Math.round(zone.h * bgScale));
     const g = bg.getContext('2d');
     if (zone.filter) g.filter = zone.filter;
 
-    const overlapY = 80;
+    const overlapWorld = zone.w > 2940 ? Math.round(80 * (zone.w / 2940)) : 80;
+    const overlapY = overlapWorld * bgScale;
     const grid = zone.w >= 2600 ? 4 : 3;
-    const tileW = Math.ceil(zone.w / grid);
-    const tileH = Math.ceil((zone.h + overlapY * (grid - 1)) / grid);
+    const tileW = Math.ceil(bg.width / grid);
+    const tileH = Math.ceil((bg.height + overlapY * (grid - 1)) / grid);
 
     const tmp = document.createElement('canvas');
     tmp.width = tileW;
@@ -420,12 +475,15 @@ export class GameWorld {
     }
 
     this.zoneBgCanvas = bg;
-    this.zoneBgKey = zone.id;
+    this.zoneBgKey = runtimeId;
     return bg;
   }
 
   buildObstacles(zone) {
-    if(zone.garden) this.obstacles=[...GARDEN_OBSTACLES];
+    const runtimeZone=zone;
+    zone=terrainBase(zone);
+    if(runtimeZone.studio?.collisionMode==='replace') this.obstacles=[];
+    else if(zone.garden) this.obstacles=[...GARDEN_OBSTACLES];
     else if(zone.id === 'village') {
       this._settlementIllustrated = true;
       this.obstacles = [
@@ -450,6 +508,7 @@ export class GameWorld {
       this.obstacles=settlementObstacles(zone,this._settlementIllustrated);
     } else if(zone.frontier) this.obstacles=frontierObstacles(zone);
     else this.obstacles=tiledTerrainObstacles(zone);
+    if(runtimeZone.studio)this.obstacles.push(...runtimeColliders(runtimeZone));
     this._movementFields=null;
     this.navigator=null;
   }
@@ -550,6 +609,7 @@ export class GameWorld {
     const st = computeStats(this.profile);
     this.targetEnemyId = null;
     this.projectiles = [];
+    this.skillAim=null;this.weaponFlight=null;
     this.enemies = def.kinds.map((kind,i) => {
       const x = 600 + (def.kinds.length === 1 ? 0 : (i - (def.kinds.length-1)/2)*83);
       const y = 680 + (i % 2)*22;
@@ -689,6 +749,7 @@ export class GameWorld {
         e.deathAnim = 0.65;
         e.cast = null;
         e.respawn = this.trial ? 9999 : e.boss ? 14 : 3.2;
+      if(e.studioMonster){const d=e.studioMonster.animation?.clips.death;e.deathAnim=d?d.frames.length/d.fps:.7;e.respawn=Math.max(e.studioMonster.respawn,e.deathAnim);}
         this.spawnBurstShards(e.x, e.y - 10, '#8bf7eb', 6, 0, Math.PI * 2);
       }
       return;
@@ -732,16 +793,36 @@ export class GameWorld {
     this.onHudSync?.();
   }
 
-  returnToVillage() {
+  getHomeCityId() {
+    if (this.zone && !this.zone.instance) {
+      const r = worldGroup(this.zone)?.realm;
+      if (r && REALM_HUB_CITY[r] && ZONES[REALM_HUB_CITY[r]]) return REALM_HUB_CITY[r];
+    }
+    const saved = this.profile?.homeCityId;
+    if (saved && ZONES[saved] && (ZONES[saved].safe || ZONES[saved].isSafeZone)) return saved;
+    return 'village';
+  }
+
+  returnToCity(targetCityId = null) {
+    const cityId = (targetCityId && ZONES[targetCityId]) ? targetCityId : this.getHomeCityId();
+    const cityName = ZONES[cityId]?.name || 'Làng Thê Hà';
     this.autoHunt = false;
+    this.autoQuestMode = false;
+    this.autoTravel = null;
     this.cancelTribulation();
     this.arenaMatch = null;
-    this.loadZone('village', true);
+    this.trial = null;
+    this.loadZone(cityId, true);
     const st = computeStats(this.profile);
     this.player.hp = st.maxHp;
     this.player.mp = st.maxMp;
     sound.playPotion();
-    this.onAlert('Đã hồi Làng Thê Hà, khôi phục toàn bộ Sinh Lực & Linh Lực');
+    this.onAlert(`Đã hồi ${cityName}, khôi phục toàn bộ Sinh Lực & Linh Lực`);
+    this.onHudSync?.();
+  }
+
+  returnToVillage() {
+    this.returnToCity('village');
   }
 
   navigateTo(wx, wy) {
@@ -837,13 +918,16 @@ export class GameWorld {
 
   exitArenaMatch() {
     const a = ensureArenaState(this.profile);
-    const pos = a?.lastVillagePos || { x: 610, y: 1290 };
+    const cityId = this.getHomeCityId();
+    const pos = cityId === 'village' && a?.lastVillagePos ? a.lastVillagePos : null;
     if (a) a.lastVillagePos = null;
     this.arenaMatch = null;
     this.autoHunt = false;
-    this.loadZone('village', true);
-    this.player.x = Math.max(120, Math.min(this.zone.w - 120, pos.x));
-    this.player.y = Math.max(120, Math.min(this.zone.h - 120, pos.y));
+    this.loadZone(cityId, true);
+    if (pos) {
+      this.player.x = Math.max(120, Math.min(this.zone.w - 120, pos.x));
+      this.player.y = Math.max(120, Math.min(this.zone.h - 120, pos.y));
+    }
     const st = computeStats(this.profile);
     this.player.hp = st.maxHp;
     this.player.mp = st.maxMp;
@@ -993,12 +1077,15 @@ export class GameWorld {
     this.onHudSync();
   }
 
-  startAutoQuest({ fly = false, duration = 2.2 } = {}) {
+  startAutoQuest({ walk = false, fly = false, duration = 2.2 } = {}) {
     const q = getActiveQuest(this.profile);
     if (!q || this.trial || this.tribulation || this.player.defeatTimer > 0) return false;
     this.autoQuestMode = true;
     this.questTravelAt = 0;
     if (this.zone.id !== q.targetZone) {
+      if (walk) {
+        return this.startAutoTravel(q.targetZone, { autoQuest: true });
+      }
       if (fly) {
         this.beginQuestFlight(q.targetZone, { duration, autoQuest: true });
         this.onLootLog(`Ngự kiếm phi hành tới: ${ZONES[q.targetZone]?.name || q.targetZone}`);
@@ -1013,10 +1100,138 @@ export class GameWorld {
     return true;
   }
 
-  // Bay ngự kiếm chuyển map mượt thay vì dịch chuyển tức thời
-  beginQuestFlight(targetZone, { duration = 2.2, autoQuest = true } = {}) {
+  // Di chuyển thực tế qua từng cổng bản đồ bằng A* (không dịch chuyển tức thời)
+  startAutoTravel(targetZone, { autoQuest = false } = {}) {
+    if (!targetZone || !ZONES[targetZone] || this.trial || this.tribulation || this.player.defeatTimer > 0) return false;
+    if (this.zone.id === targetZone) {
+      this.autoTravel = null;
+      if (autoQuest) {
+        this.toggleAutoHunt(true);
+        this.autoQuestMode = true;
+      }
+      this.onHudSync?.();
+      return true;
+    }
+    const fromRealm = worldGroup(this.zone)?.realm;
+    const toRealm = worldGroup(ZONES[targetZone])?.realm;
+    const hubId = toRealm && REALM_HUB_CITY[toRealm] && ZONES[REALM_HUB_CITY[toRealm]] ? REALM_HUB_CITY[toRealm] : null;
+    // Khác giới: chuyển tới thành dừng chân của giới đích trước (VD: Phàm Giới → Vân Khê Thành → Tinh Lôi Thần Uyên)
+    if (fromRealm && toRealm && fromRealm !== toRealm && hubId && this.zone.id !== hubId && targetZone !== hubId) {
+      const hubName = ZONES[hubId].name || hubId;
+      const destName = ZONES[targetZone].name || targetZone;
+      this.autoHunt = false;
+      this.autoFighting = false;
+      this.targetEnemyId = null;
+      this.player.meditating = false;
+      this.autoQuestMode = autoQuest;
+      this.autoTravel = {
+        targetZone,
+        targetName: destName,
+        route: [this.zone.id, hubId, targetZone],
+        totalHops: 1,
+        hopIndex: 1,
+        autoQuest,
+        viaHub: hubId,
+        viaHubName: hubName,
+        stage: 'hub-flight',
+        nextPortalLabel: ''
+      };
+      this.onLootLog?.(`Xuyên giới tới ${destName}: qua ${hubName} trước!`);
+      return this.beginQuestFlight(hubId, {
+        duration: 1.5,
+        autoQuest: false,
+        followTravel: { targetZone, autoQuest, hubName }
+      });
+    }
+    if (fromRealm && toRealm && fromRealm !== toRealm && targetZone === hubId) {
+      this.autoHunt = false;
+      this.autoFighting = false;
+      this.targetEnemyId = null;
+      this.player.meditating = false;
+      this.autoQuestMode = autoQuest;
+      this.autoTravel = null;
+      this.onLootLog?.(`Xuyên giới tới ${ZONES[targetZone].name || targetZone}!`);
+      return this.beginQuestFlight(targetZone, { duration: 1.5, autoQuest });
+    }
+    const route = portalRoute(Object.values(ZONES), this.zone.id, targetZone);
+    if (route.length < 2) {
+      this.onLootLog?.(`Không có đường bộ nối tới ${ZONES[targetZone].name}, mở trận pháp truyền tống!`);
+      return this.beginQuestFlight(targetZone, { duration: 1.6, autoQuest });
+    }
+    this.autoHunt = false;
+    this.autoFighting = false;
+    this.targetEnemyId = null;
+    this.player.meditating = false;
+    this.autoQuestMode = autoQuest;
+    this.autoTravel = {
+      targetZone,
+      targetName: ZONES[targetZone].name || targetZone,
+      route,
+      totalHops: route.length - 1,
+      hopIndex: 1,
+      autoQuest,
+      nextPortalLabel: ''
+    };
+    this.advanceAutoTravelLeg();
+    return true;
+  }
+
+  stopAutoTravel(note = '') {
+    if (!this.autoTravel && !this.questFlight?.followTravel) return;
+    this.autoTravel = null;
+    if (this.questFlight?.followTravel) this.questFlight.followTravel = null;
+    this._travelTransition = false;
+    if (this.moveTarget?.isTravelPortal) this.moveTarget = null;
+    if (note) this.onLootLog?.(note);
+    this.onHudSync?.();
+  }
+
+  advanceAutoTravelLeg() {
+    const tr = this.autoTravel;
+    if (!tr) return false;
+    if (this.zone.id === tr.targetZone) {
+      const doneAutoQuest = tr.autoQuest;
+      const destName = this.zone.name || tr.targetName;
+      this.autoTravel = null;
+      this.moveTarget = null;
+      this.spawnRing(this.player.x, this.player.y, '#7ef0be', 58);
+      if (doneAutoQuest) {
+        this.autoHunt = true;
+        this.autoQuestMode = true;
+        const q = getActiveQuest(this.profile);
+        this.onLootLog?.(q ? `Đã tới ${destName} · Bắt đầu: ${q.title}` : `Đã tới ${destName}!`);
+      } else {
+        this.onLootLog?.(`Đã tới ${destName}!`);
+      }
+      this.onHudSync?.();
+      return true;
+    }
+    // Tính lại chặng ngắn nhất từ map hiện tại tới đích
+    const route = portalRoute(Object.values(ZONES), this.zone.id, tr.targetZone);
+    if (route.length < 2) {
+      const keepAuto = tr.autoQuest;
+      const target = tr.targetZone;
+      this.autoTravel = null;
+      return this.beginQuestFlight(target, { duration: 1.5, autoQuest: keepAuto });
+    }
+    const nextZoneId = route[1];
+    const portal = (this.zone.portals || []).find((p) => p.target === nextZoneId);
+    if (!portal) {
+      this.stopAutoTravel('Không tìm thấy cổng kế tiếp trên bản đồ.');
+      return false;
+    }
+    tr.route = route;
+    tr.hopIndex = Math.max(1, tr.totalHops - (route.length - 1) + 1);
+    tr.nextPortalLabel = portal.label || ZONES[nextZoneId]?.name || nextZoneId;
+    this.moveTarget = { x: portal.x, y: portal.y, isTravelPortal: true, portalTarget: portal.target };
+    this.onLootLog?.(`Đang đi tới ${tr.targetName} (${tr.hopIndex}/${tr.totalHops}): qua ${tr.nextPortalLabel}`);
+    this.onHudSync?.();
+    return true;
+  }
+
+  // Chuyển bản đồ tức thời (bỏ qua hoạt cảnh mây bay rườm rà)
+  beginQuestFlight(targetZone, { duration = 0, autoQuest = true, followTravel = null } = {}) {
     if (!targetZone || !ZONES[targetZone] || this.zone.id === targetZone) return false;
-    const fromName = this.zone.name || this.zone.id;
     const toName = ZONES[targetZone].name || targetZone;
     this.keys.clear();
     this.joyVec = { x: 0, y: 0 };
@@ -1027,54 +1242,36 @@ export class GameWorld {
     this.player.vy = 0;
     this.player.meditating = false;
     this.player.dashActive = 0;
-    this.questFlight = {
-      fromName,
-      toName,
-      targetZone,
-      elapsed: 0,
-      duration: Math.max(0.8, duration),
-      swapped: false,
-      autoQuest
-    };
-    sound.playSkill('Phong');
-    this.spawnRing(this.player.x, this.player.y, '#7ef0ff', 54);
+    this.questFlight = null;
+    if (followTravel && this.autoTravel) this._travelTransition = true;
+    this.loadZone(targetZone, true);
+    this.spawnRing(this.player.x, this.player.y, '#ffe58f', 68);
+    this.spawnText(this.player.x, this.player.y - 46, toName, '#ffe58f', true);
+    sound.playSkill('Kim');
+    if (followTravel && followTravel.targetZone && this.zone.id !== followTravel.targetZone) {
+      this.onLootLog?.(`Đã tới ${toName} · Tiếp tục đi tới ${ZONES[followTravel.targetZone]?.name || followTravel.targetZone}!`);
+      this.startAutoTravel(followTravel.targetZone, { autoQuest: Boolean(followTravel.autoQuest) });
+      return true;
+    }
+    if (autoQuest) {
+      this.autoHunt = true;
+      this.autoQuestMode = true;
+    }
+    this.onLootLog?.(`Đã tới ${toName}!`);
     this.onHudSync?.();
     return true;
   }
 
-  tickQuestFlight(dt) {
-    const fl = this.questFlight;
-    if (!fl) return false;
-    fl.elapsed += dt;
-    const p = Math.min(1, fl.elapsed / fl.duration);
-    // Đổi map ở giữa chuyến bay khi mây che kín màn hình -> không bị giật hình
-    if (!fl.swapped && p >= 0.5) {
-      fl.swapped = true;
-      this.loadZone(fl.targetZone, true);
-      if (fl.autoQuest) {
-        this.autoHunt = true;
-        this.autoQuestMode = true;
-      }
-      this.spawnRing(this.player.x, this.player.y, '#ffe58f', 68);
-    }
-    if (p >= 1) {
-      const destName = fl.toName;
-      const keepAuto = fl.autoQuest;
-      this.questFlight = null;
-      if (keepAuto) {
-        this.autoHunt = true;
-        this.autoQuestMode = true;
-      }
-      this.spawnRing(this.player.x, this.player.y, '#ffe58f', 82);
-      this.spawnText(this.player.x, this.player.y - 46, destName, '#ffe58f', true);
-      this.onLootLog(`Đã phi hành tới ${destName}!`);
-      sound.playSkill('Kim');
-      this.onHudSync?.();
-    }
-    return true;
+  tickQuestFlight() {
+    this.questFlight = null;
+    return false;
   }
 
-  drawQuestFlightOverlay(ctx, w, h) {
+  drawQuestFlightOverlay() {
+    return;
+  }
+
+  _unusedQuestFlightOverlay(ctx, w, h) {
     const fl = this.questFlight;
     if (!fl) return;
     const p = Math.min(1, fl.elapsed / fl.duration);
@@ -1166,6 +1363,7 @@ export class GameWorld {
 
     drawCharacterSprite(ctx, Math.round(easeX), Math.round(liftY + bob), {
       gender: this.profile.gender || 'female',
+      characterId: this.profile.characterId || '',
       hat: this.profile.hat || 'bamboo',
       robe: this.profile.robe || 'jade',
       weapon: this.profile.weaponId || 'sword',
@@ -1414,7 +1612,21 @@ export class GameWorld {
   getSkillCooldown(skillId){return this.skillCooldowns[skillId]||0;}
   skillCooldownAt(i){const skill=skillAtSlot(this.profile,i);return skill?this.getSkillCooldown(skill.id):0;}
   clearSkillCooldowns(){this.skillCooldowns=Object.create(null);}
-  useSkill(hudSlot) {
+  skillAimInfo(slot){
+    const raw=skillAtSlot(this.profile,slot);
+    if(!raw||!skillUnlocked(this.profile,raw)||skillControlBlocked(this.player))return null;
+    let skill=evolvedSkill(this.profile,raw,this.profile.weaponId);
+    if(this.profile._studioSandbox&&this.studioCombat?.skillOverrides)skill=resolveLegacySkill(this.studioCombat,this.profile.weaponId,skill);
+    if(this.getSkillCooldown(skill.id)>0||this.player.mp<skill.mp)return null;
+    return {skill,slotIdx:WEAPONS[this.profile.weaponId].skills.findIndex(s=>s.id===raw.id)};
+  }
+  aimAt(slot,clientX,clientY){
+    const info=this.skillAimInfo(slot);if(!info)return null;
+    const rect=this.canvas.getBoundingClientRect();
+    const point={x:(clientX-rect.left)/(this.zoom||1)+this.camera.x,y:(clientY-rect.top)/(this.zoom||1)+this.camera.y};
+    return planAim(this.player,this.zone,info.skill,info.slotIdx,point,this.enemies);
+  }
+  useSkill(hudSlot,manualPoint=null) {
     if (skillControlBlocked(this.player)) return;
     this.player.meditating = false;
 
@@ -1424,6 +1636,7 @@ export class GameWorld {
     const slotIdx=st.weapon.skills.findIndex(s=>s.id===skill.id);
     if (!skillUnlocked(this.profile,skill)) { this.onAlert("Cần "+skillRequirement(skill)); return; }
     skill=evolvedSkill(this.profile,skill,st.weapon.id);
+    if (this.profile._studioSandbox && this.studioCombat?.skillOverrides) skill = resolveLegacySkill(this.studioCombat, st.weapon.id, skill);
     if (this.getSkillCooldown(skill.id) > 0) return;
     if (this.player.mp < skill.mp) {
       this.spawnText(this.player.x, this.player.y - 26, 'Thiếu Linh Lực', '#73c6ff');
@@ -1448,11 +1661,13 @@ export class GameWorld {
     trackDaily(this.profile, 'skills', 1);
     sound.playSkill(st.weapon.elem);
 
-    const target = this.findTarget(skill.radius + 95);
-    if (target) {
-      this.setPlayerOrientation(Math.atan2(target.y - this.player.y, target.x - this.player.x), true);
-    }
-    const ang = this.player.aimAngle;
+    const aimed=manualPoint&&Number.isFinite(manualPoint.x)&&Number.isFinite(manualPoint.y)?planAim(this.player,this.zone,skill,slotIdx,manualPoint,this.enemies):null;
+    const target=aimed?aimed.target:this.findTarget(skill.radius+95);
+    const position=aimed?(aimed.form==='projectile'&&target?target:{x:aimed.x,y:aimed.y}):target;
+    if(aimed&&aimed.form!=='self')this.setPlayerOrientation(aimed.angle,true);
+    else if(target)this.setPlayerOrientation(Math.atan2(target.y-this.player.y,target.x-this.player.x),true);
+    const ang=this.player.aimAngle;
+    if(skill.type!=='heal'&&skill.form!=='guard')launchWeaponFlight(this,st.weapon.id,getActiveWeaponLevel(this.profile,st.weapon.id),skill,position,ang);
     // Ghi lại hướng, màu & tên chiêu để người chơi khác thấy đúng hiệu ứng tung chiêu
     this.player._lastAtkColor = skill.color || st.weapon?.color || '#79e8ff';
     this.player._lastAtkAngle = ang;
@@ -1465,15 +1680,32 @@ export class GameWorld {
     this.emitMountedFlightTrail(ang,380,true,true);
     this.emitWingPulse('ultimate',ang);
 
+    if (this.profile._studioSandbox && skill.isStudioReplacement && skill.studioSkill) {
+      castReplacedStudioSkill(this, skill.studioSkill, position, ang);
+      addWeaponHit(this.profile, this.profile.weaponId);
+      this.onHudSync();
+      return;
+    }
+    if (castEditedVfxTimeline(this,st,skill,slotIdx,target,position,ang,aimed)) { addWeaponHit(this.profile,this.profile.weaponId);this.onHudSync();return; }
     if (skill.type === "advanced") {
-      castAdvanced(this,st,skill,target,ang);
+      castAdvanced(this,st,skill,target,ang,aimed);
       addWeaponHit(this.profile,this.profile.weaponId);
       this.onHudSync();
       return;
     }
 
-    enqueueSkillVfx(this,skillVfxForCast(this,st.weapon,skill,slotIdx,target,ang));
+    const vfxWeapon = (skill.replacedFrom && skill.schoolId && WEAPONS[skill.schoolId]) || st.weapon;
+    const hasCustomLegacyVfx = this.profile._studioSandbox && (skill.vfxAsset || skill.vfxAnimationId || (Number.isFinite(skill.vfxScale) && skill.vfxScale !== 1) || skill.vfxEditor&&skill.vfxDuration!==undefined);
+    if (!hasCustomLegacyVfx) enqueueSkillVfx(this,skillVfxForCast(this,vfxWeapon,skill,slotIdx,position,ang,aimed));
     if(slotIdx>=3)this.spawnText(this.player.x,this.player.y-58,skill.name,skill.color,true);
+
+    if (this.profile._studioSandbox && Array.isArray(skill.timeline) && skill.timeline.length) {
+      castLegacySkillTimeline(this, skill, position, ang);
+      addWeaponHit(this.profile, this.profile.weaponId);
+      this.onHudSync();
+      return;
+    }
+    if (hasCustomLegacyVfx) { if(skill.vfxEditor)emitEditedVfx(this,editedCastGeometry({...skill,schoolId:st.weapon.id},this.player,position,ang,slotIdx,aimed),st.weapon.id,slotIdx);else emitLegacySkillVfx(this, skill, position, ang); }
 
     // Heal / shield skills
     if (skill.healPct) {
@@ -1500,8 +1732,8 @@ export class GameWorld {
       }
     }
 
-    const originX = target ? target.x : this.player.x + Math.cos(ang) * 70;
-    const originY = target ? target.y : this.player.y + Math.sin(ang) * 70;
+    const originX = position ? position.x : this.player.x + Math.cos(ang) * 70;
+    const originY = position ? position.y : this.player.y + Math.sin(ang) * 70;
 
       if (skill.type === 'proj') {
       if (target) {
@@ -1544,8 +1776,8 @@ export class GameWorld {
       });
     } else {
       const isUlt = slotIdx === 3;
-      const aoeX = isUlt ? originX : this.player.x;
-      const aoeY = isUlt ? originY : this.player.y;
+      const aoeX = isUlt || aimed&&aimed.form==='point' ? originX : this.player.x;
+      const aoeY = isUlt || aimed&&aimed.form==='point' ? originY : this.player.y;
       if (isUlt) this.shake = 7;
       this.enemies.forEach((e) => {
         if (e.dead) return;
@@ -1646,8 +1878,11 @@ export class GameWorld {
 
     for (const npc of this.zone.npcs) {
       if (Math.hypot(npc.x - wx, npc.y - wy) < 36) {
-        if (this.zone.id === 'village') {
+        if (this.profile._studioSandbox && npc.dialogueId && this.studioContent?.dialogues?.[npc.dialogueId]) {
+          this._regionDialogueId=npc.dialogueId;this._regionDialogueNode='';this.onOpenModal('region');
+        } else if (this.zone.id === 'village' || isSettlement(this.zone)) {
           this._activeNpcId = npc.id;
+          this._activeNpcZoneId = this.zone.id;
           this.onOpenModal('npc');
         } else {
           this.onOpenModal(npc.modal);
@@ -1679,6 +1914,7 @@ export class GameWorld {
     }
 
     this.targetEnemyId = null;
+    if (this.autoTravel) this.stopAutoTravel('Đã dừng tự di chuyển.');
     this.moveTarget = { x: wx, y: wy };
     this.spawnRing(wx, wy, 'rgba(125,249,255,0.65)', 14);
   }
@@ -1743,15 +1979,18 @@ export class GameWorld {
       e.deathAnim = .7;
       e.cast = null;
       e.respawn = this.trial ? 9999 : e.boss ? 14 : 3.2;
+      if(e.studioMonster){const d=e.studioMonster.animation?.clips.death;e.deathAnim=d?d.frames.length/d.fps:.7;e.respawn=Math.max(e.studioMonster.respawn,e.deathAnim);}
       if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
         syncEnemyState(e, { force: true });
       }
       this.profile.kills += 1;
+      if(!this.trial&&!this.arenaMatch)studioQuestProgress(this,'kill',e.catalogId);
       if(!this.trial&&!this.arenaMatch) {
         const discovery=recordChronicleKill(this.profile,this.zone,e,Date.now(),st.cp);
         if(discovery?.first)this.onLootLog(`Yêu Phổ: ${discovery.entry.name}`);
         const wid=st.weapon.id,n=recordManualBoss(this.profile,this.zone,e,Date.now(),wid);
         if(n)this.onLootLog(`+${n} Tàn trang · ${MANUALS[wid].name}`);
+        recordQuestHubEvent(this.profile, e.boss ? 'boss' : 'kill', this.zone?.id);
       }
       if(!this.arenaMatch&&petExperience(this.profile,e.boss))this.onLootLog("Linh Sủng tăng cấp!");
       if(this.zone.frontier){this.profile.beastKills ||= {};this.profile.beastKills[e.kind]=(this.profile.beastKills[e.kind]||0)+1;}
@@ -1760,7 +1999,7 @@ export class GameWorld {
         const sc = addSectContribution(this.profile, e.boss ? 8 : 1);
         if (sc.leveled) this.onLootLog(`Tông Môn thăng lên Lv.${sc.level}!`);
       }
-      const rates=(!this.trial&&!this.arenaMatch&&!this.zone.instance&&!this.zone.safe)?eventRates(this.gameOps):{xp:1,jade:1};
+      const rates=(!this.trial&&!this.arenaMatch&&!this.zone.instance&&!this.zone.safe)?(this.profile._studioSandbox&&this.studioContent?contentRates(this.studioContent):eventRates(this.gameOps)):{xp:1,jade:1,loot:1};
       const xpReward=Math.round(e.xp*rates.xp);
       this.profile.xp += xpReward;
       sound.playPickup();
@@ -1784,7 +2023,18 @@ export class GameWorld {
       // Spawn physical bouncing loot drops on the ground!
       const dropBonus = (this.getCurrentWeather && this.getCurrentWeather().dropBonus) || 0;
       if (goldDrop > 0) this.spawnDrop({ x: e.x, y: e.y, kind: 'nguyenBao', amount: goldDrop });
-      if (this.zone.expansion && e.lootTableId) {
+      const wNowLoot=this.getCurrentWeather?this.getCurrentWeather():null;
+      const isNightLoot=this.zone.studio?.dayNight==='day'?false:this.zone.studio?.dayNight==='night'?true:Boolean(this.isNight);
+      this._studioKillCounts||={};
+      this._studioLootState||={pity:{},daily:{}};
+      const killKey=this.zone.id+'|'+(e.catalogId||e.kind);
+      const isFirstStudioKill=!this._studioKillCounts[killKey];
+      const dayKey=new Date(Date.now()+7*3600*1000).toISOString().slice(0,10);
+      const studioRolls=rollStudioLoot(this.zone.studio?.loot,e.catalogId,Math.random,rates.loot||1,{realmIdx:this.profile.realmIdx||0,weatherId:wNowLoot?.id||'',isNight:isNightLoot,isFirstKill:isFirstStudioKill,dayKey,dropBonus,state:this._studioLootState});
+      this._studioKillCounts[killKey]=(this._studioKillCounts[killKey]||0)+1;
+      if(studioRolls!==null&&!this.trial&&!this.arenaMatch&&!this.zone.safe){
+        studioRolls.forEach((r,i)=>{const x=e.x+(i%3-1)*18,y=e.y+Math.floor(i/3)*18;if(r.kind==='gear')this.spawnDrop({x,y,kind:'gear',gear:rollGear(Math.max(1,Math.floor(e.lv/2)),r.rarity??null)});else if(this.profile._studioSandbox&&this.studioContent?.items[r.itemId]?.type==='equipment')this.spawnDrop({x,y,kind:'gear',gear:studioGear(this.studioContent.items[r.itemId])});else this.spawnDrop({x,y,kind:'item',itemId:r.itemId,amount:r.amount});});
+      } else if (this.zone.expansion && e.lootTableId) {
         const firstKill = e.boss && this.profile.beastKills?.[e.kind] === 1;
         const rolls = rollNextLoot(e.lootTableId, { firstKill, dropBonus });
         let spread = 0;
@@ -1921,12 +2171,14 @@ export class GameWorld {
       const itemLabels = {
         feather: 'Vũ Linh',
         hpPot: 'Hồi Xuân Đan',
+        hpPotMid: 'Trung Ho\u00e0n \u0110an',
         mpPot: 'Hồi Linh Đan',
         iron: 'Huyền Thiết',
         sand: 'Minh Văn Sa',
         chest: 'Bảo Rương'
       };
-      const label = FORGE_MATERIALS[d.itemId]?.name || itemLabels[d.itemId] || 'Vật Phẩm';
+      studioQuestProgress(this,'collect',d.itemId,d.amount);
+      const label = (this.profile._studioSandbox?this.studioContent?.items[d.itemId]?.name:null) || FORGE_MATERIALS[d.itemId]?.name || itemLabels[d.itemId] || 'Vật Phẩm';
       this.spawnText(this.player.x, this.player.y - 36, `+${d.amount} ${label}`, '#7effb0', false, 'loot');
       this.onLootLog(`Nhặt: ${label} +${d.amount}`);
     }
@@ -1969,7 +2221,7 @@ export class GameWorld {
   }
 
   getCurrentWeather() {
-    return WEATHER_CYCLE[this.weatherIdx] || WEATHER_CYCLE[0];
+    return WEATHER_CYCLE.find(w=>w.id===this.zone?.studio?.weather) || WEATHER_CYCLE[this.weatherIdx] || WEATHER_CYCLE[0];
   }
 
   getNextWeather() {
@@ -2012,6 +2264,7 @@ export class GameWorld {
     tickSectCompanions(this, st, dt);
     tickPet(this,st,dt);
 
+    if(this.profile._studioSandbox){tickStudioPlayer(this,dt,st);tickStudioPlayerAnimation(this,dt);}
     // Cooldowns
     this.player.atkTimer = Math.max(0, this.player.atkTimer - dt);
     this.player.atkAnim = Math.max(0, this.player.atkAnim - dt * 3.3);
@@ -2037,10 +2290,12 @@ export class GameWorld {
       this.player.vy = 0;
       this.player.isMoving = false;
       if (this.player.defeatTimer <= 0) {
+        const homeId = this.getHomeCityId();
+        const homeName = ZONES[homeId]?.name || 'Làng Thê Hà';
         this.player.hp = st.maxHp;
         this.player.mp = st.maxMp;
-        this.returnToVillage();
-        this.onAlert('Trọng thương! Đã được truyền tống về Làng Thê Hà.');
+        this.returnToCity(homeId);
+        this.onAlert(`Trọng thương! Đã được truyền tống về ${homeName}.`);
       }
       return;
     }
@@ -2066,7 +2321,7 @@ export class GameWorld {
     tickAutoHeal(this, st, dt);
 
     // Auto-hunt avoids charged boss attacks when dash is available; manual movement stays authoritative.
-    if(this.autoHunt && this.player.dashCd<=0 && this.player.dashActive<=0 && !this.keys.size && Math.hypot(this.joyVec.x,this.joyVec.y)<.1){
+    if(this.autoHunt && !this.skillAim && this.player.dashCd<=0 && this.player.dashActive<=0 && !this.keys.size && Math.hypot(this.joyVec.x,this.joyVec.y)<.1){
       const threat=this.enemies.find(e=>e.boss&&!e.dead&&e.cast&&e.cast.left<.32&&threatHits(e.cast,this.player.x,this.player.y,8));
       if(threat){
         const area=threatAreas(threat.cast).sort((a,b)=>Math.hypot(this.player.x-a.x,this.player.y-a.y)-Math.hypot(this.player.x-b.x,this.player.y-b.y))[0];
@@ -2077,7 +2332,7 @@ export class GameWorld {
     }
     // Auto-Hunt & Auto-Quest AI
     const manual = Math.hypot(this.joyVec.x,this.joyVec.y)>.08 || [...this.keys].some(k=>['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k));
-    if (this.autoHunt && !manual && !this.tribulation && this.player.dashActive<=0) {
+    if (this.autoHunt && !this.skillAim && !manual && !this.tribulation && this.player.dashActive<=0) {
       const q = getActiveQuest(this.profile);
       const hasLivingMobs = this.enemies.some((e) => !e.dead);
       const routePending=this.autoQuestMode&&!this.trial&&(!q||q.targetZone!==this.zone.id);
@@ -2085,11 +2340,11 @@ export class GameWorld {
       if(routePending){
         this.moveTarget=null;this.targetEnemyId=null;
         if(this.time>=this.questTravelAt){
-          if(q) this.beginQuestFlight(q.targetZone, { duration: 1.2, autoQuest: true });
+          if(q) this.startAutoTravel(q.targetZone, { autoQuest: true });
           else {this.toggleAutoHunt(false);this.onAlert('Hoàn thành toàn bộ Thiên Lộ Phi Thăng!');}
         }
       } else if (!this.trial && !this.zone.arena && q && q.targetZone !== this.zone.id && (this.zone.safe || !hasLivingMobs)) {
-        this.beginQuestFlight(q.targetZone, { duration: 1.2, autoQuest: true });
+        this.startAutoTravel(q.targetZone, { autoQuest: true });
       } else {
         let movingToHerb = false;
         if (q && q.targetKind === 'herb' && q.targetZone === this.zone.id) {
@@ -2158,6 +2413,7 @@ export class GameWorld {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iy += 1;
 
     if (Math.hypot(ix, iy) > 0.1) {
+      if (this.autoTravel) this.stopAutoTravel('Đã dừng tự di chuyển.');
       this.moveTarget = null;
       this.player.meditating = false;
     }
@@ -2271,11 +2527,17 @@ export class GameWorld {
     this.player.weaponSide += (weaponSideTarget-this.player.weaponSide)*(1-Math.exp(-dt*11));
 
 
-    if (!this.autoHunt) {
+    if (this.autoTravel || !this.autoHunt) {
       if(this._arrivalPortalLock&&Math.hypot(this.player.x-this._arrivalPortalLock.x,this.player.y-this._arrivalPortalLock.y)>=38)this._arrivalPortalLock=null;
       for (const p of this.zone.portals) {
-        if(p===this._arrivalPortalLock)continue;
-        if (Math.hypot(this.player.x - p.x, this.player.y - p.y) < 28) {
+        if(!this.autoTravel && p===this._arrivalPortalLock)continue;
+        const trig = this.autoTravel && this.moveTarget?.portalTarget === p.target ? 40 : 28;
+        if (Math.hypot(this.player.x - p.x, this.player.y - p.y) < trig) {
+          if (this.autoTravel && this.moveTarget?.portalTarget === p.target) {
+            this._travelTransition = true;
+          } else if (this.autoTravel) {
+            continue;
+          }
           this.loadZone(p.target, false, { x: p.tx, y: p.ty });
           return;
         }
@@ -2291,6 +2553,7 @@ export class GameWorld {
       if (Math.hypot(this.player.x - h.x, this.player.y - h.y) < 30) {
         h.respawn = 18;
         this.profile.items[h.herbId] = (this.profile.items[h.herbId] || 0) + 1;
+        studioQuestProgress(this,'collect',h.herbId,1);
         this.profile.xp += 35;
         trackDaily(this.profile, 'herbs', 1);
         if(!this.trial&&!this.arenaMatch)recordChronicleActivity(this.profile,'herbs',1,Date.now(),st.cp);
@@ -2372,6 +2635,7 @@ export class GameWorld {
         if (e.respawn <= 0) {
           e.dead=false; e.hp=e.maxHp; e.x=e.homeX; e.y=e.homeY; e.phase=1; e.cast=null;
           e.atkCd=.5; e.attackAnim=0; e.hitFlash=0;
+          if(e.studioMonster){e._studioAge=0;e._studioCd={};e._studioAnimTime=0;e._studioAnimState='spawn';}
           if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
             syncEnemyState(e, { force: true });
           }
@@ -2384,6 +2648,7 @@ export class GameWorld {
       e.slowTimer=Math.max(0,e.slowTimer-dt);
       e.moving=false;
       if(spiritArrivalSafe){e.cast=null;e.walkAnim=(e.walkAnim||0)+dt*.8;return;}
+      if(e.studioMonster){tickStudioMonster(this,e,dt,st);return;}
       const role=ROLE_STATS[e.role];
       const d=Math.hypot(this.player.x-e.x,this.player.y-e.y);
       if(e.boss && e.hp/e.maxHp<=.5 && e.phase!==2){
@@ -2476,10 +2741,12 @@ export class GameWorld {
             this.player.hp -= dmg;
             this.spawnText(this.player.x, this.player.y - 34, `Thiên Lôi -${dmg}`, '#ff6363');
             if (this.player.hp <= 0) {
+              const homeId = this.getHomeCityId();
+              const homeName = ZONES[homeId]?.name || 'Làng Thê Hà';
               this.cancelTribulation();
               this.player.hp = st.maxHp;
-              this.returnToVillage();
-              this.onAlert('Độ Kiếp thất bại! Hãy rèn luyện thêm hoặc luyện Trúc Cơ Đan.');
+              this.returnToCity(homeId);
+              this.onAlert(`Độ Kiếp thất bại! Đã hồi ${homeName} để rèn luyện thêm.`);
               break;
             }
           }
@@ -2546,9 +2813,11 @@ export class GameWorld {
         }
       }
       if (this.trial && this.trial.timer <= 0) {
+        const homeId = this.getHomeCityId();
+        const homeName = ZONES[homeId]?.name || 'Làng Thê Hà';
         this.trial = null;
-        this.returnToVillage();
-        this.onAlert('Hết giờ thí luyện! Đã trở về Làng Thê Hà.');
+        this.returnToCity(homeId);
+        this.onAlert(`Hết giờ thí luyện! Đã trở về ${homeName}.`);
       }
     }
 
@@ -2605,6 +2874,9 @@ export class GameWorld {
     }
 
     tickLegendHits(this,dt);
+    if(this.profile._studioSandbox)tickEditedVfxHits(this,dt);
+    tickWeaponFlight(this,dt);
+    if(this.skillAim&&(this.player.defeatTimer>0||this.skillAim.zone!==this.zone||this.skillAim.weapon!==this.profile.weaponId))this.skillAim=null;
     // Update FX & floating text
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const fx = this.effects[i];
@@ -2673,18 +2945,21 @@ export class GameWorld {
 
     // Restore Gorgeous Gemini Pixel-Art Map Backgrounds (3x3 Upright Soft-Blended Tiling!)
     // If the authored art finishes loading after a player enters, rebuild its collision mask too.
-    const frontierArtReady=this.zone.frontier?(gameAssets.frontierMaps[this.zone.id]||null):null;
+    const customGround=Boolean(this.zone.studio?.background||this.zone.studio?.blank);
+    const terrain=terrainBase(this.zone);
+    const frontierArtReady=!customGround&&this.zone.frontier?(gameAssets.frontierMaps[terrain.id]||null):null;
     if(this.zone.frontier&&frontierArtReady&&this.zoneBgArt!==frontierArtReady){
       this.buildObstacles(this.zone);this.syncMovementCollision();
       for(const e of this.enemies){this.resolveObstacleCollision(e,e.boss?22:14);e.homeX=e.x;e.homeY=e.y;}
     }
-    if(isSettlement(this.zone)&&Boolean(gameAssets.ready&&gameAssets.maps[this.zone.id])!==this._settlementIllustrated){
+    if(!customGround&&isSettlement(this.zone)&&Boolean(gameAssets.ready&&gameAssets.maps[this.zone.id])!==this._settlementIllustrated){
       this.buildObstacles(this.zone);this.syncMovementCollision();this.zoneBgCanvas=null;this.zoneBgKey=null;
     }
-    if ((gameAssets.ready || this.zone.frontier || isSettlement(this.zone)) && (!this.zoneBgCanvas || this.zoneBgKey !== this.zone.id || (this.zone.frontier&&this.zoneBgArt!==frontierArtReady))) {
+    if (!customGround && (gameAssets.ready || this.zone.frontier || isSettlement(this.zone)) && (!this.zoneBgCanvas || this.zoneBgKey !== this.zone.id || (this.zone.frontier&&this.zoneBgArt!==frontierArtReady))) {
       this.buildZoneBackground(this.zone);
     }
-    if (this.zone.garden) {
+    if (drawStudioBackground(ctx,this.zone)) { /* authored map */ }
+    else if (this.zone.garden) {
       const gImg = getGardenMapImage();
       if (gImg) {
         ctx.drawImage(gImg, 0, 0, this.zone.w, this.zone.h);
@@ -2705,12 +2980,14 @@ export class GameWorld {
     } else if (this.zone.arena) {
       drawArenaBackground(ctx, this.zone, this.time);
     } else if (this.zoneBgCanvas) {
+      const bsx = this.zoneBgCanvas.width / this.zone.w;
+      const bsy = this.zoneBgCanvas.height / this.zone.h;
       ctx.drawImage(
         this.zoneBgCanvas,
-        Math.round(this.camera.x),
-        Math.round(this.camera.y),
-        vw,
-        vh,
+        this.camera.x * bsx,
+        this.camera.y * bsy,
+        vw * bsx,
+        vh * bsy,
         Math.round(this.camera.x),
         Math.round(this.camera.y),
         vw,
@@ -2724,9 +3001,11 @@ export class GameWorld {
       ctx.fillRect(48, this.zone.h * 0.5 - 48, this.zone.w - 96, 96);
     }
 
-    if(isSettlement(this.zone))drawSettlementAmbient(ctx,this.zone,this.time,Boolean(gameAssets.ready&&gameAssets.maps[this.zone.id]));
+    const studioView={x:this.camera.x,y:this.camera.y,w:vw,h:vh};
+    drawStudioLayer(ctx,this.zone,'ground',studioView);
+    if(!customGround&&isSettlement(this.zone))drawSettlementAmbient(ctx,this.zone,this.time,Boolean(gameAssets.ready&&gameAssets.maps[this.zone.id]));
 
-    if(this.zone.frontier)drawFrontierAmbience(ctx,this.zone,this.time,this.camera,vw,vh);
+    if(this.zone.frontier)drawFrontierAmbience(ctx,terrain,this.time,this.camera,vw,vh);
 
     // Subtle outer boundary frame
     ctx.strokeStyle = 'rgba(201, 157, 75, 0.35)';
@@ -2734,7 +3013,7 @@ export class GameWorld {
     ctx.strokeRect(24, 30, this.zone.w - 48, this.zone.h - 60);
 
     const wNowRender = this.getCurrentWeather();
-    const isNightNow = this.isNight || wNowRender.night || this.zone.id === 'valley' || this.zone.id === 'ink' || this.zone.id === 'dragon';
+    const isNightNow = this.zone.studio?.dayNight==='day'?false:this.zone.studio?.dayNight==='night'?true:(this.isNight || wNowRender.night || this.zone.id === 'valley' || this.zone.id === 'ink' || this.zone.id === 'dragon');
     drawZoneAmbience(ctx, this.zone, this.time, this.camera, vw, vh, isNightNow);
 
     // Ground AoE Array Rings (under entities like Vạn Binh Vấn Đạo)
@@ -2770,16 +3049,30 @@ export class GameWorld {
     });
     this.zone.props.filter((p) => p.kind === 'portal').forEach((p) => drawProp(ctx, p, this.time));
 
-    // Move target marker
+    // Move target marker + subtle dashed guide line while auto-traveling across maps
     if (this.moveTarget && !this.autoHunt) {
-      ctx.strokeStyle = 'rgba(109, 255, 232, 0.8)';
-      ctx.lineWidth = 1.5;
+      if (this.autoTravel && this.moveTarget.isTravelPortal) {
+        ctx.save();
+        ctx.setLineDash([7, 7]);
+        ctx.strokeStyle = 'rgba(255, 224, 128, 0.72)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(this.player.x, this.player.y);
+        ctx.lineTo(this.moveTarget.x, this.moveTarget.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      ctx.strokeStyle = this.autoTravel ? 'rgba(255, 222, 122, 0.92)' : 'rgba(109, 255, 232, 0.8)';
+      ctx.lineWidth = this.autoTravel ? 2 : 1.5;
       ctx.beginPath();
-      ctx.ellipse(this.moveTarget.x, this.moveTarget.y, 11, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(this.moveTarget.x, this.moveTarget.y, this.autoTravel ? 16 : 11, this.autoTravel ? 9 : 6, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    this.enemies.forEach(e => { if (!e.dead) drawThreat(ctx,e,this.time); });
+    this.enemies.forEach(e => { if (!e.dead) {if(e.cast?.studio)drawStudioCast(ctx,e.cast);else drawThreat(ctx,e,this.time);} });
+    if(this._studioPlayerCast)drawStudioCast(ctx,this._studioPlayerCast);
+    for(const f of this.effects)if(f.type==='studioImpact')drawStudioCast(ctx,f.cast,true,1-f.life/f.maxLife,null,!f.cast.accentOnly);
 
     // Tribulation & World Boss warning rings
     if (this.trial && this.trial.ring) {
@@ -2863,6 +3156,10 @@ export class GameWorld {
         ctx.fill();
       } else if (fx.type === 'afterimage') {
         drawCharacterSprite(ctx, fx.x, fx.y, {
+          characterId: this.profile.characterId || '',
+          gender: this.profile.gender || 'female',
+          hat: this.profile.hat || 'bamboo',
+          robe: this.profile.robe || 'jade',
           dirMode: fx.dirMode,
           facing: fx.facing,
           aimAngle: fx.aimAngle,
@@ -2875,6 +3172,7 @@ export class GameWorld {
 
     // Y-Sorted Upright World Drawables (Herbs, NPCs, Drops, Monsters, Player)
     const drawList = [];
+    for(const d of this.zone.studio?.decorations||[])if(d.layer==='object'&&d.x+d.width>studioView.x&&d.x-d.width<studioView.x+vw&&d.y+d.height>studioView.y&&d.y-d.height<studioView.y+vh)drawList.push({y:d.y,fn:()=>drawStudioDecoration(ctx,d)});
     const fieldLabels = [];
 
     this.herbs.forEach((h) => {
@@ -3029,6 +3327,7 @@ export class GameWorld {
             }
             // Làm tròn tọa độ pixel (drawX, drawY) và hiển thị đầy đủ Phi Kiếm + Vũ Dực của người chơi khác
             drawCharacterSprite(ctx, drawX, drawY, {
+              characterId: op.characterId || '',
               gender: op.gender || 'female',
               hat: op.hat || 'bamboo',
               robe: op.robe || 'jade',
@@ -3065,8 +3364,10 @@ export class GameWorld {
       drawList.push({
         y: npc.y,
         fn: () => {
-          if (this.zone.id === 'village') {
-            drawVillageNpc(ctx, npc, this.time, getNpcBadge(this.profile, npc.id));
+          if (this.zone.id === 'demonCity') {
+            drawDemonNpc(ctx, npc, this.time, getNpcBadge(this.profile, npc.id, this.zone.id), npc.title || '');
+          } else if (this.zone.id === 'village' || isSettlement(this.zone)) {
+            drawVillageNpc(ctx, npc, this.time, getNpcBadge(this.profile, npc.id, this.zone.id), npc.title || '');
           } else {
             drawCharacterSprite(ctx, npc.x, npc.y, {
               hat: npc.id === 'smith' ? 'topknot' : 'bamboo',
@@ -3113,10 +3414,11 @@ export class GameWorld {
       drawList.push({
         y: e.y,
         fn: () => {
-          const sheetSpr = getLinhLoCocFrame(e, this.time) || getDawnSealFrame(e, this.time) || getGlassTideFrame(e, this.time) || getEmberBellFrame(e, this.time) || getVoidInkFrame(e, this.time) || getOriginPrismFrame(e, this.time);
-          const spr = sheetSpr || frontierSprite(e.kind,Math.floor((e.walkAnim||0)*4)%(this.zone.spirit?3:2)) || getMonsterSprite(e.kind);
-          const body=frontierBody(e.kind);
-          let hSize=body?body.size:e.boss?86:55;
+          const art=e.studioMonster?{...e,kind:e.studioMonster.spriteKind}:e;
+          const sheetSpr = getLinhLoCocFrame(art, this.time) || getDawnSealFrame(art, this.time) || getGlassTideFrame(art, this.time) || getEmberBellFrame(art, this.time) || getVoidInkFrame(art, this.time) || getOriginPrismFrame(art, this.time);
+          const spr = sheetSpr || frontierSprite(art.kind,Math.floor((e.walkAnim||0)*4)%(this.zone.spirit?3:2)) || getMonsterSprite(art.kind, art);
+          const body=frontierBody(art.kind);
+          let hSize=e.studioMonster?.size||(body?body.size:e.boss?86:55);
           const aspect=spr.width&&spr.height?spr.width/spr.height:1;
           if(body&&aspect>1.45)hSize*=1.45/aspect;
           const wSize=hSize*aspect;
@@ -3142,15 +3444,16 @@ export class GameWorld {
             ctx.ellipse(0, hSize * 0.34, wSize * 0.46, 10, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
-          drawMonsterAnimated(ctx,spr,e,this.time,wSize,hSize,body);
+          if(!drawStudioMonster(ctx,e))drawMonsterAnimated(ctx,spr,e,this.time,wSize,hSize,body);
           ctx.restore();
           if(e.dead) return;
           const close = Math.hypot(e.x-this.player.x,e.y-this.player.y)<165;
           const selected=this.targetEnemyId===e.id;
           if(this.displayMode!=='near' && !e.boss && !selected && !close && e.hp===e.maxHp) return;
 
-          fieldLabels.push({kind:e.boss?'boss':'enemy',text:`${e.name} Lv.${e.lv}`,
-            x:e.x,y:e.y-hSize*.72,color:e.boss?'#ffd76b':'#f2e9db',
+          const archTag = e.archetype ? `[${e.archetype}] ` : '';
+          fieldLabels.push({kind:e.boss?'boss':'enemy',text:`${archTag}${e.name} Lv.${e.lv}`,
+            x:e.x,y:e.y-hSize*.72,color:e.boss?'#ffd76b':(e.archetype && ARCHETYPE_COLORS[e.archetype]) || '#f2e9db',
             priority:selected?85:e.boss?80:50,
             bar:{fraction:e.hp/e.maxHp,color:e.boss?(e.phase===2?'#ed5350':'#db9b48'):'#c6534b'}});
         }
@@ -3182,7 +3485,8 @@ export class GameWorld {
             ctx.fillRect(d.x - 9, d.y - beamH, 18, beamH);
             ctx.globalAlpha = 1;
 
-            const gImg = gameAssets.ready && gameAssets.gear[`${d.gear.slot}_${d.gear.rarityIdx}`];
+            const customGearImage=this.profile._studioSandbox?studioImage(this.studioContent?.items[d.gear.studioItemId]?.asset):null;
+            const gImg = customGearImage || (gameAssets.ready && gameAssets.gear[`${d.gear.slot}_${d.gear.rarityIdx}`]);
             if (gImg) {
               ctx.drawImage(gImg, d.x - 15, dy - 26, 30, 30);
             } else {
@@ -3192,8 +3496,8 @@ export class GameWorld {
             fieldLabels.push({kind:'ground-loot',loot:true,text:d.gear.name,x:d.x,y:dy-29,
               color:rarTextColors[d.gear.rarityIdx]||'#fff',priority:30+(d.gear.rarityIdx||0)});
           } else if (d.kind === 'nguyenBao' || d.kind === 'jade') {
-            // Vẽ sprite pixel-art Kim Nguyên Bảo trên mặt đất (có fallback khi ảnh đang tải)
-            const nbUrl = 'assets/ui/nguyen-bao.png';
+            // Vẽ sprite pixel-art Nguyên Bảo / Linh Ngọc đồng bộ trên mặt đất
+            const nbUrl = d.kind === 'jade' ? 'assets/ui/linh-ngoc.png?v=20261227a' : 'assets/ui/nguyen-bao.png?v=20261227a';
             if (!this._dropImgCache) this._dropImgCache = {};
             if (!this._dropImgCache[nbUrl]) {
               const im = new Image();
@@ -3215,7 +3519,8 @@ export class GameWorld {
               ctx.fill();
             }
           } else {
-            const iconUrl = getUiIconUrl(d.itemId);
+            const customItem=this.profile._studioSandbox?this.studioContent?.items[d.itemId]:null;
+            const iconUrl = customItem?.asset||getUiIconUrl(customItem?({hp:'hpPot',mp:'mpPot',xp:'cultivatePill'}[customItem.type]||'iron'):d.itemId);
             if (iconUrl) {
               if (!this._dropImgCache) this._dropImgCache = {};
               if (!this._dropImgCache[iconUrl]) {
@@ -3248,13 +3553,15 @@ export class GameWorld {
           : 0;
         drawSectCompanions(ctx, this);
     drawPet(ctx,this);
-        drawCharacterSprite(ctx, this.player.x, this.player.y, {
+        if(!drawStudioPlayer(this,ctx))drawCharacterSprite(ctx, this.player.x, this.player.y, {
           hat: this.profile.hat,
           robe: this.profile.robe,
           gender: this.profile.gender,
+          characterId: this.profile.characterId || '',
           weapon: this.profile.weaponId,
           weaponLevel: getActiveWeaponLevel(this.profile, this.profile.weaponId),
           enhanceLv: this.profile.slotEnhance?.[this.profile.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon'] || 0,
+          showWeapon: !this.weaponFlight,
           weaponSide: this.player.weaponSide,
           walkPhase: this.player.walkPhase,
           facing: this.player.facing,
@@ -3267,7 +3574,7 @@ export class GameWorld {
           defeatProgress: defeatProg,
           mountId: activeMount,
           mountLv: activeMount ? (this.profile.mounts.levels[activeMount]||1) : 1,
-          wingId: activeWing,
+          wingId: this.profile._studioSandbox&&this.studioCharacter?.costume?.wingId||activeWing,
           wingLv: activeWingLv,
           wingAction: {dash:this.player.dashActive>0,ultimate:this.player.wingUltimateTimer>0},
           scale: 2.0
@@ -3279,9 +3586,12 @@ export class GameWorld {
 
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach((item) => item.fn());
+    drawStudioLayer(ctx,this.zone,'foreground',studioView);
 
     // Projectiles (with directional glow)
     this.projectiles.forEach(pr=>drawStyledProjectile(ctx,pr));
+    drawWeaponFlight(ctx,this.weaponFlight);
+    if(this.skillAim?.plan)drawSkillAim(ctx,this.skillAim.plan,this.zoom||1);
 
     // Foreground Combat VFX (Crescents, Rain Shards, Diamond Sparks, Lightning)
     this.effects.forEach((fx) => {
@@ -3461,7 +3771,8 @@ export class GameWorld {
     mc.rect(0,0,w,h);
     mc.clip();
     mc.imageSmoothingEnabled=false;
-    if (this.zone.garden) {
+    if(this.zone.studio?.background||this.zone.studio?.blank){mc.fillStyle=this.zone.ground;mc.fillRect(0,0,w,h);const im=studioImage(this.zone.studio.background);if(im)mc.drawImage(im,0,0,w,h);}
+    else if (this.zone.garden) {
       const gImg = getGardenMapImage();
       if (gImg) {
         mc.drawImage(gImg, 0, 0, w, h);

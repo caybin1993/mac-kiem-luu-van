@@ -3,7 +3,7 @@
 // otherwise renders crisp multi-layer additive volumetric flames, frost crystals, crackling lightning, wind blades & spirit wisps.
 
 const TAU = Math.PI * 2;
-const VFX_SHEETS = {
+export const DEFAULT_VFX_SHEETS = {
   flame: 'assets/vfx/fire_sheet.png',
   crystal: 'assets/vfx/frost_sheet.png',
   lightning: 'assets/vfx/lightning_sheet.png',
@@ -13,23 +13,70 @@ const VFX_SHEETS = {
   wisp: 'assets/vfx/spirit_sheet.png',
   seal: 'assets/vfx/ink_sheet.png'
 };
-
+export const EFFECT_TO_VFX_KIND = {
+  sword: 'blade',
+  fire: 'flame',
+  ice: 'crystal',
+  lightning: 'lightning',
+  wind: 'leaf',
+  ink: 'seal',
+  spirit: 'wisp',
+  blood: 'crescent'
+};
+const _overrides = new Map();
 const _loaded = new Map();
 const _tried = new Set();
 
+export function setVfxSheetOverrides(overrides = null) {
+  const next = new Map();
+  if (overrides && typeof overrides === 'object') {
+    for (const [eff, spec] of Object.entries(overrides)) {
+      const kind = EFFECT_TO_VFX_KIND[eff];
+      if (!kind || !spec) continue;
+      const asset = typeof spec === 'string' ? spec : spec.asset;
+      if (typeof asset !== 'string' || !/^assets\/[A-Za-z0-9_./-]+\.(png|webp|jpe?g)$/i.test(asset) || asset.includes('..') || asset.includes('//')) continue;
+      const cols = typeof spec === 'object' && Number.isInteger(spec.cols) && spec.cols >= 1 && spec.cols <= 32 ? spec.cols : 4;
+      const rows = typeof spec === 'object' && Number.isInteger(spec.rows) && spec.rows >= 1 && spec.rows <= 32 ? spec.rows : 2;
+      next.set(kind, { asset, cols, rows });
+    }
+  }
+  const allKinds = new Set([..._overrides.keys(), ...next.keys()]);
+  for (const kind of allKinds) {
+    const prev = _overrides.get(kind);
+    const cur = next.get(kind);
+    if (prev?.asset !== cur?.asset || prev?.cols !== cur?.cols || prev?.rows !== cur?.rows) {
+      _tried.delete(kind);
+      _loaded.delete(kind);
+      if (cur) _overrides.set(kind, cur);
+      else _overrides.delete(kind);
+    }
+  }
+}
+
+export function getVfxSheetSpec(effectKey) {
+  const kind = EFFECT_TO_VFX_KIND[effectKey] || effectKey;
+  const ov = _overrides.get(kind);
+  return ov || (DEFAULT_VFX_SHEETS[kind] ? { asset: DEFAULT_VFX_SHEETS[kind], cols: 4, rows: 2 } : null);
+}
+
 function getVfxSheetFrame(kind, phase) {
-  const url = VFX_SHEETS[kind];
+  const ov = _overrides.get(kind);
+  const url = ov?.asset || DEFAULT_VFX_SHEETS[kind];
   if (!url || typeof Image === 'undefined') return null;
   if (!_tried.has(kind)) {
     _tried.add(kind);
     const img = new Image();
-    img.onload = () => _loaded.set(kind, img);
-    img.onerror = () => _loaded.set(kind, null);
+    img.onload = () => {
+      if ((_overrides.get(kind)?.asset || DEFAULT_VFX_SHEETS[kind]) === url) _loaded.set(kind, img);
+    };
+    img.onerror = () => {
+      if ((_overrides.get(kind)?.asset || DEFAULT_VFX_SHEETS[kind]) === url) _loaded.set(kind, null);
+    };
     img.src = url;
   }
   const img = _loaded.get(kind);
   if (!img || !img.width || !img.height) return null;
-  const cols = 4, rows = 2, total = cols * rows;
+  const cols = ov?.cols || 4, rows = ov?.rows || 2, total = cols * rows;
   const idx = Math.floor(((phase % 1) + 1) % 1 * total);
   const col = idx % cols, row = Math.floor(idx / cols);
   const cw = img.width / cols, ch = img.height / rows;

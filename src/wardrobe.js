@@ -72,13 +72,13 @@ export function drawWardrobeAvatar(canvas,p){
  const g=canvas.getContext('2d'); if(!g)return;
  g.clearRect(0,0,canvas.width,canvas.height);
  g.imageSmoothingEnabled=false;
- drawCharacterSprite(g,80,159,{gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
+ drawCharacterSprite(g,80,159,{characterId:p.characterId||'',gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
 }
 
 export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,search,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf}){
  return `<div class="wardrobe-status">
-   <span class="curr-chip is-jade" title="Linh Ngọc: ${number(p.jade)}"><i class="curr-dot is-jade"></i><b>${formatCompactNumber(p.jade)}</b> Ngọc</span>
-   <span class="curr-chip is-gold" title="Nguyên Bảo: ${number(p.nguyenBao || 0)}"><img src="assets/ui/nguyen-bao.png" alt="" /><b>${formatCompactNumber(p.nguyenBao || 0)}</b> Nguyên</span>
+   <span class="curr-chip is-jade" title="Linh Ngọc: ${number(p.jade)}"><img class="curr-img-icon" src="assets/ui/linh-ngoc.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.jade)}</b> Ngọc</span>
+   <span class="curr-chip is-gold" title="Nguyên Bảo: ${number(p.nguyenBao || 0)}"><img class="curr-img-icon" src="assets/ui/nguyen-bao.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.nguyenBao || 0)}</b> Nguyên</span>
    <span><b>${GEAR_SLOTS.filter(s=>p.equipment[s.id]).length}/${GEAR_SLOTS.length}</b> mặc</span>
  </div>
  <div class="wardrobe-layout">

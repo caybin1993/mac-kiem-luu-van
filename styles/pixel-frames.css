@@ -1,0 +1,1693 @@
+/* Unified 16-bit pixel-art ornate bronze-wood & jade 9-slice frames across Mặc Kiếm Lưu Vân.
+ * Loaded last so every HUD card, skill slot, modal, tab, and map frame shares one cohesive style.
+ */
+
+/* --- 1. Ornate Carved Bronze-Wood Panel Frame (with 4 jade corner gems) --- */
+#game-screen .char-hud-card,
+#game-screen .hud-top-right .minimap-frame,
+#game-screen .bottom-nav-dock,
+#game-screen #boss-status,
+#game-screen #dungeon-status,
+#game-screen #arena-hud,
+.modal-sheet,
+.modal-sheet.atlas-sheet,
+#phone-shell[data-display="landscape"] .modal-sheet.atlas-sheet,
+.xianxia-panel,
+.mklv-panel,
+.realm-art-frame {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-width: 9px !important;
+  border-image-source: url('../assets/ui/frames/frame-panel.png') !important;
+  border-image-slice: 10 !important;
+  border-image-repeat: stretch !important;
+  background-clip: padding-box !important;
+  image-rendering: pixelated;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Slightly slimmer panel bezel on compact HUD strips so vitals and labels never crowd on 360-420px phones */
+#game-screen .char-hud-card,
+#game-screen .hud-top-right .minimap-frame,
+#game-screen .bottom-nav-dock {
+  border-width: 4px !important;
+  background-color: #102026 !important;
+}
+#game-screen .char-hud-card {
+  padding: 3px 4px !important;
+  gap: 2px 4px !important;
+}
+#game-screen .hud-top-row {
+  height: auto !important;
+  min-height: clamp(104px, 24cqw, 140px);
+}
+#game-screen .char-hud-card .realm-badge {
+  background: linear-gradient(90deg, #1b3136, #2d3b32, #1b3136) !important;
+  border-top: 1px solid #966838 !important;
+  color: #ffe299 !important;
+  text-shadow: 0 1px 0 #091012;
+  padding: 2px 3px !important;
+  margin-top: 1px !important;
+}
+#game-screen .char-hud-card .hud-name-row {
+  gap: 3px !important;
+}
+#game-screen .char-hud-card .hud-cp-row {
+  gap: 3px !important;
+  flex-wrap: nowrap !important;
+}
+#game-screen .char-hud-card .cp-badge {
+  font-size: clamp(9px, 2.3cqw, 13px) !important;
+}
+#game-screen .char-hud-card .jade-pill {
+  padding: 1px 3px !important;
+  font-size: clamp(8.5px, 2.1cqw, 11.5px) !important;
+  gap: 2px !important;
+}
+#game-screen .char-hud-card .hud-vitals {
+  gap: 1.5px !important;
+}
+#game-screen .char-hud-card .hud-vitals .bar-wrap {
+  height: clamp(10px, 2.4cqw, 14px) !important;
+}
+#game-screen #hud-avatar-canvas {
+  border: 2px solid #d9a452 !important;
+  border-radius: 0 !important;
+  box-shadow: 0 0 0 1px #120d0a !important;
+}
+#game-screen .hud-top-right .minimap-frame .zone-strip {
+  background: #14252a !important;
+  border-top: 1px solid #8a5e32 !important;
+  color: #ffeaad !important;
+}
+
+/* Hide legacy CSS rotated-square pseudo-corners on frames now using pixel 9-slice */
+#game-screen .hud-top-row::before,
+#game-screen .hud-top-row::after,
+.mklv-corner,
+.realm-frame-corner {
+  display: none !important;
+}
+.realm-art-frame {
+  padding: 2px !important;
+  background: #101e23 !important;
+}
+.realm-art-frame .realm-landscape {
+  border: 1px solid #101b1f !important;
+  box-shadow: none !important;
+}
+
+/* Modal interior & header harmony */
+.modal-sheet,
+.modal-sheet.atlas-sheet {
+  background-color: #112127 !important;
+}
+.modal-sheet .modal-header,
+.atlas-sheet .modal-header.dudo-header {
+  background: linear-gradient(180deg, #2b2620 0%, #17272d 100%) !important;
+  border-bottom: 2px solid #9c6f3a !important;
+  box-shadow: inset 0 -1px 0 #101214 !important;
+}
+.modal-sheet .modal-header h2 {
+  color: #ffe29d !important;
+  text-shadow: 0 2px 0 #0a0f12 !important;
+}
+
+/* --- 2. Chunky Bronze-Gold Pixel Slot Frames (skills, weapons, actions, items) --- */
+#game-screen .skill-btn,
+#game-screen .char-auto-pot-btn,
+#game-screen .dual-hud-btn,
+#game-screen .left-mini-row .util-pill,
+#game-screen .extra-combat-btn,
+#game-screen .dash-btn,
+#game-screen .atk-main-btn,
+#game-screen .oq-btn,
+#game-screen .hud-settings-btn,
+#game-screen .auto-hunt-btn,
+#game-screen .quest-pill,
+#game-screen .quest-collapse-btn,
+#game-screen #mini-world-chat,
+.modal-close-btn,
+.realm-main-tabs button,
+.realm-utility-tabs .ui-btn-sm,
+.dudo-tabs button,
+.seg-btn,
+.chip-btn,
+.modal-tabs button,
+.bag-slot,
+.gear-slot,
+.equip-slot {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-width: 3px !important;
+  border-image-source: url('../assets/ui/frames/frame-slot.png') !important;
+  border-image-slice: 8 !important;
+  border-image-repeat: stretch !important;
+  background-clip: padding-box !important;
+  image-rendering: pixelated;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45) !important;
+}
+
+#game-screen .skill-btn {
+  border-width: 4px !important;
+  background-color: #101d24 !important;
+}
+#game-screen .char-auto-pot-btn {
+  border-width: 2px !important;
+  padding: 1px 4px !important;
+  font-size: 9px !important;
+  flex-shrink: 0 !important;
+  background-color: #14242b !important;
+}
+#game-screen .quest-collapse-btn,
+#game-screen .hud-settings-btn,
+#game-screen .oq-btn,
+.modal-close-btn {
+  border-width: 3px !important;
+  background-color: #14242b !important;
+}
+.atlas-body .realm-main-tabs button,
+.realm-utility-tabs .ui-btn-sm {
+  border-width: 3px !important;
+  padding: 6px 1px !important;
+  font-size: 9.5px !important;
+  letter-spacing: -0.2px !important;
+  white-space: nowrap !important;
+}
+#game-screen .dual-hud-tray {
+  gap: 2px !important;
+}
+#game-screen .dual-hud-btn {
+  padding: 2px 3px !important;
+  min-width: 0 !important;
+  font-size: 9px !important;
+}
+#game-screen .extra-combat-row {
+  gap: 2px !important;
+}
+#game-screen .extra-combat-btn {
+  padding: 2px 3px !important;
+  font-size: 9px !important;
+}
+/* Bottom navigation dock: ornate carved bronze-gold wells, crisp scaled icons, non-overlapping labels */
+#game-screen .bottom-nav-dock {
+  gap: 2px !important;
+  padding: 3px !important;
+  height: clamp(58px, 14.5cqw, 72px) !important;
+  background: linear-gradient(180deg, #102026 0%, #0b161b 100%) !important;
+}
+#game-screen .bottom-nav-dock .nav-tab-btn {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  padding: 3px 1px 2px !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-width: 3px !important;
+  border-image-source: url('../assets/ui/frames/frame-slot.png') !important;
+  border-image-slice: 8 !important;
+  border-image-repeat: stretch !important;
+  background: radial-gradient(circle at 50% 38%, #203b42 0%, #101f25 78%) !important;
+  background-clip: padding-box !important;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 150, 0.14), 0 2px 4px rgba(0, 0, 0, 0.45) !important;
+  overflow: hidden !important;
+  image-rendering: pixelated;
+  transition: filter 0.12s, transform 0.08s;
+}
+#game-screen .bottom-nav-dock .nav-tab-btn:hover,
+#game-screen .bottom-nav-dock .nav-tab-btn:focus-visible {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png') !important;
+  background: radial-gradient(circle at 50% 38%, #2d6259 0%, #153130 82%) !important;
+  filter: brightness(1.08);
+}
+#game-screen .bottom-nav-dock .nav-tab-btn:active {
+  transform: translateY(1px);
+}
+#game-screen .bottom-nav-dock .nav-tab-btn .px-icon,
+#game-screen .bottom-nav-dock .nav-tab-btn img {
+  width: clamp(23px, 6.2cqw, 30px) !important;
+  height: clamp(23px, 6.2cqw, 30px) !important;
+  object-fit: contain !important;
+  image-rendering: pixelated !important;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 4px rgba(120, 225, 205, 0.18));
+  flex: none !important;
+}
+#game-screen .bottom-nav-dock .nav-tab-btn b {
+  display: block !important;
+  max-width: 100% !important;
+  font-size: clamp(6.8px, 1.88cqw, 9px) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.3px !important;
+  line-height: 1.05 !important;
+  color: #f8e4b0 !important;
+  text-shadow: 0 1px 0 #070b0d, 1px 0 0 #070b0d, -1px 0 0 #070b0d !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+}
+
+/* Action pills above dock: prevent text spilling outside borders */
+#game-screen .left-mini-row .util-pill {
+  padding: 3px 1px 2px !important;
+  gap: 1px !important;
+  overflow: hidden !important;
+  background: radial-gradient(circle at 50% 35%, #1d353a 0%, #101f24 80%) !important;
+}
+#game-screen .left-mini-row .util-pill span {
+  font-size: clamp(7.2px, 1.95cqw, 9.5px) !important;
+  letter-spacing: -0.25px !important;
+  line-height: 1.05 !important;
+  white-space: nowrap !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+#game-screen .left-mini-row .util-pill .action-icon {
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.65));
+}
+
+/* Cooldown mask fits sharply inside rectangular pixel frames (no rounded blob!) */
+#game-screen .sk-cd-mask,
+#game-screen #dash-cd-mask {
+  border-radius: 0 !important;
+  inset: 0 !important;
+  background: rgba(8, 16, 20, 0.78) !important;
+  color: #fff2c6 !important;
+  text-shadow: 0 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* Heroic Attack (Công) & Dash (Đạp Vân) primary action buttons */
+#game-screen .combat-sub-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.18fr) !important;
+  gap: 3px !important;
+}
+#game-screen .dash-btn,
+#game-screen .atk-main-btn {
+  position: relative !important;
+  height: clamp(42px, 10.6cqw, 54px) !important;
+  padding: 2px 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  overflow: hidden !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-width: 4px !important;
+  background-clip: padding-box !important;
+  image-rendering: pixelated;
+  transition: filter 0.12s, transform 0.08s;
+}
+#game-screen .dash-btn {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png') !important;
+  border-image-slice: 8 !important;
+  background:
+    linear-gradient(180deg, rgba(160, 255, 232, 0.18) 0%, rgba(255, 255, 255, 0) 38%),
+    radial-gradient(circle at 50% 30%, #2f857d 0%, #154549 58%, #0c262c 100%) !important;
+  color: #e8fff6 !important;
+  font-size: clamp(10.5px, 2.75cqw, 13px) !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.2px !important;
+  text-shadow: 0 1px 0 #07191c, 0 0 6px rgba(105, 240, 210, 0.35) !important;
+  box-shadow: inset 0 1px 0 rgba(190, 255, 238, 0.32), inset 0 -2px 0 rgba(6, 20, 24, 0.65), 0 3px 8px rgba(0, 0, 0, 0.52) !important;
+}
+#game-screen .dash-btn.is-cooling {
+  border-image-source: url('../assets/ui/frames/frame-slot-locked.png') !important;
+  filter: saturate(0.4);
+}
+#game-screen .dash-btn .dash-label {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+}
+#game-screen .dash-btn .px-icon {
+  width: clamp(18px, 4.8cqw, 22px) !important;
+  height: clamp(18px, 4.8cqw, 22px) !important;
+  filter: drop-shadow(0 0 5px rgba(130, 255, 225, 0.55)) drop-shadow(0 1px 1px #000) !important;
+}
+#game-screen .atk-main-btn {
+  border-image-source: url('../assets/ui/frames/frame-slot.png') !important;
+  border-image-slice: 8 !important;
+  background:
+    linear-gradient(180deg, rgba(255, 218, 150, 0.22) 0%, rgba(255, 255, 255, 0) 40%),
+    radial-gradient(circle at 50% 26%, #d94d38 0%, #92261c 56%, #4f1211 100%) !important;
+  color: #fff3d2 !important;
+  font-size: clamp(12.5px, 3.3cqw, 15.5px) !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.6px !important;
+  text-shadow: 0 2px 0 #2a0907, 0 0 8px rgba(255, 195, 110, 0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 175, 0.42), inset 0 -2px 0 rgba(40, 8, 8, 0.7), 0 3px 10px rgba(0, 0, 0, 0.58) !important;
+}
+#game-screen .atk-main-btn .px-icon {
+  width: clamp(22px, 5.6cqw, 27px) !important;
+  height: clamp(22px, 5.6cqw, 27px) !important;
+  filter: drop-shadow(0 0 6px rgba(135, 235, 255, 0.65)) drop-shadow(0 2px 1px #1d0907) !important;
+}
+#game-screen :is(.dash-btn, .atk-main-btn):hover {
+  filter: brightness(1.12);
+}
+#game-screen :is(.dash-btn, .atk-main-btn):active {
+  transform: scale(0.95) translateY(1px) !important;
+  filter: brightness(1.18);
+}
+#game-screen .atk-main-btn {
+  background: linear-gradient(180deg, #8b3329 0%, #5c1f1a 100%) !important;
+  color: #fff0c7 !important;
+}
+#game-screen .dash-btn {
+  background: linear-gradient(180deg, #244a4d 0%, #152f33 100%) !important;
+  color: #def5ec !important;
+}
+#game-screen .quest-pill {
+  background: linear-gradient(180deg, #1b2f35 0%, #112026 100%) !important;
+  border-width: 4px !important;
+}
+#game-screen .dual-hud-btn,
+#game-screen .left-mini-row .util-pill,
+#game-screen .extra-combat-btn,
+#game-screen #mini-world-chat {
+  background-color: #132329 !important;
+}
+
+/* --- 3. Locked / Inactive Iron-Slate Pixel Frame --- */
+#game-screen .skill-btn.locked,
+#game-screen .skill-btn:disabled,
+#game-screen .skill-btn[aria-disabled="true"],
+.realm-utility-tabs .ui-btn-sm:not(.red),
+.realm-main-tabs button:not(.red),
+.seg-btn:not(.active),
+.chip-btn:not(.active) {
+  border-image-source: url('../assets/ui/frames/frame-slot-locked.png') !important;
+  background-color: #1a2429 !important;
+}
+
+/* --- 4. Glowing Emerald-Jade Active Tab / Button Frame --- */
+#game-screen .char-auto-pot-btn.active,
+#game-screen .auto-hunt-btn.active,
+#game-screen .dual-hud-btn.active,
+#game-screen .left-mini-row .util-pill.active,
+#game-screen .left-mini-row #btn-toggle-mount.active,
+#game-screen .nav-tab-btn.active,
+.atlas-body .realm-main-tabs button.red,
+.realm-utility-tabs .ui-btn-sm.red,
+.dudo-tabs button.red,
+.modal-tabs button.active,
+.seg-btn.active,
+.chip-btn.active {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png') !important;
+  background: linear-gradient(180deg, #2b6659 0%, #1a443c 100%) !important;
+  color: #f3ffe8 !important;
+  text-shadow: 0 1px 0 #0b1b18 !important;
+}
+
+/* --- 5. Crisp Pixel Vitals Bars (matching coral HP, sapphire MP, jade Tu Vi) --- */
+#game-screen .hud-vitals .bar-wrap {
+  border: 2px solid #0e1215 !important;
+  border-radius: 0 !important;
+  box-shadow: inset 0 0 0 1px #4f4030 !important;
+  background: #0d161b !important;
+}
+#game-screen .hud-vitals .hp-bar .bar-fill {
+  background: linear-gradient(180deg, #ff9985 0%, #e06354 48%, #b34237 100%) !important;
+  box-shadow: none !important;
+}
+#game-screen .hud-vitals .mp-bar .bar-fill {
+  background: linear-gradient(180deg, #7db9ff 0%, #468ce0 48%, #2a5ea8 100%) !important;
+  box-shadow: none !important;
+}
+#game-screen .hud-vitals .xp-bar .bar-fill {
+  background: linear-gradient(180deg, #7ef0df 0%, #3bc2b0 48%, #218579 100%) !important;
+  box-shadow: none !important;
+}
+#game-screen .hud-vitals .bar-label {
+  font-weight: 800 !important;
+  color: #fffef5 !important;
+  text-shadow: 0 1px 0 #080c0f, 1px 0 0 #080c0f, -1px 0 0 #080c0f, 0 -1px 0 #080c0f !important;
+}
+
+/* Subtle bottom nav dock tile polish */
+#game-screen .bottom-nav-dock .nav-tab-btn {
+  border-radius: 0 !important;
+}
+#game-screen .loot-feed {
+  border: 2px solid #6c4c2c;
+  background: rgba(12, 24, 29, 0.72);
+  box-shadow: inset 0 0 0 1px #0d1417;
+  padding: 4px 6px;
+}
+#game-screen .loot-feed:empty {
+  display: none;
+}
+
+/* --- 6. Mirror same ornate pixel frames inside Studio Game Screen 9:16 preview --- */
+.phone-frame .hud-block {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-width: 7px !important;
+  border-image-source: url('../assets/ui/frames/frame-panel.png') !important;
+  border-image-slice: 10 !important;
+  border-image-repeat: stretch !important;
+  background-color: rgba(16, 32, 38, 0.94) !important;
+  background-clip: padding-box !important;
+  image-rendering: pixelated;
+}
+.phone-frame .blk-questBar,
+.phone-frame .blk-topRightTools,
+.phone-frame .blk-leftUtils {
+  border-width: 5px !important;
+  border-image-source: url('../assets/ui/frames/frame-slot.png') !important;
+  border-image-slice: 8 !important;
+}
+.phone-frame .mock-sk {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-width: 4px !important;
+  border-image-source: url('../assets/ui/frames/frame-slot.png') !important;
+  border-image-slice: 8 !important;
+  background-color: #112027 !important;
+}
+.phone-frame .tp-login {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-width: 8px !important;
+  border-image-source: url('../assets/ui/frames/frame-panel.png') !important;
+  border-image-slice: 10 !important;
+  background-color: rgba(15, 29, 34, 0.92) !important;
+}
+
+/* Starter Character Picker (6 characters in TẠO HÓA KIM THÂN) */
+.starter-char-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 4px;
+}
+.starter-char-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 3px 4px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 3px;
+  border-image-source: url('../assets/ui/frames/frame-slot-locked.png');
+  border-image-slice: 8;
+  border-image-repeat: stretch;
+  background: radial-gradient(circle at 50% 35%, #1c2f36 0%, #0f1b20 85%);
+  background-clip: padding-box;
+  color: #e6dfd0;
+  cursor: pointer;
+  transition: filter 0.12s, transform 0.08s;
+  image-rendering: pixelated;
+}
+.starter-char-card:hover {
+  border-image-source: url('../assets/ui/frames/frame-slot.png');
+  filter: brightness(1.1);
+}
+.starter-char-card.active {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png');
+  background: radial-gradient(circle at 50% 35%, #24574e 0%, #102a29 85%);
+  box-shadow: 0 0 8px rgba(108, 224, 195, 0.35);
+}
+.starter-char-card img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.75));
+}
+.starter-char-card b {
+  font-size: 9px;
+  line-height: 1.05;
+  color: #ffe9b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.starter-char-card small {
+  font-size: 8px;
+  color: var(--ch-accent, #9de2d0);
+  line-height: 1;
+}
+
+/* Inline Menu button replacing Cài đặt at top-right */
+#game-screen .hud-menu-inline-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px !important;
+  color: #fff0c2;
+  font-weight: 800;
+}
+#game-screen .hud-menu-inline-btn .px-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.75));
+}
+.hud-menu-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  background: #ff5442;
+  border: 2px solid #ffe49c;
+  box-shadow: 0 0 8px rgba(255, 84, 66, 0.85);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+/* Ornate 16-bit Multi-Channel Chat Box + Compact Square Corner Icon Button */
+#game-screen .loot-feed {
+  bottom: calc(var(--hud-nav-h) + var(--hud-utility-h) + 126px + env(safe-area-inset-bottom, 0px));
+}
+#game-screen .chat-fab-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 3px !important;
+  border-radius: 0 !important;
+  border-image-source: url('../assets/ui/frames/frame-slot.png') !important;
+  border-image-slice: 8 !important;
+  border-image-repeat: stretch !important;
+  background: linear-gradient(180deg, #16303c 0%, #0b1922 100%) !important;
+  background-clip: padding-box !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.62) !important;
+  cursor: pointer;
+  margin-bottom: 4px;
+  z-index: 26;
+  image-rendering: pixelated;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+#game-screen .chat-fab-btn:hover {
+  filter: brightness(1.12);
+}
+#game-screen .chat-fab-btn:active {
+  transform: scale(0.95);
+}
+#game-screen .chat-fab-btn.is-open {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png') !important;
+}
+#game-screen .chat-fab-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* Shared crisp pixel corner red notification dot (Chat & Menu) */
+.hud-notif-dot,
+#game-screen .hud-menu-dot {
+  position: absolute !important;
+  top: -4px !important;
+  right: -4px !important;
+  width: 11px !important;
+  height: 11px !important;
+  border-radius: 2px !important;
+  background: linear-gradient(180deg, #ff7066 0%, #e02b24 65%, #a81512 100%) !important;
+  border: 1.5px solid #2b0a08 !important;
+  box-shadow: 0 0 0 1px #ffdf9a, 0 0 6px rgba(255, 72, 62, 0.85) !important;
+  pointer-events: none;
+  z-index: 5;
+  animation: notif-dot-pulse 1.5s ease-in-out infinite;
+}
+@keyframes notif-dot-pulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.12); filter: brightness(1.22); }
+}
+#game-screen #btn-hud-menu {
+  position: relative !important;
+  overflow: visible !important;
+}
+
+#mini-world-chat.mk-chat-box {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: calc(var(--hud-nav-h) + var(--hud-utility-h) + 84px + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  max-width: calc(100% - 12px);
+  box-sizing: border-box;
+  margin-bottom: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  z-index: 48;
+  box-shadow: inset 0 0 0 1px #101b21, 0 10px 28px rgba(0, 0, 0, 0.82);
+}
+#mini-world-chat.mk-chat-box[data-chat-state="closed"] {
+  display: none !important;
+}
+.mk-chat-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 28px !important;
+}
+.mk-chat-close-btn {
+  border: 0;
+  border-left: 1px solid #2d4450;
+  background: #3a1d22;
+  color: #ffe3c8;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.mk-chat-close-btn:hover {
+  background: #5b2830;
+  color: #fff;
+}
+#game-screen .left-thumb-utils {
+  min-width: 0;
+  overflow: visible;
+}
+#game-screen .dual-hud-tray {
+  position: relative;
+  z-index: 20;
+  margin-top: 0;
+}
+.mk-chat-box {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid #b98a4a;
+  box-shadow: inset 0 0 0 1px #101b21, 0 4px 12px rgba(0, 0, 0, 0.62);
+  background: #0d1d26;
+  color: #f4f1e6;
+  font-size: 11px;
+  line-height: 1.3;
+  image-rendering: pixelated;
+}
+.mk-chat-box[data-chat-state="expanded"] {
+  position: absolute !important;
+  left: 6px;
+  right: 6px;
+  bottom: calc(var(--hud-nav-h) + var(--hud-utility-h) + 84px + env(safe-area-inset-bottom, 0px));
+  width: auto !important;
+  margin-bottom: 0 !important;
+  z-index: 48;
+  box-shadow: inset 0 0 0 1px #101b21, 0 10px 28px rgba(0, 0, 0, 0.78);
+}
+.mk-chat-box.mk-chat-in-modal {
+  position: relative !important;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: 100% !important;
+}
+.mk-chat-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: #0b1a22;
+  border-bottom: 2px solid #2b4450;
+}
+.mk-chat-tab {
+  min-width: 0;
+  border: 0;
+  border-right: 1px solid #1f333d;
+  background: transparent;
+  color: #c5cfd1;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 4px 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.12s, color 0.12s;
+}
+.mk-chat-tab:last-child { border-right: 0; }
+.mk-chat-tab:hover { background: #17303c; color: #fff1cc; }
+.mk-chat-tab.is-active {
+  background: linear-gradient(180deg, #b84a33 0%, #8e3220 100%);
+  color: #fff6dc;
+  text-shadow: 0 1px 0 #3d120a;
+}
+.mk-chat-box[data-chat-state="compact"] .mk-tab-full { display: none; }
+.mk-chat-box[data-chat-state="compact"] .mk-tab-short { display: inline; }
+.mk-chat-box[data-chat-state="collapsed"] .mk-tab-full { display: none; }
+.mk-chat-box[data-chat-state="collapsed"] .mk-tab-short { display: inline; }
+.mk-chat-box[data-chat-state="expanded"] .mk-tab-full,
+.mk-chat-in-modal .mk-tab-full { display: inline; }
+.mk-chat-box[data-chat-state="expanded"] .mk-tab-short,
+.mk-chat-in-modal .mk-tab-short { display: none; }
+.mk-chat-box[data-chat-state="expanded"] .mk-chat-tab,
+.mk-chat-in-modal .mk-chat-tab {
+  font-size: 11px;
+  padding: 6px 4px;
+}
+
+.mk-chat-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
+  background: rgba(16, 36, 46, 0.94);
+  border-bottom: 1.5px solid #2b4450;
+}
+.mk-chat-box[data-chat-state="collapsed"] .mk-chat-body,
+.mk-chat-box[data-chat-state="collapsed"] .mk-chat-whisper,
+.mk-chat-box[data-chat-state="collapsed"] .mk-chat-emoji-pop {
+  display: none !important;
+}
+.mk-chat-list {
+  height: 36px;
+  overflow-y: auto;
+  padding: 2px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #d6dde0 #0c1b23;
+}
+.mk-chat-box[data-chat-state="expanded"] .mk-chat-list {
+  height: 132px;
+  padding: 6px 8px;
+  gap: 4px;
+}
+.mk-chat-in-modal[data-chat-state="compact"] .mk-chat-list {
+  height: 110px;
+}
+.mk-chat-in-modal[data-chat-state="expanded"] .mk-chat-list {
+  height: 250px;
+}
+.mk-chat-list::-webkit-scrollbar { width: 8px; }
+.mk-chat-list::-webkit-scrollbar-track { background: #142a35; border-left: 1px solid #0b161c; }
+.mk-chat-list::-webkit-scrollbar-thumb {
+  background: #d7dfe2;
+  border: 1px solid #6b7d85;
+}
+.mk-chat-msg {
+  font-size: 10px;
+  line-height: 1.28;
+  word-break: break-word;
+  color: #f6f8f5;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.72);
+}
+.mk-chat-box[data-chat-state="expanded"] .mk-chat-msg,
+.mk-chat-in-modal .mk-chat-msg {
+  font-size: 12px;
+  line-height: 1.38;
+}
+.mk-chat-msg b {
+  color: #f5cc74;
+  margin-right: 3px;
+}
+.mk-chat-msg.is-sys b { color: #7ae5d4; }
+.mk-chat-msg.is-sys span { color: #cde6e2; }
+.mk-chat-msg.is-gm b { color: #ff7e6b; }
+.mk-chat-msg.is-gm span { color: #ffe2b3; }
+
+.mk-chat-arrow {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  min-width: 22px;
+  border: 0;
+  background: #0e2029;
+  color: #f4be55;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  text-shadow: 0 1px 0 #091217;
+}
+.mk-chat-arrow:hover { background: #183240; color: #ffe08a; }
+.mk-chat-arrow.is-up {
+  border-left: 1px solid #243c48;
+  transform: rotate(90deg);
+  width: 22px;
+  min-height: 22px;
+  align-self: flex-start;
+  margin: 2px;
+  border: 1px solid #2b4552;
+  background: #10242e;
+}
+.mk-chat-box[data-chat-state="expanded"] .mk-chat-arrow.is-up {
+  transform: rotate(-90deg);
+}
+.mk-chat-arrow.is-down {
+  transform: rotate(90deg);
+  border-left: 0;
+  border-bottom: 1px solid #243c48;
+}
+.mk-chat-box[data-chat-state="collapsed"] .mk-chat-arrow.is-down {
+  transform: rotate(-90deg);
+}
+
+.mk-chat-whisper {
+  padding: 3px 5px;
+  background: #11242e;
+  border-bottom: 1px solid #29414d;
+}
+.mk-chat-whisper input {
+  width: 100%;
+  border: 1px solid #3f5d6b;
+  background: #08151c;
+  color: #ffe8b0;
+  font-size: 10.5px;
+  padding: 3px 6px;
+}
+
+.mk-chat-emoji-pop {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  padding: 4px;
+  background: #0e202a;
+  border-bottom: 1.5px solid #486472;
+}
+.mk-emoji-item {
+  border: 1px solid #233a45;
+  background: #142a35;
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.mk-emoji-item:hover { background: #264857; border-color: #c89d56; }
+
+.mk-chat-input-bar {
+  display: flex;
+  align-items: stretch;
+  height: 26px;
+  background: #091720;
+}
+.mk-chat-box[data-chat-state="expanded"] .mk-chat-input-bar,
+.mk-chat-in-modal .mk-chat-input-bar {
+  height: 32px;
+}
+.mk-chat-emoji-btn {
+  width: 24px;
+  min-width: 24px;
+  border: 0;
+  border-right: 1px solid #243d48;
+  background: #0d1d26;
+  color: #ffd36e;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+.mk-chat-emoji-btn:hover { background: #19313e; }
+.mk-chat-input-bar input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: #091720;
+  color: #f4f1e6;
+  font-size: 10px;
+  padding: 0 5px;
+  outline: none;
+}
+.mk-chat-box[data-chat-state="expanded"] .mk-chat-input-bar input,
+.mk-chat-in-modal .mk-chat-input-bar input {
+  font-size: 11.5px;
+  padding: 0 8px;
+}
+.mk-chat-input-bar input::placeholder {
+  color: #7ea8c2;
+}
+.mk-chat-send {
+  flex: 0 0 auto;
+  min-width: 36px;
+  border: 0;
+  border-left: 1px solid #5e2217;
+  background: linear-gradient(180deg, #bb4e35 0%, #8f321f 100%);
+  color: #fff6dc;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 0 7px;
+  cursor: pointer;
+  text-shadow: 0 1px 0 #381108;
+}
+.mk-chat-box[data-chat-state="expanded"] .mk-chat-send,
+.mk-chat-in-modal .mk-chat-send {
+  min-width: 50px;
+  font-size: 12px;
+  padding: 0 11px;
+}
+.mk-chat-send:hover { filter: brightness(1.12); }
+.mk-chat-note {
+  padding: 3px 6px;
+  font-size: 10px;
+  background: rgba(20, 28, 34, 0.96);
+  border-top: 1px solid #4c3a25;
+  color: #ffd466;
+}
+.mk-chat-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Dark-path / Tà Đạo dialog card accent inside U Minh Ma Thành */
+.npc-dialog-card.is-demon {
+  border-color: #c84434 !important;
+  background: linear-gradient(180deg, #24101c 0%, #140a14 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 110, 74, 0.25), 0 8px 24px rgba(0, 0, 0, 0.72);
+}
+.npc-dialog-card.is-demon h3 {
+  color: #ffb899 !important;
+}
+.npc-dialog-card.is-demon .npc-greeting {
+  border-left: 3px solid #d44238;
+  color: #f0d7dc;
+}
+.npc-dialog-card.is-demon .npc-service-btn {
+  border-color: #cf5640;
+  background: linear-gradient(180deg, #752229 0%, #44131c 100%);
+  color: #ffe9cf;
+}
+
+/* Cross-map auto-travel indicator pill */
+.travel-status-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 5px 8px;
+  border: 2px solid #c9a156;
+  background: linear-gradient(90deg, rgba(16, 46, 52, 0.92), rgba(22, 60, 58, 0.92));
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  color: #fff3cf;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+.travel-status-pill #travel-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.travel-cancel-btn {
+  flex: 0 0 auto;
+  border: 1px solid #d97a63;
+  background: rgba(128, 36, 28, 0.92);
+  color: #ffe9d6;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.travel-cancel-btn:hover {
+  filter: brightness(1.15);
+}
+
+/* Map modal top bar: status strip + 5 crisp tabs (Khu vực first, then 4 realms) */
+.map-status-banner {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e8f5ee;
+  background: rgba(14, 34, 38, 0.86);
+  border: 1.5px solid #486b66;
+  padding: 4px 8px;
+  margin-bottom: 6px;
+}
+.map-status-banner.is-safe { color: #b7ffda; border-color: #3e8772; }
+.map-status-banner.is-wild { color: #ffdfab; border-color: #8d6138; }
+.map-status-banner b { color: #fff2be; }
+.dudo-tabs.map-top-tabs-5 {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  margin-bottom: 7px !important;
+}
+.dudo-tabs.map-top-tabs-5 button {
+  padding: 6px 2px !important;
+  font-size: 10px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dudo-tabs.map-top-tabs-5 button.is-tab-active {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png') !important;
+  background: linear-gradient(180deg, #2b7562 0%, #16443d 100%) !important;
+  color: #fff6dc !important;
+}
+
+/* Multi-character selection grid (4 slots per account) */
+.char-select-sub {
+  text-align: center;
+  font-size: 11px;
+  color: #a9d6cc;
+  margin-bottom: 10px;
+}
+.char-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.char-slot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 3px;
+  border-image-source: url('../assets/ui/frames/frame-slot-locked.png');
+  border-image-slice: 8;
+  border-image-repeat: stretch;
+  background: rgba(14, 30, 36, 0.92);
+  background-clip: padding-box;
+  color: #f3e9ce;
+  text-align: left;
+  cursor: pointer;
+}
+.char-slot-card.is-active {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png');
+  background: linear-gradient(155deg, rgba(28, 72, 66, 0.94), rgba(14, 34, 38, 0.94));
+}
+.char-slot-card.is-empty {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 128px;
+  color: #9ec2ba;
+  gap: 4px;
+}
+.char-slot-card.is-empty:hover {
+  border-image-source: url('../assets/ui/frames/frame-slot.png');
+  color: #ffe8a6;
+}
+.char-slot-plus {
+  font-size: 28px;
+  line-height: 1;
+  color: #f0cf7b;
+}
+.char-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.char-slot-num {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ch-accent, #9de0cf);
+  letter-spacing: 0.2px;
+}
+.char-slot-del {
+  border: 1px solid #8a3a30;
+  background: rgba(96, 26, 22, 0.85);
+  color: #ffd5c8;
+  font-size: 12px;
+  line-height: 1;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  cursor: pointer;
+}
+.char-slot-body {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.char-slot-body img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  background: radial-gradient(circle, rgba(255, 228, 152, 0.16), transparent 72%);
+}
+.char-slot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.char-slot-info b {
+  font-size: 11.5px;
+  color: #fff2c8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.char-slot-info small {
+  font-size: 9.5px;
+  color: #b7dbd2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.char-slot-wep {
+  color: #ffd98a !important;
+}
+.char-slot-play {
+  width: 100%;
+  border: 1px solid #c99d4e;
+  background: linear-gradient(180deg, #a6432d 0%, #752719 100%);
+  color: #fff4d2;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.char-slot-play:hover {
+  filter: brightness(1.12);
+}
+
+/* Quick Menu ("Danh mục") popup grid matching 16-bit ornate reference */
+.modal-sheet.menu-sheet {
+  max-width: 410px !important;
+  width: min(94%, 410px) !important;
+  background-color: #102026 !important;
+}
+.modal-sheet.menu-sheet .modal-header {
+  justify-content: space-between;
+}
+.modal-sheet.menu-sheet .modal-body {
+  padding: 10px 10px 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qm-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  background: rgba(10, 22, 27, 0.82);
+  border: 2px solid #59442d;
+}
+.qm-status-pill {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.qm-status-pill b {
+  font-size: 11.5px;
+  color: #ffe39d;
+}
+.qm-status-pill small {
+  font-size: 9.5px;
+  color: #a9cbc0;
+}
+.qm-status-hint {
+  font-size: 9.5px;
+  color: #ffcf8f;
+  text-align: right;
+}
+.qm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.qm-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 62px;
+  padding: 7px 4px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 3px;
+  border-image-source: url('../assets/ui/frames/frame-slot-locked.png');
+  border-image-slice: 8;
+  border-image-repeat: stretch;
+  background: radial-gradient(circle at 50% 35%, #1d353c 0%, #112228 84%);
+  background-clip: padding-box;
+  color: #e6eadc;
+  font-size: 11px;
+  cursor: pointer;
+  transition: filter 0.12s, transform 0.08s;
+  image-rendering: pixelated;
+}
+.qm-tile:hover {
+  border-image-source: url('../assets/ui/frames/frame-slot.png');
+  filter: brightness(1.1);
+}
+.qm-tile:active {
+  transform: scale(0.96);
+}
+.qm-tile.has-alert {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png');
+  background: linear-gradient(135deg, #275e53 0%, #163734 100%);
+  color: #fff6dc;
+}
+.qm-tile .qm-ico {
+  font-size: 19px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.75));
+}
+.qm-tile b {
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #f3e4bd;
+  text-shadow: 0 1px 0 #091214;
+}
+.qm-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5442;
+  border: 2px solid #ffe7a8;
+  box-shadow: 0 0 7px rgba(255, 84, 66, 0.85);
+}
+.qm-util-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.qm-util {
+  min-height: 36px;
+  padding: 5px 4px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 3px;
+  border-image-source: url('../assets/ui/frames/frame-slot.png');
+  border-image-slice: 8;
+  border-image-repeat: stretch;
+  background: radial-gradient(circle at 50% 35%, #512e25 0%, #2c1915 86%);
+  background-clip: padding-box;
+  color: #f6e3be;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.qm-util:hover { filter: brightness(1.12); }
+.qm-footer-bar {
+  display: grid;
+  grid-template-columns: 1.75fr 1fr 1fr;
+  gap: 6px;
+}
+.qm-jade-cta {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 3px;
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png');
+  border-image-slice: 8;
+  border-image-repeat: stretch;
+  background: linear-gradient(180deg, #2d7362 0%, #194740 100%);
+  background-clip: padding-box;
+  color: #fff6d9;
+  cursor: pointer;
+  font-size: 11px;
+}
+.qm-jade-cta .qm-gem {
+  font-weight: 800;
+  text-align: left;
+  white-space: nowrap;
+}
+.qm-jade-cta .qm-cta-sep {
+  padding-left: 7px;
+  border-left: 1px solid rgba(255, 240, 190, 0.35);
+  font-weight: 800;
+  font-size: 10.5px;
+}
+.qm-foot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 5px 4px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 3px;
+  border-image-source: url('../assets/ui/frames/frame-slot-locked.png');
+  border-image-slice: 8;
+  border-image-repeat: stretch;
+  background: #172b32;
+  background-clip: padding-box;
+  color: #e8e2cf;
+  cursor: pointer;
+  font-size: 10px;
+}
+.qm-foot-btn:hover {
+  border-image-source: url('../assets/ui/frames/frame-slot.png');
+  filter: brightness(1.1);
+}
+
+/* ===== Unified Crisp Currency Icons (Nguyên Bảo & Linh Ngọc) ===== */
+.curr-dot.is-jade,
+.curr-dot.is-gold {
+  display: inline-block;
+  width: 15px !important;
+  height: 15px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  background-color: transparent !important;
+  background-position: center !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  image-rendering: pixelated;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.curr-dot.is-jade {
+  background-image: url('../assets/ui/linh-ngoc.png?v=20261227a') !important;
+}
+.curr-dot.is-gold {
+  background-image: url('../assets/ui/nguyen-bao.png?v=20261227a') !important;
+}
+.curr-img-icon,
+.qm-curr-img,
+.curr-chip > img {
+  width: 15px !important;
+  height: 15px !important;
+  object-fit: contain;
+  image-rendering: pixelated;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.qm-jade-cta .qm-gem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#game-screen .char-hud-card .jade-pill .px-icon,
+#game-screen .char-hud-card .jade-pill .nb-icon {
+  width: 14px !important;
+  height: 14px !important;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+}
+
+/* ===== Full-screen Asset Loading Overlay ===== */
+.game-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: #071622;
+  opacity: 1;
+  transition: opacity 0.42s ease;
+}
+.game-loading-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.loading-bg-layer {
+  position: absolute;
+  inset: 0;
+  background: url('../assets/ui/loading-bg.jpg?v=20261227a') center 18% / cover no-repeat;
+  transform: scale(1.015);
+  filter: saturate(1.06) contrast(1.04);
+}
+.loading-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(6, 17, 28, 0.56) 0%, rgba(6, 17, 28, 0.08) 32%, rgba(6, 17, 28, 0.14) 58%, rgba(5, 13, 21, 0.88) 84%, rgba(4, 10, 16, 0.96) 100%);
+}
+.loading-top-mark {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 14px 0;
+}
+.loading-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(180deg, #b8382c, #7e1c14);
+  border: 1.5px solid #ffd588;
+  color: #fff6dc;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.loading-realm-tag {
+  font-size: 10.5px;
+  letter-spacing: 1.6px;
+  font-weight: 700;
+  color: #f6e7c1;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+.loading-bottom-panel {
+  position: relative;
+  z-index: 2;
+  padding: 14px 18px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.loading-title-text {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #fff2c8;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 18px rgba(255, 206, 106, 0.35);
+  margin-bottom: 2px;
+}
+.loading-meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.loading-stage {
+  font-size: 12px;
+  color: #dfece8;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.loading-pct {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffe285;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  flex-shrink: 0;
+}
+.loading-bar-track {
+  position: relative;
+  height: 14px;
+  padding: 2px;
+  background: rgba(8, 18, 26, 0.92);
+  border: 2px solid #b98643;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 10px rgba(185, 134, 67, 0.28);
+}
+.loading-bar-fill {
+  position: relative;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #1b8b76 0%, #3ee2b9 55%, #ffe694 100%);
+  box-shadow: 0 0 10px rgba(96, 255, 214, 0.55);
+  transition: width 0.16s ease-out;
+}
+.loading-bar-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+  background-size: 140px 100%;
+  animation: loading-shimmer 1.35s linear infinite;
+}
+.loading-tip {
+  text-align: center;
+  font-size: 10.5px;
+  color: #b7c9cd;
+  opacity: 0.92;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  margin-top: 2px;
+}
+@keyframes loading-shimmer {
+  0% { background-position: -140px 0; }
+  100% { background-position: 320px 0; }
+}
+
+/* ===== 5-Tab Quest Hub (Chính Tuyến / Nhật Khóa / Ma Giới / Phụ Tuyến / Thử Thách) ===== */
+.qh-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin-bottom: 8px;
+}
+.qh-tab {
+  position: relative;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 3px;
+  border-image-source: url('../assets/ui/frames/frame-slot-locked.png');
+  border-image-slice: 8;
+  border-image-repeat: stretch;
+  background: #17272e;
+  background-clip: padding-box;
+  color: #cddfe4;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 6px 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: visible;
+  text-align: center;
+}
+.qh-tab.active {
+  border-image-source: url('../assets/ui/frames/frame-slot-jade.png');
+  background: linear-gradient(180deg, #2b6f60 0%, #16403a 100%);
+  background-clip: padding-box;
+  color: #fff6d6;
+}
+.qh-mini-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff7066, #c91e1a);
+  border: 1px solid #2b0a08;
+  box-shadow: 0 0 0 1px #ffdf9a;
+  pointer-events: none;
+}
+.qh-activity-card {
+  margin-bottom: 8px;
+  background: linear-gradient(180deg, #1b2f35 0%, #122127 100%);
+}
+.qh-act-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+  color: #ffe28c;
+  font-size: 12px;
+}
+.qh-act-pts {
+  font-weight: 900;
+  color: #7ef7d4;
+}
+.qh-act-track {
+  height: 9px;
+  background: #0c171c;
+  border: 1px solid #8a6436;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.qh-act-track > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #23967c, #52f0c4, #ffe182);
+  transition: width 0.25s ease;
+}
+.qh-milestone-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.qh-chest-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 5px 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 3px;
+  border-image-source: url('../assets/ui/frames/frame-slot-locked.png');
+  border-image-slice: 8;
+  border-image-repeat: stretch;
+  background: #142228;
+  background-clip: padding-box;
+  color: #9cb4bc;
+  font-size: 10px;
+  cursor: pointer;
+}
+.qh-chest-btn.is-ready {
+  border-image-source: url('../assets/ui/frames/frame-slot.png');
+  background: linear-gradient(180deg, #5a3a18, #301f0d);
+  background-clip: padding-box;
+  color: #ffe99d;
+}
+.qh-chest-btn.is-claimed {
+  opacity: 0.65;
+  color: #7df0a9;
+}
+.qh-demon-banner,
+.qh-challenge-banner {
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.qh-demon-banner {
+  background: linear-gradient(135deg, #2c141c 0%, #1c1018 100%);
+  border-color: #9b4048;
+}
+.qh-demon-banner b { color: #ff9c92; font-size: 12px; }
+.qh-demon-banner small,
+.qh-challenge-banner small { color: #c7d9de; font-size: 10.5px; line-height: 1.3; }
+.qh-challenge-banner {
+  background: linear-gradient(135deg, #1b2d38 0%, #122129 100%);
+}
+.qh-challenge-banner b { color: #ffe28c; font-size: 12px; }
+.qh-quest-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.qh-quest-row.is-ready {
+  border-color: #e6b858;
+  background: linear-gradient(180deg, #28362c 0%, #15241e 100%);
+}
+.qh-quest-row.is-done {
+  opacity: 0.62;
+}
+.qh-q-info b { color: #ffe7a2; font-size: 11.5px; }
+.qh-q-info b small { color: #9de8cc; font-weight: 700; }
+.qh-q-desc { color: #c7dce4; font-size: 10.5px; margin-top: 2px; }
+.qh-q-desc span { color: #ffbe82; font-weight: 700; }
+.qh-q-reward { color: #8af7da; font-size: 10px; margin-top: 2px; margin-bottom: 4px; }
+.qh-q-actions { display: flex; flex-direction: column; gap: 4px; }

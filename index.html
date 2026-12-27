@@ -9,11 +9,36 @@
   <link rel="stylesheet" href="styles/hud-classic.css" />
   <link rel="stylesheet" href="styles/hud-ornate.css?v=20261226l" />
   <link rel="stylesheet" href="styles/arsenal-library.css?v=20261226s" />
+  <link rel="stylesheet" href="styles/studio-local-run.css" />
+  <link rel="stylesheet" href="styles/world-hierarchy.css" />
+  <link rel="stylesheet" href="styles/realm-atlas.css?v=20261227e" />
+  <link rel="stylesheet" href="styles/pixel-frames.css?v=20261227q" />
 </head>
 <body>
   <div id="ambient-bg"></div>
 
   <div id="phone-shell">
+    <!-- Full-screen Asset Loading Overlay -->
+    <div id="game-loading-overlay" class="game-loading-overlay" role="status" aria-live="polite" aria-label="Đang tải tài nguyên game">
+      <div class="loading-bg-layer"></div>
+      <div class="loading-vignette"></div>
+      <div class="loading-top-mark">
+        <span class="loading-seal">墨</span>
+        <span class="loading-realm-tag">THỦY MẶC TIÊN ĐỒ · MẶC KIẾM LƯU VÂN</span>
+      </div>
+      <div class="loading-bottom-panel">
+        <div class="loading-title-text">Mặc Kiếm Lưu Vân</div>
+        <div class="loading-meta-row">
+          <span id="loading-stage" class="loading-stage">Đang khởi tạo thiên địa...</span>
+          <span id="loading-pct" class="loading-pct">0%</span>
+        </div>
+        <div class="loading-bar-track" aria-hidden="true">
+          <div id="loading-fill" class="loading-bar-fill"></div>
+        </div>
+        <div class="loading-tip">Mẹo: Chọn khu vực khác giới trong Bản Đồ sẽ tự đi qua thành dừng chân trước.</div>
+      </div>
+    </div>
+
     <!-- Title & Character Creation Overlay -->
     <section id="title-screen" class="overlay-screen active">
       <div class="title-art-backdrop"></div>
@@ -21,7 +46,7 @@
       <div id="peach-petal-layer" class="peach-petal-layer" aria-hidden="true"></div>
 
       <div class="title-top-bar">
-        <span class="version-pill">Mặc Kiếm Lưu Vân · 4.2.1 thử nghiệm</span>
+        <span class="version-pill">Mặc Kiếm Lưu Vân · 5.0 phát triển (nền 4.2.1)</span>
         <button id="btn-title-audio" class="icon-pill" title="Âm thanh"><img class="px-icon xs" data-ui-icon="audioOn" alt="" /> Nhạc Nền</button>
       </div>
 
@@ -44,6 +69,7 @@
           <button id="btn-open-register" type="button" class="btn-secondary-jade mklv-btn-ghost">Đăng Ký</button>
           <button id="btn-local-resume" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Tiếp tục bản lưu trên máy</button>
           <button id="btn-local-test" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Vào game kiểm thử local</button>
+          <a id="btn-studio-draft" class="studio-local-back hidden" href="/studio/run.html">Chạy bản nháp Studio mới nhất →</a>
         </div>
       </div>
 
@@ -77,6 +103,18 @@
         </div>
       </div>
 
+      <!-- Multi-Character Selection Card (up to 4 slots per account) -->
+      <div id="char-select-card" class="xianxia-panel mklv-panel mklv-create-panel hidden">
+        <div class="mklv-corner tl"></div><div class="mklv-corner tr"></div><div class="mklv-corner bl"></div><div class="mklv-corner br"></div>
+        <div class="panel-header-ornament mklv-panel-head">CHỌN KIM THÂN · ĐA NHÂN VẬT</div>
+        <div class="char-select-sub" id="char-select-sub">Tối đa 4 nhân vật trên mỗi tài khoản</div>
+        <div class="char-slot-grid" id="char-slot-grid"></div>
+        <div class="create-footer mklv-footer">
+          <button id="btn-char-select-back" type="button" class="btn-secondary-jade mklv-btn-ghost">Quay Lại</button>
+          <button id="btn-char-select-new" type="button" class="btn-primary-cinnabar mklv-btn-primary">＋ Tạo Nhân Vật</button>
+        </div>
+      </div>
+
       <!-- Character Creation Card -->
       <div id="create-card" class="xianxia-panel mklv-panel mklv-create-panel hidden">
         <div class="mklv-corner tl"></div><div class="mklv-corner tr"></div><div class="mklv-corner bl"></div><div class="mklv-corner br"></div>
@@ -101,6 +139,10 @@
         </div>
 
         <div class="custom-grid mklv-custom-grid">
+          <div class="mklv-opt-row">
+            <label class="field-label mklv-label">Chọn Đạo Nhân (6 nhân vật)</label>
+            <div class="starter-char-grid" id="starter-char-grid"></div>
+          </div>
           <div class="mklv-opt-row">
             <label class="field-label mklv-label">Phát Sức</label>
             <div class="chip-row" id="hat-group">
@@ -153,8 +195,8 @@
                 <div class="hud-cp-row">
                   <span id="hud-cp-text" class="cp-badge"><img class="px-icon xs" data-px-icon="sword" alt="" /> <b id="hud-cp-val">128</b></span>
                   <span class="hud-curr-group">
-                    <span id="hud-jade-pill" class="jade-pill" title="Linh Ngọc"><img class="px-icon xs" data-px-icon="jade" alt="" /><b id="hud-jade-val">35</b></span>
-                    <span id="hud-nguyenbao-pill" class="jade-pill gold-pill" title="Nguyên Bảo"><img class="px-icon xs nb-icon" src="assets/ui/nguyen-bao.png" alt="" /><b id="hud-nguyenbao-val">0</b></span>
+                    <span id="hud-jade-pill" class="jade-pill" title="Linh Ngọc"><img class="px-icon xs" data-px-icon="jade" src="assets/ui/linh-ngoc.png?v=20261227a" alt="" /><b id="hud-jade-val">35</b></span>
+                    <span id="hud-nguyenbao-pill" class="jade-pill gold-pill" title="Nguyên Bảo"><img class="px-icon xs nb-icon" src="assets/ui/nguyen-bao.png?v=20261227a" alt="" /><b id="hud-nguyenbao-val">0</b></span>
                   </span>
                 </div>
                 <div class="bar-wrap hp-bar" title="Sinh lực">
@@ -197,10 +239,14 @@
             <button id="btn-auto-hunt" type="button" class="auto-hunt-btn">Tự Động</button>
             <button id="btn-breakthrough-ready" type="button" class="breakthrough-cta hidden"><img class="px-icon xs" data-px-icon="lightning" alt="" /> Độ Kiếp<i class="cta-dot" aria-hidden="true"></i></button>
             <button id="btn-hud-chat" type="button" class="hud-settings-btn hud-chat-btn" title="Kênh Chat Thế Giới" aria-label="Chat">💬</button>
-            <button id="btn-hud-settings" type="button" class="hud-settings-btn" title="Cài đặt (Âm thanh, Camera, Hệ thống)" aria-label="Cài đặt"><span class="settings-gear" aria-hidden="true">⚙</span><span>Cài đặt</span></button>
+            <button id="btn-hud-menu" type="button" class="hud-settings-btn hud-menu-inline-btn" title="Mở Danh mục chức năng" aria-label="Menu Danh mục"><img class="px-icon xs" data-px-icon="scroll" alt="" /><span>Menu</span><i id="hud-menu-dot" class="hud-menu-dot hidden" aria-hidden="true"></i></button>
           </div>
         </div>
 
+        <div id="travel-status-pill" class="travel-status-pill hidden" role="status" aria-live="polite">
+          <span id="travel-status-text">🧭 Đang di chuyển...</span>
+          <button id="travel-cancel-btn" type="button" class="travel-cancel-btn" title="Dừng tự di chuyển">× Hủy</button>
+        </div>
         <div id="arena-hud" class="arena-hud hidden" role="status">
           <div class="arena-side is-player">
             <b id="arena-p-name">Đạo hữu</b>
@@ -236,9 +282,34 @@
               <button id="btn-hud-rank" class="oq-btn" title="Bảng Xếp Hạng">🏆</button>
               <button id="btn-hud-boss" class="oq-btn is-boss hidden" title="Boss Thế Giới">🐉</button>
             </div>
-            <div id="mini-world-chat" class="mini-chat-bar">
-              <button id="mini-chat-open" class="mini-chat-text" title="Mở World Chat">💬 [Thiên Đạo] Chào mừng đạo hữu!</button>
-              <button id="mini-chat-toggle" class="mini-chat-toggle" title="Thu gọn / Mở rộng">▾</button>
+            <button id="btn-chat-fab" type="button" class="chat-fab-btn" title="Mở kênh trò chuyện" aria-label="Mở kênh trò chuyện" aria-expanded="false">
+              <img src="assets/ui/chat-icon.png?v=20261227a" alt="" class="chat-fab-img" />
+              <i id="hud-chat-dot" class="hud-notif-dot hidden" aria-label="Có tin nhắn mới"></i>
+            </button>
+            <div id="mini-world-chat" class="mk-chat-box" data-chat-state="closed" data-channel="world" aria-label="Kênh trò chuyện">
+              <div class="mk-chat-tabs" role="tablist" aria-label="Chọn kênh chat">
+                <button type="button" class="mk-chat-tab is-active" data-ch="world" role="tab" aria-selected="true"><span class="mk-tab-full">Thế giới</span><span class="mk-tab-short">TG</span></button>
+                <button type="button" class="mk-chat-tab" data-ch="nearby" role="tab" aria-selected="false"><span class="mk-tab-full">Lân cận</span><span class="mk-tab-short">Lân</span></button>
+                <button type="button" class="mk-chat-tab" data-ch="party" role="tab" aria-selected="false"><span class="mk-tab-full">Đội</span><span class="mk-tab-short">Đội</span></button>
+                <button type="button" class="mk-chat-tab" data-ch="sect" role="tab" aria-selected="false"><span class="mk-tab-full">Tông môn</span><span class="mk-tab-short">Môn</span></button>
+                <button type="button" class="mk-chat-tab" data-ch="whisper" role="tab" aria-selected="false"><span class="mk-tab-full">Riêng</span><span class="mk-tab-short">Riêng</span></button>
+                <button id="mini-chat-close" type="button" class="mk-chat-close-btn" title="Thu gọn khung chat" aria-label="Đóng khung chat">✕</button>
+              </div>
+              <div class="mk-chat-body">
+                <div id="hud-chat-list" class="mk-chat-list" role="log" aria-live="polite"></div>
+                <button id="mini-chat-open" type="button" class="mk-chat-arrow is-up" title="Mở rộng / Thu nhỏ khung chat" aria-label="Mở rộng khung chat">«</button>
+              </div>
+              <div id="hud-chat-whisper-row" class="mk-chat-whisper hidden">
+                <input id="hud-chat-target" type="text" maxlength="24" placeholder="Tên người nhận..." aria-label="Tên người nhận mật đàm" />
+              </div>
+              <div id="hud-chat-emoji-pop" class="mk-chat-emoji-pop hidden" role="menu" aria-label="Chọn biểu cảm"></div>
+              <div class="mk-chat-input-bar">
+                <button id="mini-chat-toggle" type="button" class="mk-chat-arrow is-down" title="Thu gọn / Mở khung chat" aria-label="Thu gọn khung chat">»</button>
+                <button id="hud-chat-emoji-btn" type="button" class="mk-chat-emoji-btn" title="Biểu cảm" aria-label="Chọn biểu cảm">☺</button>
+                <input id="hud-chat-input" type="text" maxlength="120" placeholder="Thế giới · Nhập tin nhắn" aria-label="Nhập tin nhắn" />
+                <button id="hud-chat-send" type="button" class="mk-chat-send">Gửi</button>
+              </div>
+              <div id="hud-chat-note" class="mk-chat-note hidden" role="status"></div>
             </div>
             <div class="dual-hud-tray" aria-label="Đổi nhanh Song Binh (Q / Tab)">
               <button id="hud-dual-btn-0" class="dual-hud-btn active" title="Vũ Khí 1 (Phím Q/Tab)">
@@ -253,7 +324,7 @@
             <div class="left-mini-row">
               <button id="btn-meditate" class="util-pill" title="Đả Tọa hồi phục & tăng Tu Vi"><img class="px-icon action-icon" src="assets/ui/hud-v392/meditate.png" alt="" /><span>Đả Tọa</span></button>
               <button id="btn-toggle-mount" class="util-pill" title="Ngự kiếm / Thu kiếm (Phím R)"><img class="px-icon action-icon" id="hud-mount-img" src="assets/ui/hud-v392/fly.png" alt="" /><span id="hud-mount-label">Ngự Kiếm</span></button>
-              <button id="btn-return-town" class="util-pill" title="Hồi Làng Thê Hà"><img class="px-icon action-icon" src="assets/ui/hud-v392/town.png" alt="" /><span>Hồi Thôn</span></button>
+              <button id="btn-return-town" class="util-pill" title="Hồi Thành"><img class="px-icon action-icon" src="assets/ui/hud-v392/town.png" alt="" /><span>Hồi Thành</span></button>
             </div>
           </div>
 
@@ -362,6 +433,6 @@
     </main>
   </div>
 
-  <script type="module" src="src/main.js?v=20261227a"></script>
+  <script type="module" src="src/main.js?v=20261227region1"></script>
 </body>
 </html>

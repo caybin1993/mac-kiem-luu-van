@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createDefaultProfile,computeStats,useBagConsumable,claimDailyTask,normalizeLoadedProfile} from '../src/state.js';
+import {DAILY_TASKS,REALMS,ZONES} from '../src/data.js';
+import {freshDaily,ensureDailyProgress,trackDailyProgress,totalQuestProgress,vietnamDay} from '../src/dailyProgress.js';
+import {PROGRESSION_CHALLENGES,DEMON_CHAPTER_QUESTS,DAILY_ACTIVITY_MILESTONES,ensureQuestHub,recordQuestHubEvent,getDailyActivityPoints,claimDailyMilestone,claimChallengeQuest,claimDemonQuest} from '../src/questHub.js';
+import {NPC_SIDE_QUESTS,CITY_NPC_SIDE_QUESTS,getSideQuestProgress,claimNpcSideQuest} from '../src/npcSideQuests.js';
+import {STOCK_ITEMS} from '../src/studioContentModel.js';
+import {applyProject,validateProject,allMapIds} from '../src/studioWorldModel.js';
+import {CHRONICLE_CATALOG,recordChronicleKill} from '../src/chronicle.js';
+import {activateRealmDestination} from '../src/realmAtlas.js';
+globalThis.localStorage={getItem(){throw Error('unexpected read')},setItem(){throw Error('unexpected write')}};
+const fresh=()=>Object.assign(createDefaultProfile(),{_studioSandbox:true});
+const p=fresh(),at=Date.parse('2026-12-27T16:59:00Z');
+const day1=vietnamDay(at),day2=vietnamDay(at+120000);assert.notEqual(day1,day2);
+p.dailies=freshDaily(at);trackDailyProgress(p,'herbs',12,at);trackDailyProgress(p,'skills',10,at);
+p.dailies.claimed=['d_herb'];assert.equal(ensureDailyProgress(p,at+120000).claimed.length,0);assert.equal(p.dailies.progress.herbs,0);assert.equal(p.questTotals.herbs,12);
+p.kills=75;p.questProgress=0;assert.equal(getSideQuestProgress(p,{metric:'kills'}),75);assert.equal(getSideQuestProgress(p,{metric:'herbs'}),12);
+const legacy=fresh();legacy.dailies={dayKey:'2026-12-27',progress:{herbs:7},claimed:['d_herb','d_herb']};ensureDailyProgress(legacy,at+120000);assert.equal(legacy.dailies.dayKey,day2);assert.deepEqual(legacy.dailies.claimed,['d_herb']);assert.equal(legacy.questTotals.herbs,7);
+const stale=fresh();stale.dailies={dayKey:'2020-01-01',progress:{kills:999},claimed:DAILY_TASKS.map(t=>t.id)};assert.equal(getDailyActivityPoints(stale),0);assert(!claimDailyMilestone(stale,'act_20').ok);
+const daily=fresh();ensureDailyProgress(daily);daily.dailies.progress.kills=DAILY_TASKS[0].goal;assert(claimDailyTask(daily,'d_kill').ok);assert(!claimDailyTask(daily,'d_kill').ok);assert.equal(getDailyActivityPoints(daily),20);assert(claimDailyMilestone(daily,'act_20').ok);assert(!claimDailyMilestone(daily,'act_20').ok);assert.equal(daily.questTotals.dailyClaimed,1);
+for(const [id,name] of [['ch_realm_3','Trúc Cơ'],['ch_realm_6','Kết Đan']]){
+ const index=REALMS.findIndex(r=>r.name.startsWith(name)),q=PROGRESSION_CHALLENGES.find(q=>q.id===id);assert.equal(q.goal,index);const t=fresh();t.realmIdx=index-1;assert(!claimChallengeQuest(t,id).ok);t.realmIdx=index;assert(claimChallengeQuest(t,id).ok);assert(!claimChallengeQuest(t,id).ok);
+}
+const demon=fresh();recordQuestHubEvent(demon,'visit','ma_mon_quan');assert(claimDemonQuest(demon,'dm1').ok);assert(!claimDemonQuest(demon,'dm1').ok);for(let i=0;i<10;i++)recordQuestHubEvent(demon,'kill','huyet_sa_hoang');assert(claimDemonQuest(demon,'dm2').ok);assert(!claimDemonQuest(demon,'dm3').ok);
+const npc=fresh();npc.items.hpPot=5;const alt=NPC_SIDE_QUESTS.alchemist.chain[2];assert.equal(getSideQuestProgress(npc,alt),alt.goal);npc.realmIdx=1;assert.equal(getSideQuestProgress(npc,NPC_SIDE_QUESTS.elder.chain[2]),2500);
+const goals=[...Object.values(NPC_SIDE_QUESTS),...Object.values(CITY_NPC_SIDE_QUESTS).flatMap(pack=>Object.values(pack.npcs))].flatMap(n=>n.chain);
+assert.equal(new Set(goals.map(q=>q.id)).size,goals.length);
+for(const q of goals)for(const id of Object.keys(q.rewardItems||{}))assert(Object.hasOwn(STOCK_ITEMS,id),q.id+' missing '+id);
+for(const q of [...PROGRESSION_CHALLENGES,...DEMON_CHAPTER_QUESTS,...DAILY_ACTIVITY_MILESTONES])for(const id of Object.keys(q.reward.items||{}))assert(Object.hasOwn(STOCK_ITEMS,id));
+const pot=fresh();pot.items.hpPotMid=2;const max=computeStats(pot).maxHp,world={player:{hp:0}};assert(useBagConsumable(pot,'hpPotMid',world).ok);assert.equal(world.player.hp,Math.round(max*.55));assert.equal(pot.items.hpPotMid,1);world.player.hp=max;assert(!useBagConsumable(pot,'hpPotMid',world).ok);assert.equal(pot.items.hpPotMid,1);assert.equal(normalizeLoadedProfile(pot).items.hpPotMid,1);
+const draft=JSON.parse(fs.readFileSync('.studio-data/world.json','utf8')).draft;assert.equal(validateProject(draft).errors.length,0);const n=allMapIds(draft).length;applyProject(draft);assert.equal(Object.keys(ZONES).length,n);assert.equal(CHRONICLE_CATALOG.length,new Set(Object.values(ZONES).filter(z=>!z.safe&&!z.isSafeZone&&!z.instance).flatMap(z=>z.spawns.map(s=>z.id+'|'+s.catalogId))).size);const z=ZONES.van_moc_khe,s=z.spawns[0];assert(recordChronicleKill(fresh(),z,s));
+let closed=0,alerted=0;assert(!activateRealmDestination({zone:ZONES.village,startAutoTravel:()=>false,onAlert:()=>alerted++},ZONES.pine,()=>closed++));assert.equal(closed,0);assert.equal(alerted,1);
+console.log('PASS: daily rollover & legacy migration, 2 realm milestones, no double claim, 6 cities, all reward item IDs, Trung Hoàn Đan, actual draft '+n+' maps & codex '+CHRONICLE_CATALOG.length+' entries, navigation guard.');

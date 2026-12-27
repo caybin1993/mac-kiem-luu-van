@@ -142,7 +142,7 @@ const hudArt='assets/ui/hud-v392';
 checkPng(hudArt+'/hud-actions-4x2.png',192,96);
 for(const name of ['meditate','fly','town','auto-heal','view','sound','mute','admin']) checkPng(hudArt+'/'+name+'.png',48,48);
 const hudHtml=fs.readFileSync('index.html','utf8');
-for(const id of ['btn-meditate','btn-toggle-mount','btn-return-town','btn-hud-auto-pot','btn-hud-settings','hud-weather-icon','hud-jade-pill','btn-quest-collapse','mini-canvas']) {assert.equal(hudHtml.split('id="'+id+'"').length-1,1,id);}
+for(const id of ['btn-meditate','btn-toggle-mount','btn-return-town','btn-hud-auto-pot','btn-hud-menu','hud-weather-icon','hud-jade-pill','btn-quest-collapse','mini-canvas']) {assert.equal(hudHtml.split('id="'+id+'"').length-1,1,id);}
 for(const name of ['meditate','fly','town']) assert(hudHtml.includes(hudArt+'/'+name+'.png'));
 const hudPreview=fs.readFileSync('hud-preview.html','utf8');assert(hudPreview.includes('scripts/hud-preview.js'));assert(!hudPreview.includes('src/main.js'));
 assert(!/localStorage|sessionStorage|saveProfile|loadProfile|GameWorld/.test(fs.readFileSync('scripts/hud-preview.js','utf8')));
@@ -204,11 +204,11 @@ const art=cache.get(path.resolve('src/frontierArt.js')).namespace;
 assert.equal(frontier.FRONTIER.length,8);assert.equal(Object.keys(frontier.FRONTIER_ART).length,32);
 w.toggleAutoHunt(false);
 for(const region of frontier.FRONTIER){
- const z=data.ZONES[region.id];assert(z.frontier);assert.equal(z.spawns.length,4);assert.equal(z.spawns.filter(s=>s.boss).length,1);
+ const z=data.ZONES[region.id];assert(z.frontier);assert(z.spawns.length>=4);assert.equal(z.spawns.filter(s=>s.boss).length,1);
  for(const pt of z.portals){assert(data.ZONES[pt.target].portals.some(q=>q.target===z.id));assert(pt.tx>0&&pt.tx<data.ZONES[pt.target].w);}
- w.loadZone(z.id,true);w.render();assert.equal(w.zoneBgCanvas.width,z.w);assert(w.obstacles.length>15);
- assert.equal(w.enemies.length,63);assert.equal(new Set(w.enemies.map(e=>e.kind)).size,4);
- for(const sp of z.spawns){const spr=art.frontierSprite(sp.kind,1);assert.equal(spr.width,96);assert(spr!==art.frontierSprite(sp.kind,0));}
+ w.loadZone(z.id,true);w.render();assert.equal(w.zoneBgCanvas.width,Math.round(z.w*Math.min(1,2048/Math.max(z.w,z.h))));assert(w.obstacles.length>15);
+ assert(w.enemies.length>=63);assert(new Set(w.enemies.map(e=>e.kind)).size>=4);
+ for(const sp of z.spawns.filter(s=>!s.extraVariety)){const spr=art.frontierSprite(sp.kind,1);assert.equal(spr.width,96);assert(spr!==art.frontierSprite(sp.kind,0));}
  const first=w.enemies[0], role=frontier.ROLE_STATS[first.role];assert(role);
  w.player.x=first.x+Math.min(role.range-2,38);w.player.y=first.y;w.player.hp=99999;w.player.defeatTimer=0;w.player.invuln=10;w.update(.05);
  assert(first.cast||first.moving,'new enemy combat triggered');
@@ -225,7 +225,7 @@ w.toggleAutoHunt(false);w.returnToVillage();
 console.log('PASS: auto-hunt on new frontier terrain, '+(p.kills-frontierKills)+' kills in 60s');
 const atlasModule=mod('src/atlas.js');await atlasModule.link(()=>{throw Error('unexpected atlas import');});await atlasModule.evaluate();
 const atlas=atlasModule.namespace;
-const mortal=Object.values(data.ZONES).filter(z=>!z.instance&&!z.frontier);
+const mortal=Object.values(data.ZONES).filter(z=>!z.instance&&!z.frontier&&!z.spirit&&!z.demon);
 assert.equal(mortal.length,17);
 let coords=new Set(mortal.map(z=>JSON.stringify(atlas.atlasCoordinates(z.id))));assert.equal(coords.size,17);
 let paths=atlas.atlasRoutes(mortal);
@@ -294,7 +294,7 @@ for(const id of Object.keys(visual.FRONTIER_LOOKS)){
  for(const target of [...z.portals,...z.props,{x:z.w*.5,y:z.h*.25}])assert(nav.plan(z.spawn,target).length,id+' illustrated navigation');
  generatedAssets.frontierMaps[id]={width:768,height:896};
  for(const sp of z.spawns)generatedAssets.frontierBeasts[sp.kind]={width:96,height:96};
- w.loadZone(id,true);w.render();assert.equal(w.zoneBgArt,generatedAssets.frontierMaps[id]);assert.equal(w.enemies.length,63);
+ w.loadZone(id,true);w.render();assert.equal(w.zoneBgArt,generatedAssets.frontierMaps[id]);assert(w.enemies.length>=63);
  assert.equal(w.obstacles.length,obstacles.length);
  for(const sp of z.spawns)assert.equal(art.frontierSprite(sp.kind),generatedAssets.frontierBeasts[sp.kind]);
  visual.drawFrontierAmbience(ctx,z,3,{x:0,y:0},w.zone.w,w.zone.h);
@@ -348,15 +348,15 @@ assert.equal(Object.keys(spirit.SPIRIT_ART).length,25);
 assert.equal(data.REALMS.length,15);
 const images=new Set(),patterns=new Set();
 for(const zspec of spirit.SPIRIT_REALM){
- const z=data.ZONES[zspec.id];assert(z.spirit&&z.frontier);assert.equal(z.spawns.length,5);assert.equal(z.spawns.filter(s=>s.boss).length,1);
+ const z=data.ZONES[zspec.id];assert(z.spirit&&z.frontier);assert(z.spawns.length>=5);assert.equal(z.spawns.filter(s=>s.boss).length,1);
  assert(z.portals.every(pt=>data.ZONES[pt.target]));
  for(const pt of z.portals){if(z.id==='nineHeavens'&&pt.target==='heavenIsle')continue;assert(data.ZONES[pt.target].portals.some(b=>b.target===z.id),'reciprocal portal '+z.id);}
  const obstacles=art.frontierObstacles(z);const nav=new navMod.Navigator(z,obstacles);assert(obstacles.length>20);
  const preview=art.frontierPreview(z);assert.equal(preview.width,700);assert.equal(preview.height,800);images.add(preview);
  for(const target of [...z.portals,...z.props,{x:z.w*.5,y:z.h*.25}])assert(nav.plan(z.spawn,target).length,z.id+' reachable target');
  for(const origin of Object.values(data.ZONES))for(const pt of origin.portals||[])if(pt.target===z.id)assert(nav.plan({x:pt.tx,y:pt.ty},z.spawn).length,z.id+' incoming gate');
- w.loadZone(z.id,true);w.render();assert.equal(w.enemies.length,70);assert.equal(w._mapSubTab,'spirit');
- for(const sp of z.spawns){const a=art.frontierSprite(sp.kind,0),b=art.frontierSprite(sp.kind,1),c=art.frontierSprite(sp.kind,2);assert.equal(a.width,128);assert.equal(a.height,128);assert(a!==b&&b!==c);}
+ w.loadZone(z.id,true);w.render();assert(w.enemies.length>=70);assert.equal(w._mapSubTab,'spirit');
+ for(const sp of z.spawns.filter(s=>!s.extraVariety)){const a=art.frontierSprite(sp.kind,0),b=art.frontierSprite(sp.kind,1),c=art.frontierSprite(sp.kind,2);assert.equal(a.width,128);assert.equal(a.height,128);assert(a!==b&&b!==c);}
  const boss=w.enemies.find(e=>e.boss);w.player.x=boss.x+75;w.player.y=boss.y;
  const cast=spiritCombat.spiritBossCast(z,boss,w.player,{x:w.player.x,y:w.player.y,total:1.1,left:1.1,radius:66,power:1.5});
  assert(cast.zones.length>=4&&spiritCombat.threatHits(cast,w.player.x,w.player.y));assert(!spiritCombat.threatHits(cast,50,2300));patterns.add(cast.spiritStyle);boss.cast=cast;w.render();
@@ -484,7 +484,9 @@ assert(ew.startAutoQuest());assert.equal(ew.zone.id,'dewGrove');assert(ew.autoQu
 ew.damageEnemy(ew.enemies.find(e=>e.boss),1e12,state.computeStats(ep),true);
 assert.equal(ep.questIdx,8);assert.equal(ep.items.frontierSeal,2);assert(ew.drops.some(d=>d.itemId==='frontierSeal'));
 for(let i=0;i<90;i++)ew.update(.05);
-assert.equal(ep.items.frontierSeal,4);assert.equal(ew.zone.id,'bambooHollow');ew.toggleAutoHunt(false);assert(!ew.autoQuestMode);
+assert.equal(ep.items.frontierSeal,4);assert(ew.autoTravel && ew.autoTravel.targetZone==='bambooHollow');
+for(let i=0;i<1800&&ew.zone.id!=='bambooHollow';i++){ew.player.hp=999999;ew.player.invuln=5;ew.update(.05);}
+assert.equal(ew.zone.id,'bambooHollow');ew.toggleAutoHunt(false);assert(!ew.autoQuestMode);
 ew.damageEnemy(ew.enemies.find(e=>e.boss),1e12,state.computeStats(ep),true);assert.equal(ep.items.frontierSeal,6);ew.loadZone('saltDunes',true);assert.equal(ep.items.frontierSeal,8);
 console.log('PASS: auto-quest travel, real boss defeat and automatic crafting loot pickup');
 

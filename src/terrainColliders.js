@@ -44,7 +44,7 @@ const peak=[
 const MASKS={village,pine,peak};
 
 export function tiledTerrainObstacles(zone){
- const grid=zone.w>=2600?4:3,overlap=80,tw=Math.ceil(zone.w/grid),th=Math.ceil((zone.h+overlap*(grid-1))/grid),sx=tw/864,sy=th/1152;
+ const grid=zone.w>=2600?4:3,overlap=zone.w>2940?Math.round(80*(zone.w/2940)):80,tw=Math.ceil(zone.w/grid),th=Math.ceil((zone.h+overlap*(grid-1))/grid),sx=tw/864,sy=th/1152;
  const source=MASKS[zone.baseMap]||pine,out=[];
  // Circles around service points cannot cover the interaction point. Do not erase
  // water/buildings just because a monster spawns nearby: spawns are resolved instead.

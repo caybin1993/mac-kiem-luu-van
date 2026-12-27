@@ -1,3 +1,4 @@
+import {freshDaily,ensureDailyProgress,trackDailyProgress} from './dailyProgress.js';
 import { normalizeDepth, depthBonuses, ADVANCED_RECIPES, useDepthItem } from './cultivationDepth.js';
 import { createChronicleState, normalizeChronicle } from './chronicle.js';
 import { createInheritanceState, normalizeInheritance, lineageBonus } from './inheritance.js';
@@ -25,8 +26,139 @@ import { normalizeWeaponEvolution } from './weaponLevels.js';
 import { normalizeSect, getSectStatBonus } from './sect.js';
 import { createEmptySlotMap, normalizeSlotEnhance, getEnhanceStatMult, getEnhanceMilestoneBonus, attemptEnhanceGear } from './enhanceSystem.js';
 
+export const MAX_CHARACTER_SLOTS = 4;
 const SAVE_KEY = 'vbvd_portrait_save_v1';
 const TEST_KEY = 'vbvd_portrait_admin_test_v1';
+
+function rosterStorageKey(uid = null) {
+  if (isAdminPanelAllowed()) return `${TEST_KEY}/roster`;
+  return uid ? `${SAVE_KEY}/account/${uid}/roster` : `${SAVE_KEY}/roster`;
+}
+function activeKeyFor(uid = null) {
+  if (isAdminPanelAllowed()) return TEST_KEY;
+  return uid ? `${SAVE_KEY}/account/${uid}` : SAVE_KEY;
+}
+function readRosterRaw(uid = null) {
+  try {
+    const raw = localStorage.getItem(rosterStorageKey(uid));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.slots)) {
+        const slots = Array.from({ length: MAX_CHARACTER_SLOTS }, (_, i) => parsed.slots[i] || null);
+        const activeSlot = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number(parsed.activeSlot) || 0));
+        return { activeSlot, slots };
+      }
+    }
+  } catch {}
+  return null;
+}
+function writeRosterRaw(roster, uid = null) {
+  try {
+    const slots = Array.from({ length: MAX_CHARACTER_SLOTS }, (_, i) => roster?.slots?.[i] || null);
+    const activeSlot = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number(roster?.activeSlot) || 0));
+    localStorage.setItem(rosterStorageKey(uid), JSON.stringify({ activeSlot, slots }));
+  } catch {}
+}
+export function listCharacterSlots(uid = null) {
+  const existing = readRosterRaw(uid);
+  if (existing) {
+    return {
+      activeSlot: existing.activeSlot,
+      slots: existing.slots.map((s) => (s ? normalizeLoadedProfile(JSON.parse(JSON.stringify(s))) : null))
+    };
+  }
+  // Auto-migrate legacy single save seamlessly into slot 0
+  let legacy = null;
+  try {
+    const raw = isAdminPanelAllowed()
+      ? (localStorage.getItem(TEST_KEY) || localStorage.getItem(SAVE_KEY))
+      : uid
+        ? (localStorage.getItem(`${SAVE_KEY}/account/${uid}`) || (() => {
+            const g = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+            return g?.cloudOwnerUid === uid ? JSON.stringify(g) : null;
+          })())
+        : localStorage.getItem(SAVE_KEY);
+    if (raw) legacy = normalizeLoadedProfile(JSON.parse(raw));
+  } catch {}
+  const slots = Array.from({ length: MAX_CHARACTER_SLOTS }, (_, i) => (i === 0 ? legacy : null));
+  if (legacy) {
+    legacy.slotIndex = 0;
+    writeRosterRaw({ activeSlot: 0, slots }, uid);
+  }
+  return { activeSlot: 0, slots };
+}
+export function getActiveCharacterSlot(uid = null) {
+  return listCharacterSlots(uid).activeSlot;
+}
+export function saveCharacterToSlot(profile, slotIdx, uid = null) {
+  if (!profile || profile._studioSandbox === true) return profile;
+  const idx = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number(slotIdx) || 0));
+  const owner = uid || profile.cloudOwnerUid || null;
+  const roster = listCharacterSlots(owner);
+  profile.slotIndex = idx;
+  profile.lastSeenAt = Date.now();
+  roster.activeSlot = idx;
+  roster.slots[idx] = profile;
+  writeRosterRaw(roster, owner);
+  try {
+    const serialized = JSON.stringify(profile);
+    localStorage.setItem(activeKeyFor(owner), serialized);
+    if (!isAdminPanelAllowed() && owner) localStorage.setItem(SAVE_KEY, serialized);
+  } catch {}
+  return profile;
+}
+export function selectCharacterSlot(slotIdx, uid = null) {
+  const idx = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number(slotIdx) || 0));
+  const roster = listCharacterSlots(uid);
+  const chosen = roster.slots[idx];
+  if (!chosen) return null;
+  roster.activeSlot = idx;
+  chosen.slotIndex = idx;
+  writeRosterRaw(roster, uid);
+  try {
+    const serialized = JSON.stringify(chosen);
+    localStorage.setItem(activeKeyFor(uid), serialized);
+    if (!isAdminPanelAllowed() && uid) localStorage.setItem(SAVE_KEY, serialized);
+  } catch {}
+  return chosen;
+}
+export function deleteCharacterSlot(slotIdx, uid = null) {
+  const idx = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number(slotIdx) || 0));
+  const roster = listCharacterSlots(uid);
+  roster.slots[idx] = null;
+  const nextIdx = roster.slots.findIndex(Boolean);
+  roster.activeSlot = nextIdx >= 0 ? nextIdx : 0;
+  writeRosterRaw(roster, uid);
+  try {
+    if (nextIdx >= 0) {
+      const serialized = JSON.stringify(roster.slots[nextIdx]);
+      localStorage.setItem(activeKeyFor(uid), serialized);
+      if (!isAdminPanelAllowed() && uid) localStorage.setItem(SAVE_KEY, serialized);
+    } else {
+      localStorage.removeItem(activeKeyFor(uid));
+      if (!isAdminPanelAllowed()) localStorage.removeItem(SAVE_KEY);
+    }
+  } catch {}
+  return roster;
+}
+export function hydrateAccountRoster(uid, cloudSlots, fallbackProfile = null) {
+  if (!uid) return listCharacterSlots(null);
+  const local = listCharacterSlots(uid);
+  const slots = Array.from({ length: MAX_CHARACTER_SLOTS }, (_, i) => {
+    const remote = Array.isArray(cloudSlots) ? cloudSlots[i] : null;
+    const loc = local.slots[i];
+    if (remote && loc && (Number(loc.lastSeenAt) || 0) > (Number(remote.lastSeenAt) || 0)) return loc;
+    if (remote) return normalizeLoadedProfile({ ...remote, cloudOwnerUid: uid, slotIndex: i });
+    return loc || null;
+  });
+  if (!slots.some(Boolean) && fallbackProfile) {
+    slots[0] = normalizeLoadedProfile({ ...fallbackProfile, cloudOwnerUid: uid, slotIndex: 0 });
+  }
+  const activeSlot = slots[local.activeSlot] ? local.activeSlot : Math.max(0, slots.findIndex(Boolean));
+  const next = { activeSlot, slots };
+  writeRosterRaw(next, uid);
+  return next;
+}
 // Local development only. Never route Admin Test writes to the original save.
 export function canUseAdminTest(loc=globalThis.location){
   return !!loc&&['127.0.0.1','localhost','[::1]','::1'].includes(loc.hostname);
@@ -137,6 +269,7 @@ export function createDefaultProfile(custom = {}) {
   return {
     name: custom.name || 'Lăng Nhược Khê',
     gender: custom.gender || 'female',
+    characterId: custom.characterId || (custom.gender === 'male' ? 'nam' : 'nu'),
     hat: custom.hat || 'bamboo',
     robe: custom.robe || 'jade',
     weaponId: starterWeapon,
@@ -211,7 +344,7 @@ export function createDefaultProfile(custom = {}) {
     },
     towerFloor: 1,
     unlockedMaps: ['village', 'pine'],
-    dailies: { dayKey: new Date().toISOString().slice(0, 10), progress: { kills: 0, skills: 0, dashes: 0, herbs: 0, tower: 0 }, claimed: [] },
+    dailies: freshDaily(),
     checkin: { count: 0, streak: 0, lastDay: '', claimedDays: [] },
     onlineGift: { day: new Date().toISOString().slice(0, 10), seconds: 0, claimed: [] },
     redeemedCodes: [],
@@ -294,10 +427,7 @@ export function normalizeLoadedProfile(p) {
     if (!p.unlockedMaps) p.unlockedMaps = ['village', 'pine'];
     if(!p.beastKills)p.beastKills={};
     if (p.zoneId === 'peak') p.zoneId = 'dragon';
-    const today = new Date().toISOString().slice(0, 10);
-    if (!p.dailies || p.dailies.dayKey !== today) {
-      p.dailies = { dayKey: today, progress: { kills: 0, skills: 0, dashes: 0, herbs: 0, tower: 0 }, claimed: [] };
-    }
+    ensureDailyProgress(p);
     if (!p.checkin) p.checkin = { count: 0, lastDay: '' };
     if (p.items.iron === undefined) p.items.iron = 2;
     if (p.items.sand === undefined) p.items.sand = 2;
@@ -330,11 +460,22 @@ export function loadAccountLocalProfile(uid) {
 }
 
 export function saveProfile(profile) {
+  if (profile?._studioSandbox === true) return;
   try {
     profile.lastSeenAt = Date.now();
-    const serialized=JSON.stringify(profile);
-    if(!isAdminPanelAllowed()&&profile.cloudOwnerUid)localStorage.setItem(SAVE_KEY+"/account/"+profile.cloudOwnerUid,serialized);
-    localStorage.setItem(isAdminPanelAllowed()?TEST_KEY:SAVE_KEY, serialized);
+    const owner = !isAdminPanelAllowed() ? (profile.cloudOwnerUid || null) : null;
+    const serialized = JSON.stringify(profile);
+    if (!isAdminPanelAllowed() && profile.cloudOwnerUid) localStorage.setItem(SAVE_KEY + '/account/' + profile.cloudOwnerUid, serialized);
+    localStorage.setItem(isAdminPanelAllowed() ? TEST_KEY : SAVE_KEY, serialized);
+    // Keep multi-character roster synced with active character progress
+    const roster = readRosterRaw(owner);
+    if (roster) {
+      const idx = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number.isInteger(profile.slotIndex) ? profile.slotIndex : roster.activeSlot));
+      profile.slotIndex = idx;
+      roster.activeSlot = idx;
+      roster.slots[idx] = profile;
+      writeRosterRaw(roster, owner);
+    }
   } catch {
     // Ignore storage quota errors
   }
@@ -906,16 +1047,17 @@ export function upgradeWing(profile, wingId) {
 }
 
 export function trackDaily(profile, statKey, amount = 1) {
-  if (!profile.dailies) return;
-  profile.dailies.progress[statKey] = (profile.dailies.progress[statKey] || 0) + amount;
+  trackDailyProgress(profile,statKey,amount);
 }
 
 export function claimDailyTask(profile, taskId) {
+  ensureDailyProgress(profile);
   const task = DAILY_TASKS.find((t) => t.id === taskId);
   if (!task) return { ok: false, msg: 'Không tìm thấy nhiệm vụ' };
   if (profile.dailies.claimed.includes(taskId)) return { ok: false, msg: 'Đã nhận thưởng hôm nay' };
   if ((profile.dailies.progress[task.stat] || 0) < task.goal) return { ok: false, msg: 'Chưa hoàn thành mục tiêu' };
   profile.dailies.claimed.push(taskId);
+  profile.questTotals.dailyClaimed = (Number(profile.questTotals.dailyClaimed)||0)+1;
   profile.jade += task.rewardJade;
   profile.xp += task.rewardXp;
   if (task.rewardIron) profile.items.iron = (profile.items.iron || 0) + task.rewardIron;
@@ -1017,12 +1159,13 @@ export function useBagConsumable(profile, itemId, world) {
   const st = computeStats(profile);
 
   const depthResult=useDepthItem(profile,itemId,world,st);if(depthResult)return depthResult;
-  if (itemId === 'hpPot') {
+  if (itemId === 'hpPot' || itemId === 'hpPotMid') {
     if (world && world.player) {
-      const heal = Math.round(st.maxHp * 0.35);
+      const heal = Math.min(Math.max(0,st.maxHp-world.player.hp),Math.round(st.maxHp * (itemId==='hpPotMid'?0.55:0.35)));
+      if(heal<=0)return {ok:false,msg:'Sinh Lực đã đầy!'};
       world.player.hp = Math.min(st.maxHp, world.player.hp + heal);
-      profile.items.hpPot -= 1;
-      return { ok: true, msg: `Dùng Hồi Xuân Đan: hồi +${heal} Sinh Lực!` };
+      profile.items[itemId] -= 1;
+      return { ok: true, msg: `Dùng ${itemId==='hpPotMid'?'Trung Hoàn Đan':'Hồi Xuân Đan'}: hồi +${heal} Sinh Lực!` };
     }
   } else if (itemId === 'mpPot') {
     if (world && world.player) {

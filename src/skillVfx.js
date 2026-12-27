@@ -1,4 +1,5 @@
 /* Original effects for the 13 weapon schools. Rendering only: the existing combat rules remain authoritative. */
+import { drawGrandSkillVfx } from './grandSkillVfx.js';
 import { drawMythicVfx, drawMythicImpacts } from './mythicVfx.js';
 import { drawRealisticFlame, drawRealisticIceCrystal, drawRealisticFlameBurst, drawRealisticIceBurst, drawRealisticLightning, drawRealisticSwordQi, drawRealisticBloodSlash, drawRealisticWindVortex, drawRealisticSpiritBurst, drawRealisticInkSeal } from './elementalVfxArt.js';
 const TAU=Math.PI*2;
@@ -107,14 +108,17 @@ export function enqueueSkillVfx(world,fx){
     }
   }
   if(active.length>=10){const i=world.effects.findIndex(e=>kinds.has(e.type));if(i>=0)world.effects.splice(i,1);}
+  fx.grandReduced=world.effects.filter(e=>kinds.has(e.type)&&!e.grandReduced).length>=3;
   world.effects.push(fx);
 }
-export function skillVfxForCast(world,weapon,skill,slot,target,angle){
+export function skillVfxForCast(world,weapon,skill,slot,target,angle,aimed=null){
   const sx=world.player.x,sy=world.player.y;
-  const tx=target?target.x:sx+Math.cos(angle)*Math.min(skill.radius||100,110);
-  const ty=target?target.y:sy+Math.sin(angle)*Math.min(skill.radius||100,110);
-  const useSelf=skill.type==='heal'||(skill.type==='aoe'&&slot!==3);
-  return makeSkillVfx({weapon:weapon.id,skill,slot,sourceX:sx,sourceY:sy,x:useSelf?sx:tx,y:useSelf?sy:ty,angle,seed:Math.floor(world.time*911)+slot*83+17});
+  const tx=target?target.x:sx+Math.cos(angle)*70;
+  const ty=target?target.y:sy+Math.sin(angle)*70;
+  const useSelf=skill.type==='heal'||(skill.type==='aoe'&&slot!==3&&!aimed);
+  // A manually placed legacy slash strikes at the point shown by the reticle.
+  const remoteSlash=aimed&&skill.type==='cone';
+  return makeSkillVfx({weapon:weapon.id,skill,slot,sourceX:remoteSlash?tx-Math.cos(angle)*Math.min(45,skill.radius*.45):sx,sourceY:remoteSlash?ty-Math.sin(angle)*Math.min(45,skill.radius*.45):sy,x:useSelf?sx:tx,y:useSelf?sy:ty,angle,seed:Math.floor(world.time*911)+slot*83+17});
 }
 function sigil(g,fx,t){
   const {style:s,form,slot}=fx;
@@ -269,10 +273,11 @@ function guard(g,fx,t){
 export function drawSkillVfx(g,fx,layer='front'){
   if(!fx.style)return;const t=clamp(1-fx.life/fx.maxLife),f=fade(t);if(f<.01)return;
   g.save();g.lineCap='round';g.lineJoin='round';
-  if(layer==='ground'){if(fx.legend)legendGround(g,fx,t);else sigil(g,fx,t);g.restore();return;}
+  if(layer==='ground'){drawGrandSkillVfx(g,fx,t,'ground');if(fx.legend)legendGround(g,fx,t);else sigil(g,fx,t);g.restore();return;}
   // Restrained additive light on the bright spell layer; no full-screen flashing.
   g.globalCompositeOperation='lighter';
   const s=fx.style;
+  drawGrandSkillVfx(g,fx,t,'front');
   if(fx.legend){
     // Keep the school's elemental signature behind the actual spirit, not over its silhouette.
     if(t<.23){const q=t/.23;radial(g,fx.sourceX,fx.sourceY-16,34+40*q,s.color,(1-q)*.24);}
