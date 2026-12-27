@@ -105,8 +105,8 @@ export async function joinMobRoom(roomId, { onEnemyUpdate, onBossDrop } = {}) {
   return true;
 }
 
-// Đồng bộ HP / vị trí / trạng thái chết & hồi sinh của quái vật trong map
-export function syncEnemyState(enemy, { force = false } = {}) {
+// Đồng bộ HP / vị trí / hướng / trạng thái tấn công & chết/hồi sinh của quái vật trong map
+export function syncEnemyState(enemy, { force = false, targetX = null, targetY = null, atk = false } = {}) {
   if (!_roomId || !_sdk || !_myUid || !enemy || enemy.id == null) return false;
   const now = Date.now();
   const key = String(enemy.id);
@@ -115,15 +115,22 @@ export function syncEnemyState(enemy, { force = false } = {}) {
 
   _lastEnemySend.set(key, now);
   const enemyRef = _sdk.rtdbMod.ref(_sdk.db, `rooms/${_roomId}/enemies/${key}`);
-  _sdk.rtdbMod.set(enemyRef, {
+  const payload = {
     hp: Math.max(0, Math.round(enemy.hp || 0)),
     maxHp: Math.max(1, Math.round(enemy.maxHp || 1)),
     dead: Boolean(enemy.dead),
     x: Math.round(enemy.x || 0),
     y: Math.round(enemy.y || 0),
+    f: (enemy.facing || 1) >= 0 ? 1 : -1,
     by: _myUid,
     at: now
-  }).catch(() => {});
+  };
+  if (Number.isFinite(targetX) && Number.isFinite(targetY)) {
+    payload.tx = Math.round(targetX);
+    payload.ty = Math.round(targetY);
+  }
+  if (atk) payload.atk = 1;
+  _sdk.rtdbMod.set(enemyRef, payload).catch(() => {});
   return true;
 }
 

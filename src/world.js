@@ -767,6 +767,34 @@ export class GameWorld {
       e.hp = Math.max(0, Math.round(data.hp));
       e.hitFlash = 0.14;
     }
+    if (Number.isFinite(data.x) && Number.isFinite(data.y) && !this.trial && !this.arenaMatch) {
+      const myDist = Math.hypot(this.player.x - e.x, this.player.y - e.y);
+      const syncDist = Math.hypot(data.x - e.x, data.y - e.y);
+      // Nếu quái đang không áp sát bản thân mình -> đồng bộ mượt vị trí & hướng quái theo người chơi đang đánh
+      if (myDist > 120 && syncDist > 6) {
+        const pull = syncDist > 180 ? 1 : 0.45;
+        e.x += (data.x - e.x) * pull;
+        e.y += (data.y - e.y) * pull;
+        e.moving = true;
+        e.walkAnim = (e.walkAnim || 0) + 0.25;
+      }
+      if (data.f === 1 || data.f === -1) e.facing = data.f;
+      if (data.tx != null && data.ty != null) {
+        e._remoteAggro = { uid: data.by, x: Number(data.tx), y: Number(data.ty), until: Date.now() + 2000 };
+      }
+      if (data.atk) {
+        e.attackAnim = 0.28;
+        const tx = Number.isFinite(data.tx) ? Number(data.tx) : e.x + (e.facing || 1) * 38;
+        const ty = Number.isFinite(data.ty) ? Number(data.ty) : e.y;
+        const color = e.boss ? '#ff9d55' : '#ffcc8d';
+        if (e.role === 'ranged') {
+          this.effects.push({ type: 'monsterRay', x: e.x, y: e.y - 10, tx, ty, color: '#ffbb7d', life: 0.34, maxLife: 0.34 });
+        } else {
+          this.effects.push({ type: 'impact', x: tx, y: ty, color, radius: e.boss ? 56 : 28, life: 0.34, maxLife: 0.34 });
+        }
+        this.spawnBurstShards(tx, ty, color, e.boss ? 8 : 4);
+      }
+    }
   }
 
   // Nhận chia thưởng EXP + Nguyên Bảo + nguyên liệu khi đồng đội cùng Tổ Đội hạ Boss
@@ -1568,7 +1596,7 @@ export class GameWorld {
 
     this.player.atkTimer = st.weapon.atkCd;
     this.player.atkAnim = 1;
-    this.player._lastAtkAt = Date.now();
+    this.player._lastAtkAt = Math.max(Date.now(), (this.player._lastAtkAt || 0) + 1);
     this.player._lastAtkColor = st.weapon?.color || '#79e8ff';
     sound.playWeaponAttack(st.weapon.id, 1.05);
 
@@ -1655,7 +1683,7 @@ export class GameWorld {
     this.player.mp -= skill.mp;
     this.skillCooldowns[skill.id] = Number((skill.cd * st.cdMult).toFixed(2));
     this.player.atkAnim = 1;
-    this.player._lastAtkAt = Date.now();
+    this.player._lastAtkAt = Math.max(Date.now(), (this.player._lastAtkAt || 0) + 1);
     this.player._lastAtkColor = st.weapon?.color || '#79e8ff';
     this.effects.push({type:'impact',x:this.player.x,y:this.player.y-8,color:skill.color,radius:slotIdx===3?75:42,life:.48,maxLife:.48});
     trackDaily(this.profile, 'skills', 1);
@@ -1971,7 +1999,7 @@ export class GameWorld {
     );
 
     if (e.hp > 0 && !this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
-      syncEnemyState(e, { force: false });
+      syncEnemyState(e, { force: false, targetX: this.player.x, targetY: this.player.y });
     }
     if (e.hp <= 0) {
       e.hp = 0;
@@ -2674,10 +2702,67 @@ export class GameWorld {
               if(st.chillOnHit)e.slowTimer=Math.max(e.slowTimer,2);
             }
           }
+          if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
+            syncEnemyState(e, { force: true, targetX: a.x, targetY: a.y, atk: true });
+          }
         }
         return;
       }
-      if(d<(role?.aggro||(e.boss?295:185))){
+      // Tìm mục tiêu gần nhất trong tầm aggro gồm bản thân VÀ người chơi khác online cùng map
+      // (để người khác nhìn thấy quái đuổi và tấn công đồng đội / người lạ!)
+      const aggroRange = role?.aggro || (e.boss ? 295 : 185);
+      let remoteTarget = null;
+      let remoteDist = Infinity;
+      if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
+        const remotes = [];
+        if (Array.isArray(this.rtdbPositions)) {
+          for (const r of this.rtdbPositions) {
+            if (r && Number.isFinite(r.x) && Number.isFinite(r.y)) remotes.push({ x: r.x, y: r.y, uid: r.uid });
+          }
+        }
+        if (remotes.length === 0 && Array.isArray(this.otherPlayers)) {
+          for (const op of this.otherPlayers) {
+            if (op && Number.isFinite(op.x) && Number.isFinite(op.y)) remotes.push({ x: op._rx ?? op.x, y: op._ry ?? op.y, uid: op.uid });
+          }
+        }
+        for (const r of remotes) {
+          const rd = Math.hypot(r.x - e.x, r.y - e.y);
+          if (rd < aggroRange && rd < remoteDist) {
+            remoteDist = rd;
+            remoteTarget = r;
+          }
+        }
+        if (!remoteTarget && e._remoteAggro && e._remoteAggro.until > Date.now()) {
+          const ad = Math.hypot(e._remoteAggro.x - e.x, e._remoteAggro.y - e.y);
+          if (ad < aggroRange * 1.15) {
+            remoteTarget = e._remoteAggro;
+            remoteDist = ad;
+          }
+        }
+      }
+      const chaseRemote = Boolean(remoteTarget && remoteDist < d && remoteDist < aggroRange);
+      if (chaseRemote) {
+        const castRange = role?.range || (e.boss ? 102 : 43);
+        const spd = (role ? role.speed * (e.phase === 2 ? 1.22 : 1) : e.boss ? (e.phase === 2 ? 91 : 72) : 84) * (e.slowTimer > 0 ? 0.45 : 1);
+        e.facing = remoteTarget.x >= e.x ? 1 : -1;
+        if (remoteDist > castRange) {
+          e.x += (remoteTarget.x - e.x) / remoteDist * spd * dt;
+          e.y += (remoteTarget.y - e.y) / remoteDist * spd * dt;
+          e.moving = true;
+          this.resolveObstacleCollision(e, e.boss ? 22 : 14);
+        } else if (e.atkCd <= 0) {
+          // Hoạt ảnh quái tấn công người chơi khác (chỉ hiển thị, không gây sát thương lên bản thân mình)
+          e.attackAnim = 0.28;
+          e.atkCd = role ? role.cd * (e.phase === 2 ? 0.72 : 1) : e.boss ? (e.phase === 2 ? 1.15 : 1.65) : 1.05;
+          const color = e.boss ? '#ff9d55' : '#ffcc8d';
+          if (e.role === 'ranged') {
+            this.effects.push({ type: 'monsterRay', x: e.x, y: e.y - 10, tx: remoteTarget.x, ty: remoteTarget.y, color: '#ffbb7d', life: 0.34, maxLife: 0.34 });
+          } else {
+            this.effects.push({ type: 'impact', x: remoteTarget.x, y: remoteTarget.y, color, radius: e.boss ? 56 : 28, life: 0.34, maxLife: 0.34 });
+          }
+          this.spawnBurstShards(remoteTarget.x, remoteTarget.y, color, e.boss ? 7 : 4);
+        }
+      } else if(d<aggroRange){
         const castRange=role?.range||(e.boss?102:43);
         const spd=(role?role.speed*(e.phase===2?1.22:1):e.boss?(e.phase===2?91:72):84)*(e.slowTimer>0?.45:1);
         e.facing=this.player.x>=e.x?1:-1;
@@ -3265,21 +3350,24 @@ export class GameWorld {
           fsRef._ry = drawY;
         }
         // Khi phát hiện người chơi khác vừa tung chiêu/đánh thường -> phát VFX thật ngay tại màn hình mình
+        // QUAN TRỌNG: đọc từ op._rtdb trước (nơi rtdbPositions.js gắn _fx*), fallback về op.* khi chạy Firestore
         this._remoteLastAtk ??= new Map();
-        const atkTs = op._fxAt || op.lastAttackAt || 0;
+        const fxSrc = op._rtdb || {};
+        const atkTs = fxSrc._fxAt || op.lastAttackAt || 0;
         const prevAtkTs = this._remoteLastAtk.get(op.uid) || 0;
-        if (atkTs > prevAtkTs && atkTs > nowMs - 4000) {
+        const isFreshFx = prevAtkTs > 0 ? atkTs > prevAtkTs : (atkTs > nowMs - 8000);
+        if (atkTs > prevAtkTs && isFreshFx) {
           this._remoteLastAtk.set(op.uid, atkTs);
-          const col = op._fxColor || op.atkColor || '#79e8ff';
-          const ang = Number.isFinite(op._fxAngle) ? op._fxAngle
+          const col = fxSrc._fxColor || op.atkColor || '#79e8ff';
+          const ang = Number.isFinite(fxSrc._fxAngle) ? fxSrc._fxAngle
             : Number.isFinite(op.lastAtkAngle) ? op.lastAtkAngle
             : (facing >= 0 ? 0 : Math.PI);
-          const kind = op._fxKind || op.lastAtkKind || 'basic';
-          const sName = op._fxName || op.lastSkillName || '';
-          const sRad = op._fxRadius || op.lastSkillRadius || 72;
-          const sWepId = op._fxWeapon || op.weaponId || 'sword';
-          const sSlot = Number.isFinite(op._fxSlot) ? op._fxSlot : (Number.isFinite(op.lastSkillSlot) ? op.lastSkillSlot : 0);
-          const sSkillId = op._fxSkillId || op.lastSkillId || '';
+          const kind = fxSrc._fxKind || op.lastAtkKind || 'basic';
+          const sName = fxSrc._fxName || op.lastSkillName || '';
+          const sRad = fxSrc._fxRadius || op.lastSkillRadius || 72;
+          const sWepId = fxSrc._fxWeapon || op.weaponId || 'sword';
+          const sSlot = Number.isFinite(fxSrc._fxSlot) ? fxSrc._fxSlot : (Number.isFinite(op.lastSkillSlot) ? op.lastSkillSlot : 0);
+          const sSkillId = fxSrc._fxSkillId || op.lastSkillId || '';
           if (kind === 'skill') {
             // Phát ĐÚNG VFX chiêu thức gốc (gồm cả 8/8 Gemini VFX flipbook) ở vị trí người chơi khác
             const wDef = WEAPONS[sWepId] || WEAPONS.sword;
@@ -3292,7 +3380,7 @@ export class GameWorld {
             };
             try {
               const fakeTarget = { x: drawX + Math.cos(ang) * Math.min(110, sRad * 0.7), y: drawY + Math.sin(ang) * Math.min(110, sRad * 0.7) };
-              const fakeCaster = { player: { x: drawX, y: drawY }, time: this.time };
+              const fakeCaster = { player: { x: drawX, y: drawY, facing, dirMode }, zone: this.zone, time: this.time };
               enqueueSkillVfx(this, skillVfxForCast(fakeCaster, wDef, skDef, sSlot, fakeTarget, ang));
             } catch {}
             this.effects.push({
@@ -3317,7 +3405,7 @@ export class GameWorld {
             if (attacking) {
               const pulse = (Math.sin(this.time * 14) + 1) * 0.5;
               ctx.save();
-              ctx.strokeStyle = op.atkColor || '#79e8ff';
+              ctx.strokeStyle = fxSrc._fxColor || op.atkColor || '#79e8ff';
               ctx.lineWidth = 2.2;
               ctx.globalAlpha = 0.45 + pulse * 0.45;
               ctx.beginPath();

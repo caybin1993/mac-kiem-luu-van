@@ -26,6 +26,8 @@ let _unsubs = [];
 // Bảng trạng thái người chơi khác trong phòng hiện tại:
 // playerId -> { id, x, y, targetX, targetY, vx, vy, dir, anim, walkPhase, updatedAt, fx }
 const _remotes = new Map();
+// Bộ đệm tạm khi sự kiện fx đến trước gói positions (tránh rơi mất chiêu đầu tiên)
+const _pendingFx = new Map();
 
 // Bộ nhớ đệm lần gửi cuối cùng để tránh gửi lại dữ liệu trùng lặp
 let _lastSendAt = 0;
@@ -93,6 +95,8 @@ function upsertRemote(playerId, data) {
   const existing = _remotes.get(playerId);
   if (!existing) {
     // Mới vào map: gán thẳng tọa độ đích để tránh nhân vật trượt từ (0, 0)
+    const pending = _pendingFx.get(playerId) || null;
+    if (pending) _pendingFx.delete(playerId);
     _remotes.set(playerId, {
       id: playerId,
       x: tx,
@@ -105,7 +109,7 @@ function upsertRemote(playerId, data) {
       anim,
       walkPhase: 0,
       updatedAt: now,
-      fx: null
+      fx: pending
     });
     return;
   }
@@ -139,9 +143,7 @@ function upsertRemote(playerId, data) {
 // Hàm nội bộ: nhận sự kiện tung chiêu tức thời qua WebSocket RTDB
 function upsertRemoteFx(playerId, data) {
   if (!playerId || playerId === _currentPlayerId || !data) return;
-  const r = _remotes.get(playerId);
-  if (!r) return;
-  r.fx = {
+  const fx = {
     at: Number(data.at) || Date.now(),
     color: typeof data.c === 'string' ? data.c : '#79e8ff',
     angle: Number.isFinite(data.a) ? data.a : 0,
@@ -152,6 +154,12 @@ function upsertRemoteFx(playerId, data) {
     slotIdx: Number.isFinite(data.s) ? data.s : 0,
     skillId: typeof data.sk === 'string' ? data.sk : ''
   };
+  const r = _remotes.get(playerId);
+  if (!r) {
+    _pendingFx.set(playerId, fx);
+    return;
+  }
+  r.fx = fx;
 }
 
 // Dọn dẹp toàn bộ listener và xóa vị trí của bản thân khi rời phòng / đổi map / đăng xuất
@@ -172,6 +180,7 @@ export async function leaveRoom() {
   _lastSendAt = 0;
   _lastSentFxAt = 0;
   _remotes.clear();
+  _pendingFx.clear();
 
   if (_rtdbSdk) {
     if (oldMyRef) try { await _rtdbSdk.rtdbMod.remove(oldMyRef); } catch {}
@@ -214,7 +223,10 @@ export async function joinRoom(roomId, initialPos = null) {
     upsertRemote(snap.key, snap.val());
   });
   const unsubRem = onChildRemoved(_roomPosRef, (snap) => {
-    if (snap.key) _remotes.delete(snap.key);
+    if (snap.key) {
+      _remotes.delete(snap.key);
+      _pendingFx.delete(snap.key);
+    }
   });
   // Lắng nghe sự kiện tung chiêu tức thời (tách khỏi gói vị trí để positions luôn gọn nhẹ)
   const unsubFxAdd = onChildAdded(_roomFxRef, (snap) => {
