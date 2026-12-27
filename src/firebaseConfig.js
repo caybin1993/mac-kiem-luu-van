@@ -13,7 +13,10 @@ export const FIREBASE_CONFIG = {
 };
 
 let localOfflineMode=false;
-export function isLocalOfflineMode(){return localOfflineMode;}
+let guestOfflineMode=false;
+export function isLocalOfflineMode(){return localOfflineMode||guestOfflineMode;}
+// Guest is explicitly offline, even on a hosted frontend. This never grants admin rights.
+export function enterGuestOfflineMode(){guestOfflineMode=true;}
 // In-memory only; refresh returns to normal online mode. Never enable on production.
 export function enterLocalOfflineMode(loc=globalThis.location){
   if(!loc||!['localhost','127.0.0.1','[::1]','::1'].includes(loc.hostname))return false;
@@ -21,7 +24,7 @@ export function enterLocalOfflineMode(loc=globalThis.location){
 }
 
 export function isFirebaseConfigured() {
-  if(localOfflineMode)return false;
+  if(isLocalOfflineMode())return false;
   return Boolean(
     FIREBASE_CONFIG.apiKey &&
     FIREBASE_CONFIG.projectId &&
@@ -32,7 +35,7 @@ export function isFirebaseConfigured() {
 
 // Kiểm tra đã cấu hình URL Firebase Realtime Database (RTDB) hay chưa
 export function isRtdbConfigured() {
-  if(localOfflineMode)return false;
+  if(isLocalOfflineMode())return false;
   const url = String(FIREBASE_CONFIG.databaseURL || '').trim();
   return /^https:\/\/.+\.(firebaseio\.com|firebasedatabase\.app)\/?$/i.test(url);
 }

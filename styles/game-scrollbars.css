@@ -1,0 +1,64 @@
+/* Shared in-game scrollbars — antique bronze, ink and jade.
+   Native scrolling remains intact (wheel, touch, keyboard, drag). */
+@media (forced-colors: none) {
+  #phone-shell #game-screen,
+  #phone-shell #game-screen * {
+    scrollbar-width: thin;
+    scrollbar-color: #78ad95 #112523;
+  }
+  @supports selector(::-webkit-scrollbar) {
+    /* Chromium/Safari: use pixel-bevel thumb instead of the native white rail. */
+    #phone-shell #game-screen,
+    #phone-shell #game-screen * {
+      scrollbar-width: auto !important;
+      scrollbar-color: auto !important;
+    }
+    #phone-shell #game-screen::-webkit-scrollbar,
+    #phone-shell #game-screen *::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+      background-color: #102022;
+    }
+    #phone-shell #game-screen::-webkit-scrollbar-track,
+    #phone-shell #game-screen *::-webkit-scrollbar-track {
+      background: #122523;
+      border: 1px solid #5e5137;
+      box-shadow: inset 0 0 0 1px #0c191a;
+      border-radius: 0;
+    }
+    #phone-shell #game-screen::-webkit-scrollbar-thumb,
+    #phone-shell #game-screen *::-webkit-scrollbar-thumb {
+      background: linear-gradient(90deg,#335b4d 0 25%,#79b39a 25% 75%,#3e6b58 75%);
+      border: 1px solid #c5a66d;
+      border-radius: 1px;
+      box-shadow: inset 0 0 0 1px #2b5145;
+      min-height: 24px;
+      min-width: 24px;
+    }
+    #phone-shell #game-screen::-webkit-scrollbar-thumb:horizontal,
+    #phone-shell #game-screen *::-webkit-scrollbar-thumb:horizontal {
+      background: linear-gradient(180deg,#335b4d 0 25%,#79b39a 25% 75%,#3e6b58 75%);
+    }
+    #phone-shell #game-screen::-webkit-scrollbar-thumb:hover,
+    #phone-shell #game-screen *::-webkit-scrollbar-thumb:hover {
+      background: #a4d5ad;
+      border-color: #ecd297;
+    }
+    #phone-shell #game-screen::-webkit-scrollbar-thumb:active,
+    #phone-shell #game-screen *::-webkit-scrollbar-thumb:active {
+      background: #d0e4b1;
+      border-color: #ffe2a4;
+    }
+    #phone-shell #game-screen::-webkit-scrollbar-button,
+    #phone-shell #game-screen *::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    #phone-shell #game-screen::-webkit-scrollbar-corner,
+    #phone-shell #game-screen *::-webkit-scrollbar-corner {
+      background: #172c2b;
+      border: 1px solid #5e5137;
+    }
+  }
+}

@@ -1,14 +1,14 @@
 import {bindSkillAimButtons} from './skillAimControls.js';
 import { DAO_NAME_POOL, REALMS, WEAPONS, ZONES, DAILY_TASKS, skillUnlocked, skillRequirement } from './data.js';
-import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, getOfflineCultivationGain, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed, MAX_CHARACTER_SLOTS, listCharacterSlots, saveCharacterToSlot, selectCharacterSlot, deleteCharacterSlot } from './state.js?v=20261227a';
+import { createDefaultProfile, loadProfile, saveProfile, loadGuestProfile, saveGuestProfile, computeStats, getActiveQuest, getOfflineCultivationGain, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed, MAX_CHARACTER_SLOTS, listCharacterSlots, saveCharacterToSlot, selectCharacterSlot, deleteCharacterSlot } from './state.js?v=20261227guest1';
 import { hasClaimableSideQuest } from './npcSideQuests.js';
 import { getQuestHubAlertFlags } from './questHub.js';
 import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile } from './firebaseService.js?v=20261227a';
-import { isRtdbConfigured, enterLocalOfflineMode, isLocalOfflineMode } from './firebaseConfig.js';
+import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile } from './firebaseService.js?v=20261227guest1';
+import { isRtdbConfigured, enterLocalOfflineMode, enterGuestOfflineMode, isLocalOfflineMode } from './firebaseConfig.js';
 import { withConnectionTimeout, CLOUD_PRESENCE_MS, CLOUD_AUTOSAVE_MS, CLOUD_HUD_POLL_MS } from './connectionGuard.js?v=20261227a';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
@@ -22,7 +22,7 @@ import { renderModalContent } from './modals.js?v=20261227region1';
 import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js?v=20261227a';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261227guest1';
 import { applyProject as applyStudioProject } from './studioWorldModel.js';
 import { resolveLegacySkill } from './studioCombatModel.js';
 import { STARTER_CHARACTERS, resolveStarterCharacter } from './starterCharacters.js';
@@ -44,6 +44,7 @@ const charSelectCard = $('#char-select-card');
 const savedProfileBox = $('#saved-profile-box');
 let _activeAccountUid = null;
 let _targetCreateSlot = 0;
+let _createMode = 'guest';
 
 const draftChar = {
   name: DAO_NAME_POOL[0],
@@ -189,6 +190,8 @@ function initOnboarding() {
   }
 
   $('#btn-back-login').onclick = () => {
+    _createMode='guest';
+    _activeAccountUid=null;
     createCard.classList.add('hidden');
     loginCard.classList.remove('hidden');
     titleScreen.classList.remove('creating-mode');
@@ -333,6 +336,7 @@ function initOnboarding() {
     loginCard.classList.add('hidden');
     authCard?.classList.add('hidden');
     createCard.classList.add('hidden');
+    if (MAX_CHARACTER_SLOTS <= 1) { const s = listCharacterSlots(_activeAccountUid).slots.find(Boolean); if (s) { loginCard.classList.add('hidden'); authCard?.classList.add('hidden'); charSelectCard?.classList.add('hidden'); createCard.classList.add('hidden'); titleScreen.classList.remove('creating-mode'); startGame(selectCharacterSlot(0, _activeAccountUid) || s); return; } openCreateForSlot(0); return; }
     charSelectCard?.classList.remove('hidden');
     $('.title-logo-wrap')?.classList.add('compact-logo');
     renderCharSelect(uid);
@@ -347,7 +351,10 @@ function initOnboarding() {
     $('.title-logo-wrap')?.classList.add('compact-logo');
     createCard.scrollTop = 0;
   };
-  window.__mkOpenCharSelect = () => openCharSelect(_activeAccountUid);
+  window.__mkOpenCharSelect = () => {
+    if(world?.profile?._guestLocal){saveProfile(world.profile);location.reload();return;}
+    openCharSelect(_activeAccountUid);
+  };
   $('#btn-char-select-back')?.addEventListener('click', () => {
     charSelectCard?.classList.add('hidden');
     loginCard.classList.remove('hidden');
@@ -388,17 +395,19 @@ function initOnboarding() {
     $('#btn-studio-draft')?.classList.remove('hidden');
     localTest.onclick=()=>{
       if(!enterLocalOfflineMode())return;
+      _createMode='admin';
+      _activeAccountUid=null;
       const r = listCharacterSlots(null);
       if (r.slots.some(Boolean)) {
         openCharSelect(null);
       } else {
-        const p = createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });
-        saveCharacterToSlot(p, 0, null);
-        startGame(p);
+        openCreateForSlot(0);
       }
     };
   }
   const openAuthWithMode = (mode) => {
+    _createMode='account';
+    _activeAccountUid=null;
     loginCard.classList.add('hidden');
     authCard?.classList.remove('hidden');
     titleScreen.classList.add('creating-mode');
@@ -430,6 +439,7 @@ function initOnboarding() {
       if (authMode === 'register') {
         const res = await withConnectionTimeout(registerAccount(email, pass, null),15000,'Đăng ký Firebase');
         if (!res.ok) return showAuthMsg(res.msg, true);
+        _activeAccountUid=res.user?.uid||null;
         persistRememberedAccount(email);
         showAuthMsg('Đăng ký thành công! Mời tạo nhân vật mới...');
         setTimeout(() => {
@@ -480,6 +490,7 @@ function initOnboarding() {
           }, 420);
         } else {
           if (!cloud.missing) return await offerOffline(cloud.msg || 'Không thể tải bản lưu.');
+          _activeAccountUid=res.user?.uid||null;
           showAuthMsg('Tài khoản chưa có nhân vật — mời tạo mới!');
           setTimeout(() => {
             authCard?.classList.add('hidden');
@@ -497,14 +508,22 @@ function initOnboarding() {
     }
   });
 
+  const enterGuestGame=(profile)=>{
+    if(!profile||profile.cloudOwnerUid)throw Error('Hồ sơ khách không hợp lệ.');
+    _activeAccountUid=null;
+    try{sessionStorage.removeItem('mklv_is_admin');}catch{}
+    enterGuestOfflineMode();
+    saveGuestProfile(profile);
+    titleScreen.classList.remove('creating-mode');
+    startGame(profile);
+  };
   if ($('#btn-quick-guest')) {
     $('#btn-quick-guest').onclick = () => {
-      const p = createDefaultProfile({
-        name: DAO_NAME_POOL[Math.floor(Math.random() * DAO_NAME_POOL.length)],
-        weapon: 'sword'
-      });
-      saveProfile(p);
-      startGame(p);
+      _createMode='guest';
+      _activeAccountUid=null;
+      const existing=loadGuestProfile();
+      if(existing){enterGuestGame(existing);return;}
+      openCreateForSlot(0);
     };
   }
 
@@ -554,7 +573,7 @@ function initOnboarding() {
         draftChar.characterId = ch.id;
         draftChar.gender = ch.gender;
         const chibiImg = $('#chibi-preview-img');
-        if (chibiImg) chibiImg.src = ch.portrait;
+        if (chibiImg) chibiImg.src = ch.portrait; const cap = $('#starter-char-caption'); if (cap) cap.textContent = `${ch.name} · ${ch.tag}`;
         const nameInput = $('#input-dao-name');
         const defaultNames = new Set(STARTER_CHARACTERS.map((x) => x.defaultDaoName));
         if (nameInput && (defaultNames.has(nameInput.value.trim()) || !nameInput.value.trim())) {
@@ -620,26 +639,42 @@ function initOnboarding() {
     const confirmBtn = $('#btn-confirm-create');
     confirmBtn.disabled = true;
     try {
-      const taken = await isCharacterNameTaken(chosenName);
-      if (taken) {
-        alert(`Đạo hiệu "${chosenName}" đã có người sử dụng! Vui lòng chọn tên khác.`);
-        return;
-      }
       const p = createDefaultProfile({
         ...draftChar,
         weapon: selectedDual[0],
         weapon2: selectedDual[1],
         name: chosenName
       });
-      if (_activeAccountUid) p.cloudOwnerUid = _activeAccountUid;
-      const rNow = listCharacterSlots(_activeAccountUid);
-      const targetSlot = rNow.slots[_targetCreateSlot] ? rNow.slots.findIndex((s) => !s) : _targetCreateSlot;
-      saveCharacterToSlot(p, targetSlot >= 0 ? targetSlot : _targetCreateSlot, _activeAccountUid);
-      await claimActiveSession();
-      const firstSave = await saveCloudProfile(p);
-      if(!firstSave.ok && !isAdminPanelAllowed()) console.warn(firstSave.msg);
+      if(_createMode==='guest'){
+        if(loadGuestProfile()){alert('Đã có nhân vật khách trên máy. Hãy quay lại rồi chọn Chơi ngay để tiếp tục.');return;}
+        enterGuestGame(p);
+        return;
+      }
+      if(_createMode==='admin'){
+        if(!isAdminTestMode()||!isLocalOfflineMode())throw Error('Phiên kiểm thử không hợp lệ.');
+        if(listCharacterSlots(null).slots[_targetCreateSlot])throw Error('Ô kiểm thử đã có nhân vật. Vui lòng quay lại.');
+        saveCharacterToSlot(p,_targetCreateSlot,null);
+        titleScreen.classList.remove('creating-mode');
+        startGame(p);
+        return;
+      }
+      if(!_activeAccountUid)throw Error('Chưa xác thực tài khoản. Vui lòng đăng nhập lại.');
+      if(await isCharacterNameTaken(chosenName)){
+        alert('Đạo hiệu "'+chosenName+'" đã có người sử dụng! Vui lòng chọn tên khác.');
+        return;
+      }
+      p.cloudOwnerUid=_activeAccountUid;
+      const rNow=listCharacterSlots(_activeAccountUid);
+      const targetSlot=rNow.slots[_targetCreateSlot]?rNow.slots.findIndex(s=>!s):_targetCreateSlot;
+      if(targetSlot<0)throw Error('Tài khoản đã có nhân vật. Vui lòng đăng nhập lại để tiếp tục.');
+      if(!await claimActiveSession())throw Error(getSessionClaimFailure()||'Không thể xác nhận phiên chơi online.');
+      const firstSave=await saveCloudProfile(p);
+      if(!firstSave.ok)throw Error(firstSave.msg||'Không thể lưu nhân vật vào máy chủ.');
+      saveCharacterToSlot(p,targetSlot,_activeAccountUid);
       titleScreen.classList.remove('creating-mode');
       startGame(p);
+    } catch(err) {
+      alert(err?.message||'Không thể vào game. Vui lòng thử lại.');
     } finally {
       confirmBtn.disabled = false;
     }
@@ -724,7 +759,7 @@ function syncHud() {
   $('#hud-mp-text').textContent = `${formatNumber(Math.floor(world.player.mp))} / ${formatNumber(st.maxMp)}`;
   $('#hud-xp-fill').style.width = `${xpPct}%`;
   const xpLabel=$('#hud-xp-text');
-  xpLabel.textContent = `Tu Vi ${formatNumber(Math.floor(p.xp))} / ${formatNumber(st.realm.xpCap)}`;
+  xpLabel.textContent = `${formatNumber(Math.floor(p.xp))} / ${formatNumber(st.realm.xpCap)}`;
   xpLabel.title=`Tu Vi ${Math.floor(p.xp).toLocaleString('vi-VN')} / ${Number(st.realm.xpCap).toLocaleString('vi-VN')}`;
 
   $('#hud-jade-val').textContent = formatCompactNumber(p.jade);
@@ -953,7 +988,7 @@ function startGame(profile,studioRun=null) {
   }
   syncHud();
   // Single-device login protection: kick older device if another device signs in
-  if(!studioRun)claimActiveSession().then((sid) => {
+  if(!studioRun&&!isLocalOfflineMode())claimActiveSession().then((sid) => {
     if (!sid) return;
     watchActiveSession(async () => {
       try { leaveMobRoom(); } catch {}

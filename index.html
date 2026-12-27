@@ -13,6 +13,12 @@
   <link rel="stylesheet" href="styles/world-hierarchy.css" />
   <link rel="stylesheet" href="styles/realm-atlas.css?v=20261227nogate" />
   <link rel="stylesheet" href="styles/pixel-frames.css?v=20261227q" />
+  <link rel="stylesheet" href="styles/auth-parchment.css?v=20261227auth4" />
+  <link rel="stylesheet" href="styles/auth-button-frames.css?v=20261227jade3" />
+  <link rel="stylesheet" href="styles/auth-image-buttons.css?v=20261227art2" />
+  <link rel="stylesheet" href="styles/hud-top-polish.css?v=20261227top1" />
+  <link rel="stylesheet" href="styles/hud-bottom-polish.css?v=20261227bottom2" />
+  <link rel="stylesheet" href="styles/game-scrollbars.css?v=20261227scroll1" />
 </head>
 <body>
   <div id="ambient-bg"></div>
@@ -67,6 +73,7 @@
         <div class="login-actions mklv-only-auth">
           <button id="btn-open-login" type="button" class="btn-primary-cinnabar mklv-btn-primary">Đăng Nhập</button>
           <button id="btn-open-register" type="button" class="btn-secondary-jade mklv-btn-ghost">Đăng Ký</button>
+          <button id="btn-quick-guest" type="button" class="btn-secondary-jade mklv-btn-ghost">Chơi ngay (khách)</button>
           <button id="btn-local-resume" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Tiếp tục bản lưu trên máy</button>
           <button id="btn-local-test" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Vào game kiểm thử local</button>
           <a id="btn-studio-draft" class="studio-local-back hidden" href="/studio/run.html">Chạy bản nháp Studio mới nhất →</a>
@@ -103,71 +110,47 @@
         </div>
       </div>
 
-      <!-- Multi-Character Selection Card (up to 4 slots per account) -->
+      <!-- Single-character slot compatibility wrapper (hidden; 1 char/account) -->
       <div id="char-select-card" class="xianxia-panel mklv-panel mklv-create-panel hidden">
-        <div class="mklv-corner tl"></div><div class="mklv-corner tr"></div><div class="mklv-corner bl"></div><div class="mklv-corner br"></div>
-        <div class="panel-header-ornament mklv-panel-head">CHỌN KIM THÂN · ĐA NHÂN VẬT</div>
-        <div class="char-select-sub" id="char-select-sub">Tối đa 4 nhân vật trên mỗi tài khoản</div>
+        <div class="panel-header-ornament mklv-panel-head">KIM THÂN ĐẠO LỘ</div>
+        <div class="char-select-sub" id="char-select-sub">Mỗi tài khoản có tối đa 4 nhân vật</div>
         <div class="char-slot-grid" id="char-slot-grid"></div>
         <div class="create-footer mklv-footer">
           <button id="btn-char-select-back" type="button" class="btn-secondary-jade mklv-btn-ghost">Quay Lại</button>
-          <button id="btn-char-select-new" type="button" class="btn-primary-cinnabar mklv-btn-primary">＋ Tạo Nhân Vật</button>
+          <button id="btn-char-select-new" type="button" class="btn-primary-cinnabar mklv-btn-primary">Tạo Nhân Vật</button>
         </div>
       </div>
 
-      <!-- Character Creation Card -->
-      <div id="create-card" class="xianxia-panel mklv-panel mklv-create-panel hidden">
-        <div class="mklv-corner tl"></div><div class="mklv-corner tr"></div><div class="mklv-corner bl"></div><div class="mklv-corner br"></div>
-        <div class="panel-header-ornament mklv-panel-head">TẠO HÓA KIM THÂN</div>
-        <div class="create-preview-row mklv-preview-row">
-          <div class="mklv-pedestal">
-            <img id="chibi-preview-img" src="assets/ui/chibi-female.png" alt="Chân dung chibi" class="mklv-chibi-img" />
-            <canvas id="preview-char-canvas" width="96" height="96" class="mklv-pixel-mini"></canvas>
-            <span class="mklv-pedestal-ring"></span>
-          </div>
-          <div class="create-name-col">
-            <label class="field-label mklv-label">Đạo Hiệu</label>
-            <div class="name-input-row">
-              <input id="input-dao-name" type="text" maxlength="14" value="Lăng Nhược Khê" />
-              <button id="btn-reroll-name" class="btn-mini-jade mklv-dice" title="Đổi tên"><img class="px-icon xs" data-ui-icon="dice" alt="" /></button>
+      <!-- Parchment 2-Column Character Creation Card (13 Binh Khí) -->
+      <div id="create-card" class="parchment-create-panel hidden">
+        <h2 class="parchment-create-title">Mặc Kiếm Lưu Vân · Khởi Tạo Kim Thân</h2>
+        <div class="parchment-2col">
+          <div>
+            <div class="parchment-name-bar">
+              <input id="input-dao-name" type="text" maxlength="14" value="Lăng Nhược Khê" placeholder="Tên nhân vật" />
+              <button id="btn-reroll-name" type="button" class="btn-mini-jade" title="Đổi tên ngẫu nhiên">🎲</button>
             </div>
-            <div class="toggle-group mklv-gender" id="gender-group">
-              <button class="seg-btn active" data-gender="female">Nữ Tu</button>
-              <button class="seg-btn" data-gender="male">Nam Tu</button>
+            <div class="parchment-gender-row" id="gender-group">
+              <button type="button" class="seg-btn" data-gender="male">Nam</button>
+              <button type="button" class="seg-btn active" data-gender="female">Nữ</button>
             </div>
-          </div>
-        </div>
-
-        <div class="custom-grid mklv-custom-grid">
-          <div class="mklv-opt-row">
-            <label class="field-label mklv-label">Chọn Đạo Nhân (6 nhân vật)</label>
+            <div class="parchment-preview-box">
+              <img id="chibi-preview-img" src="assets/ui/chibi-female.png?v=20261227nu1" alt="Chân dung chibi" class="mklv-chibi-img" />
+              <canvas id="preview-char-canvas" width="96" height="96" class="mklv-pixel-mini hidden"></canvas>
+            </div>
+            <div class="parchment-char-label" id="starter-char-caption">Tử Liên Nữ Tu · Tử Liên</div>
             <div class="starter-char-grid" id="starter-char-grid"></div>
           </div>
-          <div class="mklv-opt-row">
-            <label class="field-label mklv-label">Phát Sức</label>
-            <div class="chip-row" id="hat-group">
-              <button class="chip-btn active" data-hat="bamboo">Nón Trúc</button>
-              <button class="chip-btn" data-hat="topknot">Búi Ngọc</button>
-              <button class="chip-btn" data-hat="fox">Mão Hồ Ly</button>
-            </div>
-          </div>
-          <div class="mklv-opt-row">
-            <label class="field-label mklv-label">Đạo Bào</label>
-            <div class="chip-row" id="robe-group">
-              <button class="chip-btn active" data-robe="jade">Thanh Ngọc</button>
-              <button class="chip-btn" data-robe="crimson">Chu Sa</button>
-              <button class="chip-btn" data-robe="obsidian">Huyền Mặc</button>
-            </div>
-          </div>
+
           <div>
-            <label class="field-label mklv-label">Song Binh Khởi Đầu <span id="dual-weapon-count" class="mklv-dual-count">(Đã chọn 2/2 binh khí)</span></label>
-            <div class="dual-create-grid mklv-weapon-deck" id="starter-weapon-group"></div>
+            <div class="parchment-weapons-head">Chọn 13 Binh Khí Khởi Đầu</div>
+            <div class="parchment-weapons-sub">Song Binh · Chọn 2 binh khí mang theo ngay khi vào game <b id="dual-weapon-count">(Đã chọn 2/2)</b></div>
+            <div class="dual-create-grid" id="starter-weapon-group"></div>
           </div>
         </div>
-
-        <div class="create-footer mklv-footer">
-          <button id="btn-back-login" class="btn-secondary-jade mklv-btn-ghost">Quay Lại</button>
-          <button id="btn-confirm-create" class="btn-primary-cinnabar mklv-btn-primary">Bước Vào Tiên Đồ</button>
+        <div class="parchment-create-footer">
+          <button id="btn-back-login" type="button" class="btn-parchment-back">Quay Lại</button>
+          <button id="btn-confirm-create" type="button" class="btn-parchment-enter">Vào game</button>
         </div>
       </div>
     </section>
@@ -201,15 +184,18 @@
                 </div>
                 <div class="bar-wrap hp-bar" title="Sinh lực">
                   <div id="hud-hp-fill" class="bar-fill"></div>
+                  <span class="bar-kind" aria-hidden="true">HP</span>
                   <span id="hud-hp-text" class="bar-label">1,200 / 1,200</span>
                 </div>
                 <div class="bar-wrap mp-bar" title="Linh lực">
                   <div id="hud-mp-fill" class="bar-fill"></div>
+                  <span class="bar-kind" aria-hidden="true">MP</span>
                   <span id="hud-mp-text" class="bar-label">120 / 120</span>
                 </div>
                 <div class="bar-wrap xp-bar" title="Tu vi">
                   <div id="hud-xp-fill" class="bar-fill"></div>
-                  <span id="hud-xp-text" class="bar-label">Tu Vi 0 / 1,000</span>
+                  <span class="bar-kind" aria-hidden="true">Tu Vi</span>
+                  <span id="hud-xp-text" class="bar-label">0 / 1,000</span>
                 </div>
               </div>
               <span id="hud-realm-name" class="realm-badge">Luyện Khí · Tầng 1</span>
@@ -333,7 +319,7 @@
             <div class="skill-arc-row legend-row" id="legend-row" hidden><button class="skill-btn ult-btn legend-btn legend-rank-1" data-skill="6"><span class="sk-icon" id="sk-icon-6"></span><span class="sk-key">7</span><div class="sk-cd-mask" id="sk-cd-6"></div><span class="skill-lock">◆</span><span class="legend-mark">天</span></button><button class="skill-btn ult-btn legend-btn legend-rank-2" data-skill="7"><span class="sk-icon" id="sk-icon-7"></span><span class="sk-key">8</span><div class="sk-cd-mask" id="sk-cd-7"></div><span class="skill-lock">◆</span><span class="legend-mark">聖</span></button><button class="skill-btn ult-btn legend-btn legend-rank-3" data-skill="8"><span class="sk-icon" id="sk-icon-8"></span><span class="sk-key">9</span><div class="sk-cd-mask" id="sk-cd-8"></div><span class="skill-lock">◆</span><span class="legend-mark">神</span></button><button class="skill-btn ult-btn legend-btn legend-rank-4" data-skill="9"><span class="sk-icon" id="sk-icon-9"></span><span class="sk-key">0</span><div class="sk-cd-mask" id="sk-cd-9"></div><span class="skill-lock">◆</span><span class="legend-mark">極</span></button></div>
             <div class="skill-arc-row advanced-row">
               <div class="legend-split-wrap">
-                <button id="btn-legend-toggle" class="legend-toggle" aria-expanded="false" title="Mở tuyệt kỹ Thiên Giai đến Vô Thượng">✦ Tuyệt kỹ <span>▴</span></button>
+                <button id="btn-legend-toggle" class="legend-toggle" aria-expanded="false" title="Mở tuyệt kỹ Thiên Giai đến Vô Thượng">Tuyệt kỹ <span>▴</span></button>
                 <button id="btn-skill-edit" class="skill-edit-btn" title="Chỉnh kỹ năng (Phím K)" aria-label="Chỉnh kỹ năng">⚙<i id="skill-edit-dot" class="skill-edit-dot hidden" aria-hidden="true"></i></button>
               </div>
               <button class="skill-btn ult-btn advanced-btn" data-skill="4"><span class="sk-icon" id="sk-icon-4"></span><span class="sk-key">5</span><div class="sk-cd-mask" id="sk-cd-4"></div><span class="skill-lock">◆</span></button>
@@ -433,6 +419,6 @@
     </main>
   </div>
 
-  <script type="module" src="src/main.js?v=20261227nogate"></script>
+  <script type="module" src="src/main.js?v=20261227carry1"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@ import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal, getNpcBadge, hasClaimableSideQuest } from './npcSideQuests.js';
 import { getQuestHubAlertFlags, renderDailyActivityBar, renderDemonQuestsPanel, renderChallengesPanel, claimDailyMilestone, claimDemonQuest, claimChallengeQuest } from './questHub.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
-import { renderFriendsModal } from './firebaseService.js?v=20261227a';
+import { renderFriendsModal, invokeWelfare } from './firebaseService.js?v=20261227a';
 import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261227a';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
@@ -210,7 +210,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   if(type==='worldBoss'){renderWorldBossModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='giftcode'){renderGiftcodeModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='feedback'){renderFeedbackModal({world,bodyEl,titleEl});return;}
-  if(type==='online'){renderOnlineHub({world,bodyEl,titleEl});return;}
+  if(type==='online'){renderOnlineHub({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='chronicle'){renderChronicleModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='forge'){renderForgeModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='inheritance'){
@@ -1961,8 +1961,10 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       });
     });
     bodyEl.querySelectorAll('[data-daily]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const res = claimDailyTask(p, b.dataset.daily);
+      b.addEventListener('click', async () => {
+        const taskId = b.dataset.daily;
+        const srv = await invokeWelfare(p, 'claimDailyTask', { taskId, progress: p.dailies?.progress || {} });
+        const res = srv.mode === 'cloud' ? { ok: Boolean(srv.ok), msg: srv.msg } : claimDailyTask(p, taskId);
         if (res.ok) sound.playBreakthrough();
         world.onLootLog(res.msg);
         rerender();
@@ -2002,14 +2004,16 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rerender();
       });
     });
-    bodyEl.querySelector('#m-checkin')?.addEventListener('click', () => {
-      const res = claimCheckin(p);
+    bodyEl.querySelector('#m-checkin')?.addEventListener('click', async () => {
+      const srv = await invokeWelfare(p, 'claimCheckin', {});
+      const res = srv.mode === 'cloud' ? { ok: Boolean(srv.ok), msg: srv.msg } : claimCheckin(p);
       if (res.ok) sound.playBreakthrough();
       world.onAlert(res.msg);
       rerender();
     });
-    bodyEl.querySelector('#m-claim-offline')?.addEventListener('click', () => {
-      const res = claimOfflineCultivation(p);
+    bodyEl.querySelector('#m-claim-offline')?.addEventListener('click', async () => {
+      const srv = await invokeWelfare(p, 'claimOfflineXp', {});
+      const res = srv.mode === 'cloud' ? { ok: Boolean(srv.ok), msg: srv.msg } : claimOfflineCultivation(p);
       if (res.ok) sound.playBreakthrough();
       world.onAlert(res.msg);
       rerender();

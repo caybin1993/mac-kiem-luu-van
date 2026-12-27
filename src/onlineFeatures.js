@@ -8,6 +8,7 @@ import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js';
 import { computeStats, saveProfile } from './state.js';
 import { REALMS } from './data.js';
 import { formatNumber } from './progressionFeedback.js';
+import { invokeWelfare } from './firebaseService.js?v=20261227a';
 
 const FB_VER = '10.12.5';
 const MOCK_MAILS_KEY = 'mklv_mock_mails_v1';
@@ -173,6 +174,8 @@ export async function claimMail(profile, mail) {
   if (!mail || profile.claimedMails.includes(mail.id)) {
     return { ok: false, msg: 'Thư này đã nhận quà rồi.' };
   }
+  const srv = await invokeWelfare(profile, 'claimMail', { mailId: mail.id });
+  if (srv.mode === 'cloud') return { ok: Boolean(srv.ok), msg: srv.msg };
   profile.claimedMails.push(mail.id);
   const got = applyRewards(profile, mail.rewards || {});
   return { ok: true, msg: got.length ? `Đã nhận: ${got.join(', ')}` : 'Đã đánh dấu đã đọc.' };
@@ -180,6 +183,8 @@ export async function claimMail(profile, mail) {
 
 export async function claimAllMails(profile, mails) {
   ensureOnlineState(profile);
+  const srv = await invokeWelfare(profile, 'claimAllMails', {});
+  if (srv.mode === 'cloud') return { ok: Boolean(srv.ok), msg: srv.msg };
   let count = 0;
   const total = { jade: 0, nguyenBao: 0, enhStone: 0, pills: 0, gearBox: 0 };
   for (const m of mails || []) {
@@ -215,6 +220,9 @@ export async function redeemGiftcode(profile, rawCode) {
   const code = String(rawCode || '').trim().toUpperCase();
   if (code.length < 3) return { ok: false, msg: 'Vui lòng nhập mã Giftcode hợp lệ.' };
   if (profile.redeemedCodes.includes(code)) return { ok: false, msg: `Bạn đã sử dụng mã ${code} rồi.` };
+
+  const srv = await invokeWelfare(profile, 'redeemGiftcode', { code });
+  if (srv.mode === 'cloud') return { ok: Boolean(srv.ok), msg: srv.msg };
 
   const sdk = await getFs();
   if (sdk && sdk.auth.currentUser) {

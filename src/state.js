@@ -29,6 +29,22 @@ import { createEmptySlotMap, normalizeSlotEnhance, getEnhanceStatMult, getEnhanc
 export const MAX_CHARACTER_SLOTS = 4;
 const SAVE_KEY = 'vbvd_portrait_save_v1';
 const TEST_KEY = 'vbvd_portrait_admin_test_v1';
+const guestSaveKey=()=>isAdminTestMode()?TEST_KEY+'/guest':SAVE_KEY+'/guest';
+
+// Guest saves must never use an authenticated account's active save or roster.
+export function loadGuestProfile(){
+  try {
+    const raw=localStorage.getItem(guestSaveKey());
+    if(raw){const p=JSON.parse(raw);return !p?.cloudOwnerUid&&!p?._studioSandbox?normalizeLoadedProfile({...p,_guestLocal:true}):null;}
+    // Preserve older ownerless guest saves, without mutating the original.
+    if(!isAdminTestMode()){const legacy=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(legacy?.name&&!legacy.cloudOwnerUid&&!legacy._studioSandbox)return normalizeLoadedProfile({...legacy,_guestLocal:true});}
+  }catch{}
+  return null;
+}
+export function saveGuestProfile(profile){
+  if(!profile||profile.cloudOwnerUid||profile._studioSandbox)return false;
+  try{profile._guestLocal=true;profile.lastSeenAt=Date.now();localStorage.setItem(guestSaveKey(),JSON.stringify(profile));return true;}catch{return false;}
+}
 
 function rosterStorageKey(uid = null) {
   if (isAdminPanelAllowed()) return `${TEST_KEY}/roster`;
@@ -92,6 +108,7 @@ export function getActiveCharacterSlot(uid = null) {
 }
 export function saveCharacterToSlot(profile, slotIdx, uid = null) {
   if (!profile || profile._studioSandbox === true) return profile;
+  if(profile._guestLocal===true){saveGuestProfile(profile);return profile;}
   const idx = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number(slotIdx) || 0));
   const owner = uid || profile.cloudOwnerUid || null;
   const roster = listCharacterSlots(owner);
@@ -461,6 +478,7 @@ export function loadAccountLocalProfile(uid) {
 
 export function saveProfile(profile) {
   if (profile?._studioSandbox === true) return;
+  if(profile?._guestLocal===true){saveGuestProfile(profile);return;}
   try {
     profile.lastSeenAt = Date.now();
     const owner = !isAdminPanelAllowed() ? (profile.cloudOwnerUid || null) : null;

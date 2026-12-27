@@ -18,8 +18,9 @@ import { drawFrontierAmbience,drawFrontierBossAura,frontierBody } from './fronti
 import { drawZoneAmbience } from './mapAmbience.js';
 import {spiritBossCast,threatAreas,threatHits} from './spiritCombat.js';
 import { isSettlement,buildSettlementBackground,settlementObstacles,drawSettlementAmbient } from './settlementArt.js';
+import { isTiledBiomeZone, drawTiledBiomeGround, pushTiledBiomeProps, tiledBiomeObstacles, drawTiledBiomeMinimap, preloadTiledBiome } from './tiledBiome.js';
 import { ZONES, WEAPONS, REALMS, BALANCE, skillUnlocked, skillRequirement, WEATHER_CYCLE, rollGear } from './data.js';
-import { drawCharacterSprite, getMonsterSprite, drawProp } from './sprites.js';
+import { drawCharacterSprite, getMonsterSprite, drawProp, shouldStowWeapon } from './sprites.js';
 import { ARCHETYPE_COLORS } from './archetypeSprites.js';
 import { gameAssets } from './assets.js';
 import { getUiIconUrl } from './itemArt.js';
@@ -39,6 +40,7 @@ import { tickAutoHeal } from './autoHeal.js';
 import { ROLE_STATS } from './frontier.js';
 import { frontierObstacles, buildFrontierBackground, frontierSprite } from './frontierArt.js';
 import { getLinhLoCocFrame } from './linhLoCocSheets.js';
+import { getPineMonsterFrame, getPineMonsterSize } from './pineMonsterSheets.js';
 import { getDawnSealFrame } from './dawnSealSheets.js';
 import { getGlassTideFrame } from './glassTideSheets.js';
 import { getEmberBellFrame } from './emberBellSheets.js';
@@ -421,9 +423,31 @@ export class GameWorld {
       this.zoneBgCanvas=buildFrontierBackground(zone,frontierObstacles(zone,Boolean(art)),art);
       this.zoneBgArt=art;this.zoneBgKey=runtimeId;return this.zoneBgCanvas;
     }
+    if (isTiledBiomeZone(zone)) {
+      preloadTiledBiome(zone.tiledBiome);
+      this.zoneBgCanvas = null;
+      this.zoneBgKey = runtimeId;
+      return null;
+    }
     const mapKey = zone.baseMap || zone.id;
     const mapImg = gameAssets.ready && gameAssets.maps[mapKey];
     if (!mapImg) return null;
+
+    if (zone.fullMapArt) {
+      const bgScale = Math.min(1, 2048 / Math.max(zone.w, zone.h));
+      const bg = document.createElement('canvas');
+      bg.width = Math.max(1, Math.round(zone.w * bgScale));
+      bg.height = Math.max(1, Math.round(zone.h * bgScale));
+      const g = bg.getContext('2d');
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      if (zone.filter) g.filter = zone.filter;
+      g.drawImage(mapImg, 0, 0, bg.width, bg.height);
+      this.zoneBgCanvas = bg;
+      this.zoneBgKey = runtimeId;
+      this.zoneBgArt = mapImg;
+      return bg;
+    }
 
     const bgScale = Math.min(1, 2048 / Math.max(zone.w, zone.h));
     const bg = document.createElement('canvas');
@@ -503,6 +527,21 @@ export class GameWorld {
         { kind: 'tree', flyPassable: true, x: 690, y: 1055, r: 34 },
         { kind: 'tree', flyPassable: true, x: 1110, y: 1055, r: 34 }
       ];
+    } else if(zone.id === 'tea' && zone.fullMapArt) {
+      // Matched to assets/map-tea.jpg (1728×2304 = exact 2× of 864×1152)
+      this.obstacles = [
+        // NW bamboo tea-picking pavilion & drying racks
+        { kind: 'building', x1: 75, y1: 145, x2: 560, y2: 540 },
+        // SW mountain waterfall & stream (keep bridge approach open)
+        { kind: 'water', flyPassable: true, x1: 0, y1: 1680, x2: 260, y2: 2020 },
+        { kind: 'water', flyPassable: true, x1: 360, y1: 2090, x2: 540, y2: 2304 },
+        // SE pine corner
+        { kind: 'tree', flyPassable: true, x: 1460, y: 2010, r: 90 },
+        { kind: 'tree', flyPassable: true, x: 1620, y: 1860, r: 72 }
+      ];
+    } else if(isTiledBiomeZone(zone)) {
+      preloadTiledBiome(zone.tiledBiome);
+      this.obstacles = tiledBiomeObstacles(zone);
     } else if(isSettlement(zone)) {
       this._settlementIllustrated=Boolean(gameAssets.ready&&gameAssets.maps[zone.id]);
       this.obstacles=settlementObstacles(zone,this._settlementIllustrated);
@@ -1520,6 +1559,9 @@ export class GameWorld {
     const sinA = Math.sin(angle); // 2D canvas: sinA > 0 là đi/nhìn XUỐNG
     if (sinA > 0.6 && Math.abs(sinA) > Math.abs(cosA) * 1.15) {
       this.player.dirMode = 'down';
+      this.player.facing = isAttack && cosA < -0.1 ? -1 : 1;
+    } else if (sinA < -0.6 && Math.abs(sinA) > Math.abs(cosA) * 1.15) {
+      this.player.dirMode = 'up';
       this.player.facing = isAttack && cosA < -0.1 ? -1 : 1;
     } else {
       if (cosA > 0.05) this.player.facing = 1;
@@ -3040,11 +3082,13 @@ export class GameWorld {
     if(!customGround&&isSettlement(this.zone)&&Boolean(gameAssets.ready&&gameAssets.maps[this.zone.id])!==this._settlementIllustrated){
       this.buildObstacles(this.zone);this.syncMovementCollision();this.zoneBgCanvas=null;this.zoneBgKey=null;
     }
-    if (!customGround && (gameAssets.ready || this.zone.frontier || isSettlement(this.zone)) && (!this.zoneBgCanvas || this.zoneBgKey !== this.zone.id || (this.zone.frontier&&this.zoneBgArt!==frontierArtReady))) {
+    if (!customGround && !isTiledBiomeZone(this.zone) && (gameAssets.ready || this.zone.frontier || isSettlement(this.zone)) && (!this.zoneBgCanvas || this.zoneBgKey !== this.zone.id || (this.zone.frontier&&this.zoneBgArt!==frontierArtReady))) {
       this.buildZoneBackground(this.zone);
     }
     if (drawStudioBackground(ctx,this.zone)) { /* authored map */ }
-    else if (this.zone.garden) {
+    else if (isTiledBiomeZone(this.zone)) {
+      drawTiledBiomeGround(ctx, this.zone, this.time, this.camera, vw, vh);
+    } else if (this.zone.garden) {
       const gImg = getGardenMapImage();
       if (gImg) {
         ctx.drawImage(gImg, 0, 0, this.zone.w, this.zone.h);
@@ -3423,6 +3467,7 @@ export class GameWorld {
               weaponLevel: op.weaponLevel || 1,
               enhanceLv: op.enhanceLv || 0,
               showWeapon: true,
+              weaponStowed: shouldStowWeapon(this.zone, !!(this.trial || this.arenaMatch || attacking)),
               dirMode,
               aimAngle: facing >= 0 ? 0 : Math.PI,
               walkPhase,
@@ -3503,10 +3548,10 @@ export class GameWorld {
         y: e.y,
         fn: () => {
           const art=e.studioMonster?{...e,kind:e.studioMonster.spriteKind}:e;
-          const sheetSpr = getLinhLoCocFrame(art, this.time) || getDawnSealFrame(art, this.time) || getGlassTideFrame(art, this.time) || getEmberBellFrame(art, this.time) || getVoidInkFrame(art, this.time) || getOriginPrismFrame(art, this.time);
+          const sheetSpr = getPineMonsterFrame(art, this.time, this.zone.id) || getLinhLoCocFrame(art, this.time) || getDawnSealFrame(art, this.time) || getGlassTideFrame(art, this.time) || getEmberBellFrame(art, this.time) || getVoidInkFrame(art, this.time) || getOriginPrismFrame(art, this.time);
           const spr = sheetSpr || frontierSprite(art.kind,Math.floor((e.walkAnim||0)*4)%(this.zone.spirit?3:2)) || getMonsterSprite(art.kind, art);
           const body=frontierBody(art.kind);
-          let hSize=e.studioMonster?.size||(body?body.size:e.boss?86:55);
+          let hSize=e.studioMonster?.size||getPineMonsterSize(art, this.zone.id)||(body?body.size:e.boss?92:64);
           const aspect=spr.width&&spr.height?spr.width/spr.height:1;
           if(body&&aspect>1.45)hSize*=1.45/aspect;
           const wSize=hSize*aspect;
@@ -3650,6 +3695,7 @@ export class GameWorld {
           weaponLevel: getActiveWeaponLevel(this.profile, this.profile.weaponId),
           enhanceLv: this.profile.slotEnhance?.[this.profile.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon'] || 0,
           showWeapon: !this.weaponFlight,
+          weaponStowed: shouldStowWeapon(this.zone, !!(this.trial || this.arenaMatch || this.weaponFlight || this.player.atkAnim > .04)),
           weaponSide: this.player.weaponSide,
           walkPhase: this.player.walkPhase,
           facing: this.player.facing,
@@ -3672,6 +3718,10 @@ export class GameWorld {
       }
     });
 
+    // Y-sorting: merge tall modular props (tea bushes, Camellia trees, pavilion, pines, rocks) right into drawList!
+    if (isTiledBiomeZone(this.zone)) {
+      pushTiledBiomeProps(ctx, this.zone, drawList, this.camera, vw, vh);
+    }
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach((item) => item.fn());
     drawStudioLayer(ctx,this.zone,'foreground',studioView);
@@ -3886,6 +3936,8 @@ export class GameWorld {
       mc.strokeStyle = '#c89e54';
       mc.lineWidth = 2;
       mc.strokeRect(4, 4, w - 8, h - 8);
+    } else if (isTiledBiomeZone(this.zone)) {
+      drawTiledBiomeMinimap(mc, this.zone, w, h);
     } else if (this.zoneBgCanvas) {
       mc.drawImage(this.zoneBgCanvas, 0, 0, w, h);
       mc.fillStyle = 'rgba(5, 16, 26, 0.32)';

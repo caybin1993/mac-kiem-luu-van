@@ -266,6 +266,7 @@ export async function logoutAccount() {
 // Revision-checked saves prevent stale devices from overwriting newer progress.
 let cloudBusy = false;
 export async function saveCloudProfile(profile, { auto = false } = {}) {
+  if(profile?._guestLocal===true)return {ok:false,msg:'Nhân vật khách chỉ lưu trên máy.'};
   if (!profile || isAdminPanelAllowed()) return { ok: false, msg: 'Bản thử nghiệm Admin không được ghi Cloud.' };
   if (cloudBusy) return { ok: false, msg: 'Đang đồng bộ, vui lòng chờ.' };
   if (auto && !autosaveGate.begin()) return {ok:true,skipped:true,msg:'Đã lưu cục bộ, chờ chu kỳ đồng bộ Cloud.'};
@@ -757,6 +758,83 @@ export function renderFriendsModal({ world, bodyEl, titleEl, closeModal, onRefre
 
   };
   draw();
+}
+
+function applyServerPatch(profile, patch) {
+  if (!profile || !patch || typeof patch !== 'object') return;
+  if (patch.jade !== undefined) profile.jade = Number(patch.jade) || 0;
+  if (patch.nguyenBao !== undefined) profile.nguyenBao = Number(patch.nguyenBao) || 0;
+  if (patch.xp !== undefined) profile.xp = Number(patch.xp) || 0;
+  if (patch.offlinePendingSec !== undefined) profile.offlinePendingSec = Number(patch.offlinePendingSec) || 0;
+  if (patch.lastSeenAt !== undefined) profile.lastSeenAt = Number(patch.lastSeenAt) || profile.lastSeenAt;
+  if (patch.lastServerSeenAt !== undefined) profile.lastServerSeenAt = Number(patch.lastServerSeenAt) || profile.lastServerSeenAt;
+  if (patch.items && typeof patch.items === 'object') profile.items = { ...(profile.items || {}), ...patch.items };
+  if (Array.isArray(patch.bag)) profile.bag = patch.bag;
+  if (patch.inheritance && typeof patch.inheritance === 'object') profile.inheritance = patch.inheritance;
+  if (Array.isArray(patch.claimedMails)) profile.claimedMails = patch.claimedMails;
+  if (Array.isArray(patch.redeemedCodes)) profile.redeemedCodes = patch.redeemedCodes;
+  if (patch.checkin && typeof patch.checkin === 'object') profile.checkin = patch.checkin;
+  if (patch.dailies && typeof patch.dailies === 'object') profile.dailies = patch.dailies;
+  if (patch.questTotals && typeof patch.questTotals === 'object') profile.questTotals = { ...(profile.questTotals || {}), ...patch.questTotals };
+  saveProfile(profile);
+}
+
+async function getCallable(name) {
+  const sdk = await initFirebase();
+  if (!sdk || !sdk.auth?.currentUser) return null;
+  if (!sdk.fnMod) {
+    const fnMod = await withConnectionTimeout(
+      import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-functions.js`),
+      10000,
+      'Firebase Functions SDK'
+    );
+    sdk.fnMod = fnMod;
+    sdk.functions = fnMod.getFunctions(sdk.app, 'asia-southeast1');
+  }
+  return sdk.fnMod.httpsCallable(sdk.functions, name);
+}
+
+function isFnUnavailableError(err) {
+  const c = String(err?.code || '').toLowerCase();
+  const m = String(err?.message || '').toLowerCase();
+  return c.includes('not-found') || c.includes('unimplemented') || c.includes('unavailable') || m.includes('cors') || m.includes('failed to fetch');
+}
+
+// Server-authoritative Cloud Function calls for Mail, Giftcode, Check-in, Daily, Offline XP & Leaderboard
+export async function invokeWelfare(profile, action, args = {}) {
+  if (isAdminTestMode() || !isFirebaseConfigured()) return { mode: 'local', unavailable: true };
+  try {
+    const fn = await getCallable('welfareAction');
+    if (!fn) return { mode: 'local', unavailable: true };
+    const resp = await withConnectionTimeout(fn({ action, ...args }), 10000, 'Máy chủ phúc lợi');
+    const data = resp?.data || {};
+    if (data.patch) applyServerPatch(profile, data.patch);
+    return { mode: 'cloud', ...data };
+  } catch (err) {
+    if (isFnUnavailableError(err)) return { mode: 'fallback', unavailable: true };
+    return { mode: 'cloud', ok: false, msg: err?.message || 'Thao tác máy chủ thất bại.' };
+  }
+}
+
+// Cloud Functions Escrow Market (Tiên Thị) + fallback to Spark mode for Party/Duel/Guild
+export async function invokeMarket(profile, action, args = {}) {
+  if (isAdminTestMode()) throw Error('Chế độ Admin cục bộ không kết nối Tiên Thị.');
+  const sdk = await initFirebase();
+  if (!sdk?.auth?.currentUser) throw Error('Đăng nhập tài khoản Firebase trước khi vào Tiên Thị.');
+  if (profile?.cloudOwnerUid && profile.cloudOwnerUid !== sdk.auth.currentUser.uid) throw Error('Nhân vật thuộc tài khoản khác.');
+  try {
+    const fn = await getCallable('onlineGame');
+    if (!fn) throw Error('Chưa kết nối được Cloud Functions.');
+    const resp = await withConnectionTimeout(fn({ action, name: profile?.name || 'Đạo Hữu', ...args }), 12000, 'Tiên Thị');
+    const data = resp?.data || {};
+    if (data.profilePatch) applyServerPatch(profile, data.profilePatch);
+    return data;
+  } catch (err) {
+    if (isFnUnavailableError(err)) {
+      throw Error('Tiên Thị cần triển khai Cloud Functions (`firebase deploy --only functions`) trên dự án Firebase.');
+    }
+    throw err;
+  }
 }
 
 // Spark mode: Firestore transactions with explicit security rules. No billing upgrade.

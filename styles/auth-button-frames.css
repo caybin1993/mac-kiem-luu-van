@@ -1,0 +1,107 @@
+/* Chỉ thay lớp trang trí nút trên màn hình mở game.
+   Không đổi khung tổng thể, hình nền, logo, luồng đăng nhập hoặc gameplay. */
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start) {
+  --tablet-top: #456451;
+  --tablet-mid: #294c3c;
+  --tablet-bottom: #182d26;
+  --tablet-rim: #bc9860;
+  --tablet-glint: #efcf91;
+  --tablet-ink: #fff1cf;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  color: var(--tablet-ink) !important;
+  background:
+    radial-gradient(ellipse at 50% -35%, #d4ebbe40 0%, transparent 65%),
+    linear-gradient(180deg, #ffffff20 0 8%, transparent 9% 90%, #0a1a1438 91%),
+    linear-gradient(180deg, var(--tablet-top), var(--tablet-mid) 50%, var(--tablet-bottom)) !important;
+  border: 2px solid #46321d !important;
+  border-radius: 14px 10px 14px 10px / 48% 35% 48% 35% !important;
+  box-shadow:
+    inset 0 0 0 1px #e5bd7b,
+    inset 0 0 0 3px #725337,
+    inset 0 0 0 4px #bc9d63,
+    inset 0 5px 9px #efffd11e,
+    inset 0 -7px 11px #071b1862,
+    0 2px 0 #241d14,
+    0 4px 8px #080c0b66 !important;
+  padding-inline: 19px !important;
+  line-height: 1.17 !important;
+  white-space: normal !important;
+  text-shadow: 0 1px 1px #14241a, 0 2px 3px #12251d !important;
+  transition: filter .12s ease, transform .12s ease;
+}
+
+/* Ngọc bích sáng: hành động chính. Các nút phụ dùng ngọc rêu trầm. */
+#title-screen :is(#btn-open-login,#btn-auth-submit,#btn-char-select-new,#btn-confirm-create,#studio-local-start,#btn-local-test,#btn-continue-game,#btn-open-create) {
+  --tablet-top: #82ac83;
+  --tablet-mid: #497f66;
+  --tablet-bottom: #27513e;
+  --tablet-ink: #fffbe1;
+  --tablet-rim: #d1ae70;
+  --tablet-glint: #fff0b4;
+}
+
+/* Vân mây đồng xoắn ở hai đầu, vân nổi và chốt nhỏ.
+   Pseudo-elements chỉ trang trí, không chặn thao tác chạm. */
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start)::before,
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start)::after {
+  content: "" !important;
+  display: block !important;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  width: 17px;
+  height: calc(100% - 2px);
+  min-height: 27px;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 69% 17%, #fce5b0 0 5%, #a77940 6% 12%, #624326 13% 16%, transparent 18%),
+    radial-gradient(circle at 69% 83%, #e9c58a 0 5%, #957044 6% 12%, #624326 13% 16%, transparent 18%),
+    radial-gradient(ellipse at 57% 49%, #456e52 0 13%, #b6d09b 15% 18%, #466b50 20% 31%, #debd7e 33% 39%, #704a2a 40% 46%, transparent 48%),
+    radial-gradient(circle at 91% 8%, transparent 0 18%, #f0d29a 20% 26%, #a57844 27% 38%, #503522 40% 44%, transparent 46%),
+    radial-gradient(circle at 91% 92%, transparent 0 18%, #edc989 20% 26%, #9a6b3d 27% 38%, #503522 40% 44%, transparent 46%),
+    linear-gradient(115deg,#644325 4%,#b48953 22%,var(--tablet-glint) 37%,#8c6339 59%,#c8a16a 75%,#5a3c25 100%);
+  border: 1px solid #65462b;
+  border-radius: 75% 44% 44% 75% / 40% 24% 24% 40%;
+  box-shadow: inset 1px 0 1px #ffe1a5a6, inset -2px 0 2px #3d291eaa, 1px 1px 2px #10261b99;
+}
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start)::before {
+  left: -2px; right: auto; transform: translateY(-50%);
+}
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start)::after {
+  right: -2px; left: auto; transform: translateY(-50%) scaleX(-1);
+}
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start):hover:not(:disabled) { filter: brightness(1.1); }
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start):active:not(:disabled) { transform: translateY(1px); filter: brightness(.93); }
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start):focus-visible { outline: 2px solid #e8c77d; outline-offset: 3px; }
+#title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start):disabled { filter: saturate(.45); opacity: .6; cursor: not-allowed; }
+@media(prefers-reduced-motion:reduce) {
+  #title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start) { transition: none; }
+}
+
+/* Dùng đúng tài nguyên khung đăng nhập làm viền 9-slice.
+   Không có fill: mặt giấy, kích thước và nội dung tạo nhân vật giữ nguyên. */
+#title-screen #create-card.parchment-create-panel {
+  border: 3px solid #785634;
+  border-image-source: url('../assets/ui/mklv-create-frame.png');
+  border-image-slice: 115 112 115 112;
+  border-image-width: 23px;
+  border-image-outset: 6px;
+  border-image-repeat: stretch;
+  background-clip: padding-box;
+  border-radius: 5px;
+}
+
+/* Thanh cuộn cùng chất liệu cổ phong, không đổi cách sắp các ô nhân vật. */
+#title-screen #create-card.parchment-create-panel,
+#title-screen #create-card .dual-create-grid {
+  scrollbar-width: thin;
+  scrollbar-color: #987447 #33291e;
+}
+#title-screen #create-card.parchment-create-panel::-webkit-scrollbar,
+#title-screen #create-card .dual-create-grid::-webkit-scrollbar { width: 6px; height: 6px; }
+#title-screen #create-card.parchment-create-panel::-webkit-scrollbar-track,
+#title-screen #create-card .dual-create-grid::-webkit-scrollbar-track { background: #33291e; }
+#title-screen #create-card.parchment-create-panel::-webkit-scrollbar-thumb,
+#title-screen #create-card .dual-create-grid::-webkit-scrollbar-thumb { background: #987447; border: 1px solid #d2ae70; border-radius: 3px; }

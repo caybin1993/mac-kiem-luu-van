@@ -8,7 +8,9 @@ const _customImgCache = new Map();
 
 // Khi bạn bổ sung ảnh PNG mới vào thư mục assets/monsters/, chỉ cần thêm tên file
 // (không kèm .png) vào Set dưới đây để game tự động nạp mà không gây lỗi 404.
-export const CUSTOM_MONSTER_FILES = new Set([]);
+export const CUSTOM_MONSTER_FILES = new Set([
+  'tea_dao_tac_hai_tra'
+]);
 
 export const ARCHETYPE_LABELS = {
   bandit: 'Đạo Tặc',

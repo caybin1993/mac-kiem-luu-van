@@ -251,7 +251,7 @@ export async function preloadGameAssets(onProgress) {
   const terrainIds = ['village', 'pine', 'peak'];
   const gearSlots = ['head', 'body', 'boots', 'back', 'weapon', 'treasure'];
 
-  const coreCount = 19 + wingIds.length + propIds.length + terrainIds.length + 8;
+  const coreCount = 20 + wingIds.length + propIds.length + terrainIds.length + 16;
   const totalLoads = coreCount + FRONTIER_IMAGE_MAPS.length + FRONTIER_IMAGE_BEASTS.length;
   let loadedCount = 0;
   let maxPct = 0;
@@ -277,8 +277,8 @@ export async function preloadGameAssets(onProgress) {
   ]);
 
   const [
-    mapVillage, mapPine, mapPeak, mapCity, mapTown, mapFrontierCity,
-    heroImg, heroSheetImg, nuSideImg, namSideImg, nuFrontImg, namFrontImg, defeatBothImg,
+    mapVillage, mapPine, mapPeak, mapCity, mapTown, mapFrontierCity, mapDemonCity, mapSpiritCity, mapTea,
+    heroImg, heroSheetImg, nuSideImg, nuFrontImg, nuBackImg, defeatBothImg,
     mountSheetImg, monSheet, iconSheet, gearSheetImg, itemsSheetImg, weaponsUiSheetImg, ...restImgs
   ] = await Promise.all([
     track(loadImage('assets/map-village.jpg'), 'Đang tải bản đồ Phàm Giới...'),
@@ -287,12 +287,14 @@ export async function preloadGameAssets(onProgress) {
     trackSoft(loadImage('assets/map-city.png'), 'Đang tải thành trì...'),
     trackSoft(loadImage('assets/map-town.png'), 'Đang tải thành trì...'),
     trackSoft(loadImage('assets/map-frontier-city.jpg'), 'Đang tải Vân Khê Thành...'),
+    trackSoft(loadImage('assets/map-demon-city.jpg?v=20261227uminh1'), 'Đang tải U Minh Ma Thành...'),
+    trackSoft(loadImage('assets/map-spirit-city.jpg?v=20261227spirit1'), 'Đang tải Thiên Khuyết Tiên Thành...'),
+    trackSoft(loadImage('assets/map-tea.jpg?v=20261227tea1'), 'Đang tải Vụ Trà Bình...'),
     track(loadImage('assets/hero-sprite.jpg'), 'Đang tải nhân vật...'),
     track(loadImage('assets/hero-sheet.jpg'), 'Đang tải nhân vật...'),
-    track(loadImage('assets/player_nu_side_4x3.png'), 'Đang tải hoạt ảnh nhân vật...'),
-    track(loadImage('assets/player_nam_side_4x3.png'), 'Đang tải hoạt ảnh nhân vật...'),
-    track(loadImage('assets/player_nu_front_4x3.png'), 'Đang tải hoạt ảnh nhân vật...'),
-    track(loadImage('assets/player_nam_front_4x3.png'), 'Đang tải hoạt ảnh nhân vật...'),
+    track(loadImage('assets/player_nu_side_4x3.png?v=20261227nu1'), 'Đang tải Tử Liên Nữ Tu...'),
+    track(loadImage('assets/player_nu_front_4x3.png?v=20261227nu1'), 'Đang tải Tử Liên Nữ Tu...'),
+    track(loadImage('assets/player_nu_back_4x3.png?v=20261227nu1'), 'Đang tải Tử Liên Nữ Tu...'),
     track(loadImage('assets/player_defeat_both_6x2.png'), 'Đang tải hoạt ảnh nhân vật...'),
     track(loadImage('assets/mounts-sheet.jpg'), 'Đang tải linh thú...'),
     track(loadImage('assets/monsters-sheet.jpg'), 'Đang tải yêu quái...'),
@@ -303,14 +305,20 @@ export async function preloadGameAssets(onProgress) {
     ...wingIds.map((id) => track(loadImage(`assets/wings/${id}.png`), 'Đang tải linh dực...')),
     ...propIds.map((id) => track(loadImage(`assets/props/${id}.png`), 'Đang tải cảnh vật...')),
     ...terrainIds.map((id) => track(loadImage(`assets/terrain/${id}.png`), 'Đang tải địa hình...')),
-    trackSoft(loadImage('assets/player_thanh_nu_side_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
-    trackSoft(loadImage('assets/player_thanh_nu_front_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
-    trackSoft(loadImage('assets/player_bang_nu_side_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
-    trackSoft(loadImage('assets/player_bang_nu_front_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
-    trackSoft(loadImage('assets/player_hoa_tu_side_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
-    trackSoft(loadImage('assets/player_hoa_tu_front_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
-    trackSoft(loadImage('assets/player_loi_tu_side_4x3.png'), 'Đang tải đạo nhân khởi đầu...'),
-    trackSoft(loadImage('assets/player_loi_tu_front_4x3.png'), 'Đang tải đạo nhân khởi đầu...')
+    track(loadImage('assets/player_thanh_van_side_4x3.png?v=20261227chars3'), 'Đang tải Mặc Lam Kiếm Tu...'),
+    track(loadImage('assets/player_thanh_van_front_4x3.png?v=20261227chars3'), 'Đang tải Mặc Lam Kiếm Tu...'),
+    track(loadImage('assets/player_thanh_van_back_4x3.png?v=20261227chars3'), 'Đang tải Mặc Lam Kiếm Tu...'),
+    track(loadImage('assets/player_bich_lac_side_4x3.png?v=20261227chars3'), 'Đang tải Thanh Liên Tiên Tử...'),
+    track(loadImage('assets/player_bich_lac_front_4x3.png?v=20261227chars3'), 'Đang tải Thanh Liên Tiên Tử...'),
+    track(loadImage('assets/player_bich_lac_back_4x3.png?v=20261227chars3'), 'Đang tải Thanh Liên Tiên Tử...'),
+    trackSoft(loadImage('assets/player_bang_nu_side_4x3.png'), 'Đang tải Hàn Sương Nguyệt Cơ...'),
+    trackSoft(loadImage('assets/player_bang_nu_front_4x3.png'), 'Đang tải Hàn Sương Nguyệt Cơ...'),
+    track(loadImage('assets/player_hoa_tu_side_4x3.png?v=20261227hoatu1'), 'Đang tải Xích Diễm Kiếm Hiệp...'),
+    track(loadImage('assets/player_hoa_tu_front_4x3.png?v=20261227hoatu1'), 'Đang tải Xích Diễm Kiếm Hiệp...'),
+    track(loadImage('assets/player_hoa_tu_back_4x3.png?v=20261227hoatu1'), 'Đang tải Xích Diễm Kiếm Hiệp...'),
+    track(loadImage('assets/player_huyen_mac_side_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...'),
+    track(loadImage('assets/player_huyen_mac_front_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...'),
+    track(loadImage('assets/player_huyen_mac_back_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...')
   ]);
   emit(92, 'Đang giải mã trang bị & binh khí...');
 
@@ -325,8 +333,19 @@ export async function preloadGameAssets(onProgress) {
     gameAssets.terrain[id] = restImgs[idx++];
   });
   const extraCharPacks = {};
-  for (const [cid, defeatRow] of [['thanh_nu', 0], ['bang_nu', 0], ['hoa_tu', 1], ['loi_tu', 1]]) {
-    extraCharPacks[cid] = { side: restImgs[idx++], front: restImgs[idx++], defeatRow };
+  for (const [cid, defeatRow, hasBack] of [
+    ['nam', 1, true],
+    ['thanh_nu', 0, true],
+    ['bang_nu', 0, false],
+    ['hoa_tu', 1, true],
+    ['loi_tu', 1, true]
+  ]) {
+    extraCharPacks[cid] = {
+      side: restImgs[idx++],
+      front: restImgs[idx++],
+      back: hasBack ? restImgs[idx++] : null,
+      defeatRow
+    };
   }
 
   // Slice 30 Gemini-generated equipment icons (6 columns x 5 rarity tiers)
@@ -384,6 +403,9 @@ export async function preloadGameAssets(onProgress) {
     city: mapCity,
     town: mapTown,
     frontierCity: mapFrontierCity,
+    demonCity: mapDemonCity,
+    spiritCity: mapSpiritCity,
+    tea: mapTea || mapPine,
     pine: mapPine,
     valley: mapPine,
     peak: mapPeak
@@ -397,7 +419,7 @@ export async function preloadGameAssets(onProgress) {
     rightB: sliceAndKey({ img: heroSheetImg, cols: 2, rows: 2, col: 1, row: 1, mode: 'green', padFrac: 0.02 })
   };
 
-  const buildSidePack = (sideImg, frontImg, defeatRow) => {
+  const buildSidePack = (sideImg, frontImg, defeatRow, backImg = null) => {
     const idle = [0, 1, 2, 3].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 0 }));
     const move = [0, 1, 2, 3].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 1 }));
     // Skip Row 2 Col 3 (bottom-right blank cell)
@@ -405,21 +427,26 @@ export async function preloadGameAssets(onProgress) {
     const idleDown = [0, 1, 2, 3].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 0 }));
     const moveDown = [0, 1, 2, 3].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 1 }));
     const attackDown = [0, 1, 2].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 2 }));
+    const idleUp = backImg ? [0, 1, 2, 3].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 0 })) : null;
+    const moveUp = backImg ? [0, 1, 2, 3].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 1 })) : null;
+    const attackUp = backImg ? [0, 1, 2].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 2 })) : null;
     const defeat = [0, 1, 2, 3, 4, 5].map((c) => sliceGridCell({ img: defeatBothImg, cols: 6, rows: 2, col: c, row: defeatRow }));
-    return { idle, move, attack, idleDown, moveDown, attackDown, hit: defeat[0], defeat };
+    return { idle, move, attack, idleDown, moveDown, attackDown, idleUp, moveUp, attackUp, hit: defeat[0], defeat };
   };
 
   gameAssets.playerSide = {
-    female: buildSidePack(nuSideImg, nuFrontImg, 0),
-    male: buildSidePack(namSideImg, namFrontImg, 1)
+    nu: buildSidePack(nuSideImg, nuFrontImg, 0, nuBackImg)
   };
-  gameAssets.playerSide.nu = gameAssets.playerSide.female;
-  gameAssets.playerSide.nam = gameAssets.playerSide.male;
-  for (const [cid, pair] of Object.entries(extraCharPacks)) {
-    if (pair.side && pair.front) {
-      gameAssets.playerSide[cid] = buildSidePack(pair.side, pair.front, pair.defeatRow);
+  gameAssets.playerSide.female = gameAssets.playerSide.nu;
+  for (const [cid, pack] of Object.entries(extraCharPacks)) {
+    if (pack.side && pack.front) {
+      gameAssets.playerSide[cid] = buildSidePack(pack.side, pack.front, pack.defeatRow, pack.back);
     }
   }
+  gameAssets.playerSide.male = gameAssets.playerSide.nam;
+  gameAssets.playerSide.thanh_van = gameAssets.playerSide.nam;
+  gameAssets.playerSide.bich_lac = gameAssets.playerSide.thanh_nu;
+  gameAssets.playerSide.huyen_mac = gameAssets.playerSide.loi_tu;
 
   gameAssets.mounts = {
     fox: sliceAndKey({ img: mountSheetImg, cols: 2, rows: 2, col: 0, row: 0, mode: 'green', padFrac: 0.02 }),

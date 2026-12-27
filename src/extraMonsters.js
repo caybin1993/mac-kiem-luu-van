@@ -40,7 +40,7 @@ export const BASE_MONSTER_ARCHETYPES = {
 export const EXTRA_ZONE_MONSTERS = {
   // === PHÀM GIỚI (14 map) ===
   tea: [
-    ['Đạo Tặc Hái Trà', 'bandit', 'swift', 'hue-rotate(25deg) brightness(1.06)', 14, 0.92, 0.96, 1.05, 'tea_dao_tac_hai_tra'],
+    ['Đạo Tặc Hái Trà', 'bandit', 'swift', '', 14, 0.92, 0.96, 1.05, 'tea_dao_tac_hai_tra'],
     ['Trà Diệp Độc Thiềm', 'toad', 'ranged', 'hue-rotate(42deg) brightness(1.08)', 12, 0.88, 1.04, 1.08, 'tea_tra_diep_doc_thiem'],
     ['Trà Sơn Cổ Trư', 'boar', 'heavy', 'hue-rotate(38deg) saturate(0.95)', 8, 1.38, 1.12, 1.32, 'tea_tra_son_co_tru']
   ],

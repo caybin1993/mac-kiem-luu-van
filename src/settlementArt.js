@@ -11,10 +11,10 @@ export const SETTLEMENTS={
  frontierCity:{art:'map-frontier-city.jpg',seed:51209,ground:'#6b8b65',road:'#c4b898',water:'#348b8d',accent:'#9be0bd',
   sites:[['hall',164,98,112,64],['hall',436,98,112,64],['hall',122,216,90,58],['tower',478,216,86,60],['hall',122,468,88,58],['shop',472,472,98,60],['tower',92,592,62,54],['tower',508,592,62,54]],
   pools:[[132,576,72,42],[456,574,72,42]]},
- spiritCity:{art:'',seed:74119,ground:'#284f6e',road:'#e4e8f0',water:'#55c4c7',accent:'#ffe29b',
+ spiritCity:{art:'map-spirit-city.jpg',seed:74119,ground:'#284f6e',road:'#e4e8f0',water:'#55c4c7',accent:'#ffe29b',
   sites:[['hall',174,96,118,66],['hall',426,96,118,66],['tower',84,96,64,58],['tower',516,96,64,58],['hall',118,228,96,62],['hall',482,228,96,62],['hall',112,482,92,60],['hall',488,482,92,60],['tower',74,622,64,54],['tower',526,622,64,54]],
   pools:[[108,162,64,38],[492,162,64,38],[122,576,68,36],[478,576,68,36]]},
- demonCity:{art:'',seed:91373,ground:'#2a232b',road:'#4b4048',water:'#b83e26',accent:'#ff8455',
+ demonCity:{art:'map-demon-city.jpg',seed:91373,ground:'#2a232b',road:'#4b4048',water:'#b83e26',accent:'#ff8455',
   sites:[['hall',174,96,118,66],['hall',426,96,118,66],['tower',80,94,64,58],['tower',520,94,64,58],['hall',116,232,94,62],['hall',484,232,94,62],['hall',112,486,92,60],['hall',488,486,92,60],['tower',72,624,66,56],['tower',528,624,66,56]],
   pools:[[108,160,64,38],[492,160,64,38],[120,576,70,38],[480,576,70,38]]}
 };
@@ -353,6 +353,36 @@ const AUTHORED_BLOCKS={
   [76,120,218,248],[392,130,516,264],
   [82,390,224,522],[376,396,522,520],
   [124,548,248,616],[352,548,476,616]
+ ],
+ demonCity:[
+  // Outer obsidian walls (keep N/S/E/W gates & avenues open)
+  [0,0,252,110],[348,0,600,110],
+  [0,0,52,272],[0,366,52,700],
+  [548,0,600,272],[548,366,600,700],
+  [0,602,248,700],[352,602,600,700],
+  // NW: Ma Sư Điện (demon cult hall)
+  [52,110,252,258],
+  // NE: Độc Dược Các (alchemy pavilion & garden beds)
+  [352,112,548,258],
+  // SW: Hắc Thị outer wall/corner stalls + inner lava strip
+  [52,374,180,418],[56,524,186,604],
+  // SE: Huyết Lô Rèn (volcanic demon forge) & magma pool
+  [364,394,548,546],[372,546,512,604]
+ ],
+ spiritCity:[
+  // Outer white-marble walls & floating cloud cliffs (keep N/S/E/W gates & avenues open)
+  [0,0,252,118],[348,0,600,118],
+  [0,0,50,278],[0,368,50,700],
+  [550,0,600,278],[550,368,600,700],
+  [0,590,248,700],[352,590,600,700],
+  // NW: Tinh Đài Tiên Điện (multi-tiered sapphire hall)
+  [52,126,232,262],
+  // NE: Bạch Liên Tiên Dược Các (alchemy pavilion & upper stream)
+  [366,126,548,266],
+  // Southern twin turquoise lotus ponds (inside curved walls)
+  [124,520,244,586],[356,520,476,586],
+  // SE: Star-forge furnace corner (keep open courtyard & anvil approachable)
+  [448,404,548,480]
  ]
 };
 
@@ -364,7 +394,7 @@ export function settlementObstacles(z,illustrated=false){
   const wet=z.id==='town'&&i<10;
   block(...b,wet?'water':'building',wet);
  }
-  const waterAreas=z.id==='city'?[[55,216,188,273],[409,216,543,273],[132,518,182,572],[382,510,476,566]]:z.id==='town'?[[408,485,476,535]]:[];
+  const waterAreas=z.id==='city'?[[55,216,188,273],[409,216,543,273],[132,518,182,572],[382,510,476,566]]:z.id==='town'?[[408,485,476,535]]:z.id==='demonCity'?[[56,524,186,604],[372,546,512,604]]:z.id==='spiritCity'?[[124,520,244,586],[356,520,476,586]]:[];
   for(const o of a)if(waterAreas.some(([x1,y1,x2,y2])=>o.x/sx>x1&&o.x/sx<x2&&o.y/sy>y1&&o.y/sy<y2)){
    o.kind='water';o.flyPassable=true;
   }
@@ -384,8 +414,8 @@ const WATER_POINTS={
  city:[[110,238],[144,243],[474,239],[506,251],[170,530],[442,549]],
  town:[[17,135],[40,231],[16,384],[29,458],[28,627],[166,666],[576,133],[569,230],[579,390],[562,578],[428,667],[445,501]],
  frontierCity:[[182,566],[214,578],[392,562],[448,574],[372,188],[194,432]],
- spiritCity:[[112,162],[488,162],[122,576],[478,576]],
- demonCity:[[108,160],[492,160],[120,576],[480,576]]
+ spiritCity:[[182,556],[416,556],[462,258],[114,274],[228,452]],
+ demonCity:[[182,584],[410,584],[118,546],[470,566]]
 };
 export function drawSettlementAmbient(g,z,time,illustrated){
  const points=WATER_POINTS[z.id];if(!points)return;

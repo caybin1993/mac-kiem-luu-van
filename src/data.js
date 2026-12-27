@@ -413,8 +413,9 @@ export const ZONES = {
     name: 'Vụ Trà Bình',
     tier: 'Luyện Khí · Sơ~Trung',
     weather: 'Sáng Sớm · Sương Trà',
-    baseMap: 'pine',
-    filter: 'hue-rotate(28deg) saturate(1.15) brightness(1.04)',
+    baseMap: 'tea',
+    fullMapArt: true,
+    filter: '',
     mapPos: { x: 16, y: 13 },
     links: ['sakura', 'city'],
     safe: false,
@@ -1128,6 +1129,162 @@ installDemonRealm(ZONES);
   upsertPortal('astralPalace', 'spiritCity', { tx: 1560, ty: 1050 });
   upsertPortal('spiritCity', 'dawnSealTerrace', { x: 100, y: 1050, label: 'Tây Môn → Đài Ấn Tịch Dương', tx: 2546, ty: 660 });
   upsertPortal('dawnSealTerrace', 'spiritCity', { x: 2546, y: 485, label: '↑ Thiên Khuyết Thành', tx: 240, ty: 1050 });
+
+  // 4) Vụ Trà Bình: kiến trúc Nền lát gạch liền mạch (Seamless Tiles) + Vật thể rời Y-Sorting (Modular Props)
+  const tea = zones.tea;
+  if (tea) {
+    const oldW = tea.w, oldH = tea.h;
+    tea.fullMapArt = false;
+    tea.w = 1728;
+    tea.h = 2304;
+    tea.ground = '#5e8853';
+    tea.pathColor = '#b89d72';
+    tea.spawn = { x: 864, y: 2060 };
+    const portalCoords = {
+      village: { x: 864, y: 2210 },
+      sakura: { x: 1640, y: 1152 },
+      frost: { x: 864, y: 115 },
+      dewGrove: { x: 140, y: 1152 }
+    };
+    for (const p of tea.portals || []) {
+      const nc = portalCoords[p.target];
+      if (nc) { p.x = nc.x; p.y = nc.y; }
+      else { p.x = Math.round((p.x / oldW) * tea.w); p.y = Math.round((p.y / oldH) * tea.h); }
+    }
+    for (const z of Object.values(zones)) {
+      for (const p of z.portals || []) {
+        if (p.target !== 'tea') continue;
+        if (z.id === 'village' || z.id === 'sakura') { p.tx = 864; p.ty = 2020; }
+        else if (z.id === 'frost') { p.tx = 1480; p.ty = 1152; }
+        else if (z.id === 'dewGrove') { p.tx = 290; p.ty = 1152; }
+        else { p.tx = Math.round((p.tx / oldW) * tea.w); p.ty = Math.round((p.ty / oldH) * tea.h); }
+      }
+    }
+    const existingHerbs = (tea.props || []).filter((p) => p.kind === 'herb').map((pr) => ({
+      ...pr,
+      x: Math.round((pr.x / oldW) * tea.w),
+      y: Math.round((pr.y / oldH) * tea.h)
+    }));
+    // Cấu hình Seamless Tiles (grass_tile.png repeat 256×256 + path_tile + water_tile)
+    tea.tiledBiome = {
+      id: 'tea',
+      ver: '20261227tb2',
+      scatterSeed: 20261227,
+      petalColors: ['#fffaf0', '#ffe999', '#ffd6e2'],
+      propAssets: [
+        'tea_bush_1', 'tea_bush_2', 'tea_hedge',
+        'camellia_tree_1', 'camellia_tree_2', 'camellia_tree_3',
+        'bamboo_pavilion', 'tea_basket', 'drying_rack', 'stone_lantern',
+        'wood_bridge_h', 'wood_bridge_v', 'stream_rock', 'reeds',
+        'pine_tree_1', 'pine_tree_2', 'pine_tree_3', 'mountain_rock'
+      ],
+      plaza: { x: 864, y: 1152, r: 150 },
+      paths: [
+        // Trục Bắc - Nam nối Hàn Nguyệt Cốc ↔ Làng Thê Hà
+        { width: 156, points: [[864, 90], [864, 640], [864, 1152], [864, 1740], [864, 2240]] },
+        // Trục Tây - Đông nối Linh Lộ Cốc ↔ Lạc Anh Giản
+        { width: 146, points: [[110, 1152], [520, 1152], [864, 1152], [1260, 1152], [1660, 1152]] },
+        // Nhánh phụ lên chòi tre Tây Bắc
+        { width: 96, points: [[864, 680], [640, 560], [380, 480]] },
+        // Nhánh phụ sang cầu gỗ Tây Nam
+        { width: 92, points: [[864, 1760], [580, 1760], [280, 1760]] }
+      ],
+      waterAreas: [
+        { x: -10, y: 1620, w: 480, h: 190, radius: 56 },
+        { x: 180, y: 1740, w: 230, h: 580, radius: 52 }
+      ],
+      bridgeWalkRects: [
+        { x1: 210, y1: 1660, x2: 390, y2: 1860 }, // cầu ngang trên suối
+        { x1: 145, y1: 1945, x2: 435, y2: 2055 }  // cầu dọc/ngang qua nhánh dưới
+      ]
+    };
+    const mkP = (propId, x, y, w, h, opts = {}) => ({ propId, x, y, w, h, ...opts });
+    tea.props = [
+      ...existingHerbs,
+      // === CỤM TÂY NAM: Cầu gỗ (ground=true nằm dưới chân nhân vật) + đá ven suối + bụi lau sậy ===
+      mkP('wood_bridge_v', 300, 1745, 130, 210, { ground: true }),
+      mkP('wood_bridge_h', 295, 2000, 240, 110, { ground: true }),
+      mkP('stream_rock', 120, 1600, 76, 56, { collide: { r: 22, kind: 'rock' } }),
+      mkP('stream_rock', 485, 1680, 72, 52, { collide: { r: 20, kind: 'rock' } }),
+      mkP('stream_rock', 430, 2150, 78, 56, { collide: { r: 22, kind: 'rock' } }),
+      mkP('stream_rock', 150, 1890, 70, 50, { collide: { r: 19, kind: 'rock' } }),
+      mkP('reeds', 465, 1835, 58, 70),
+      mkP('reeds', 145, 2090, 58, 70),
+      mkP('reeds', 435, 2220, 56, 68),
+      mkP('reeds', 70, 1825, 54, 66),
+
+      // === CỤM TÂY BẮC: Chòi tre hái trà, giàn phơi trà, gùi trà, đèn đá ===
+      mkP('bamboo_pavilion', 340, 440, 276, 238, { footOffset: 16, collide: { rect: [96, 48, -14], kind: 'building' } }),
+      mkP('drying_rack', 555, 495, 116, 90, { collide: { r: 24, kind: 'prop' } }),
+      mkP('drying_rack', 175, 515, 110, 86, { collide: { r: 22, kind: 'prop' } }),
+      mkP('tea_basket', 495, 550, 56, 56),
+      mkP('tea_basket', 240, 565, 54, 54),
+      mkP('stone_lantern', 475, 470, 48, 72, { collide: { r: 12, kind: 'prop' } }),
+      mkP('stone_lantern', 755, 1020, 48, 72, { collide: { r: 12, kind: 'prop' } }),
+      mkP('stone_lantern', 973, 1020, 48, 72, { collide: { r: 12, kind: 'prop' } }),
+      mkP('stone_lantern', 755, 1290, 48, 72, { collide: { r: 12, kind: 'prop' } }),
+      mkP('stone_lantern', 973, 1290, 48, 72, { collide: { r: 12, kind: 'prop' } }),
+
+      // === LUỐNG TRÀ & BỤI CHÈ (phủ đẹp 4 góc nhưng giữ lối đi thoáng) ===
+      mkP('tea_hedge', 1200, 460, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1410, 460, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1170, 620, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1390, 620, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1220, 790, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1440, 790, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 290, 810, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 515, 810, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 260, 965, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 490, 965, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 290, 1380, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 520, 1380, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1170, 1410, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1390, 1410, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1200, 1580, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_hedge', 1420, 1580, 176, 78, { collide: { rect: [70, 16, -6], kind: 'bush', flyPassable: true } }),
+      mkP('tea_bush_1', 690, 680, 92, 68),
+      mkP('tea_bush_2', 1030, 520, 102, 74),
+      mkP('tea_bush_1', 1050, 880, 94, 70),
+      mkP('tea_bush_2', 660, 1510, 102, 74),
+      mkP('tea_bush_1', 1030, 1680, 94, 70),
+      mkP('tea_bush_2', 690, 1940, 100, 72),
+      mkP('tea_basket', 1085, 1370, 56, 56),
+      mkP('tea_basket', 605, 1010, 54, 54),
+
+      // === CÂY HOA TRÀ NỞ HOA (3 biến thể trắng / hồng phớt / kem vàng) ===
+      mkP('camellia_tree_1', 670, 340, 152, 152, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_2', 1080, 310, 160, 160, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_3', 1580, 340, 148, 148, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_2', 140, 690, 152, 152, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_1', 1590, 920, 150, 150, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_3', 650, 1280, 142, 142, { collide: { r: 20, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_1', 1090, 1280, 144, 144, { collide: { r: 20, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_2', 135, 1510, 148, 148, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_3', 1560, 1340, 146, 146, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_1', 640, 2110, 148, 148, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+      mkP('camellia_tree_2', 1085, 2100, 150, 150, { collide: { r: 22, oy: -12, kind: 'tree', flyPassable: true } }),
+
+      // === CỤM ĐÔNG NAM: Hàng thông cổ thụ & đá núi ===
+      mkP('pine_tree_1', 1290, 1890, 138, 178, { collide: { r: 20, oy: -14, kind: 'tree', flyPassable: true } }),
+      mkP('pine_tree_2', 1470, 1840, 152, 194, { collide: { r: 22, oy: -14, kind: 'tree', flyPassable: true } }),
+      mkP('pine_tree_3', 1620, 1930, 130, 166, { collide: { r: 20, oy: -14, kind: 'tree', flyPassable: true } }),
+      mkP('pine_tree_2', 1380, 2060, 146, 188, { collide: { r: 22, oy: -14, kind: 'tree', flyPassable: true } }),
+      mkP('pine_tree_1', 1565, 2120, 142, 182, { collide: { r: 20, oy: -14, kind: 'tree', flyPassable: true } }),
+      mkP('pine_tree_3', 1210, 2160, 130, 166, { collide: { r: 20, oy: -14, kind: 'tree', flyPassable: true } }),
+      mkP('mountain_rock', 1230, 1770, 108, 82, { collide: { r: 30, oy: -6, kind: 'rock' } }),
+      mkP('mountain_rock', 1610, 1730, 104, 78, { collide: { r: 28, oy: -6, kind: 'rock' } }),
+      mkP('mountain_rock', 1120, 1980, 96, 72, { collide: { r: 26, oy: -6, kind: 'rock' } }),
+      mkP('mountain_rock', 1450, 2220, 112, 84, { collide: { r: 32, oy: -6, kind: 'rock' } }),
+      // Đá núi viền phía Bắc tạo chiều sâu
+      mkP('mountain_rock', 680, 170, 104, 78, { collide: { r: 28, oy: -6, kind: 'rock' } }),
+      mkP('mountain_rock', 1050, 170, 102, 76, { collide: { r: 28, oy: -6, kind: 'rock' } })
+    ];
+    // Điều chỉnh mật độ quái vừa đẹp cho đồi trà 1728×2304 (đủ 5 loài, không chồng lấn)
+    const capMap = { 'Trà Sơn Linh Hầu': 16, 'Thanh Phong Hồ': 14, 'Đạo Tặc Hái Trà': 12, 'Trà Diệp Độc Thiềm': 9, 'Trà Sơn Cổ Trư': 5 };
+    for (const sp of tea.spawns || []) {
+      if (capMap[sp.name]) sp.count = capMap[sp.name];
+    }
+  }
 })(ZONES);
 
 export const WORLD_MONSTERS = attachLegacyCatalog(ZONES);

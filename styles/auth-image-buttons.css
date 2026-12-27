@@ -1,0 +1,127 @@
+/* Original painted jade-and-bronze artwork. Only title-screen controls. */
+#phone-shell #title-screen :is(
+  #btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,
+  #btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,
+  #btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,
+  #btn-confirm-create,#btn-back-login,#studio-local-start,
+  #auth-tab-login,#auth-tab-register
+) {
+  --jade-end: clamp(23px, 7vw, 34px);
+  --jade-light: brightness(.79) saturate(.89);
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
+  box-sizing: border-box;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: #fff5d8 !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  text-shadow: 0 1px 1px #102a1c, 0 2px 3px #102a1c, 0 0 3px #102a1c !important;
+  padding: 5px var(--jade-end) !important;
+  line-height: 1.13 !important;
+  min-width: 0 !important;
+  min-height: 40px !important;
+  cursor: pointer;
+}
+
+#phone-shell #title-screen :is(
+  #btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,
+  #btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,
+  #btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,
+  #btn-confirm-create,#btn-back-login,#studio-local-start,
+  #auth-tab-login,#auth-tab-register
+)::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  box-sizing: border-box;
+  background: none !important;
+  border: solid transparent !important;
+  border-width: 0 var(--jade-end) !important;
+  border-image: url('../assets/ui/auth-jade-tablet.png') 0 22% fill stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  pointer-events: none;
+  filter: var(--jade-light);
+  z-index: -1 !important;
+}
+
+#phone-shell #title-screen :is(
+  #btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,
+  #btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,
+  #btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,
+  #btn-confirm-create,#btn-back-login,#studio-local-start,
+  #auth-tab-login,#auth-tab-register
+)::after {
+  content: none !important;
+  display: none !important;
+}
+
+#phone-shell #title-screen :is(
+  #btn-open-login,#btn-auth-submit,#btn-continue-game,#btn-open-create,
+  #btn-char-select-new,#btn-confirm-create,#btn-local-test,#studio-local-start
+), #phone-shell #title-screen .auth-tabs button.active {
+  --jade-light: brightness(.94) saturate(1.02);
+}
+
+/* Stack the entry actions so the painted ends retain their proportions.
+   The surrounding card, logo and background remain unchanged. */
+#phone-shell #title-screen #login-card .login-actions.mklv-only-auth {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 4px !important;
+}
+#phone-shell #title-screen #login-card .login-actions button {
+  --jade-end: clamp(40px, 13vw, 60px);
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  font-size: clamp(15px, 4vw, 19px) !important;
+}
+#phone-shell #title-screen #login-card .login-actions button::before {
+  border: 0 !important;
+  border-image: none !important;
+  background: url('../assets/ui/auth-jade-tablet.png') center / 100% 100% no-repeat !important;
+}
+#phone-shell #title-screen #login-card #btn-quick-guest {
+  padding-inline: 28px !important;
+  font-size: clamp(13px, 3.8vw, 16px) !important;
+  white-space: nowrap !important;
+}
+#phone-shell #title-screen #login-card :is(#btn-local-resume,#btn-local-test) {
+  padding-inline: 26px !important;
+  font-size: 14px !important;
+}
+#phone-shell #title-screen .auth-tabs button {
+  --jade-end: 23px;
+  font-size: 13px !important;
+  min-height: 38px !important;
+  padding-inline: 14px !important;
+  white-space: nowrap !important;
+}
+#phone-shell #title-screen :is(#btn-auth-back,#btn-auth-submit,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login) {
+  --jade-end: clamp(18px, 5vw, 26px);
+  flex: 1 1 0;
+  font-size: 13px !important;
+  padding-inline: 18px !important;
+  letter-spacing: 0 !important;
+}
+#phone-shell #title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start,#auth-tab-login,#auth-tab-register):focus-visible {
+  outline: 2px solid #f8d992;
+  outline-offset: 2px;
+}
+@media(max-height: 660px) {
+  #phone-shell #title-screen #login-card .login-actions button {
+    height: 38px !important;
+    min-height: 38px !important;
+  }
+}

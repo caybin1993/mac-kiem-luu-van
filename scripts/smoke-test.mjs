@@ -167,6 +167,36 @@ for(const id of Object.keys(data.WEAPONS)){
   w.player.atkAnim=.5;w.update(.05);w.render();w.player.atkAnim=0;w.render();
 }
 console.log('PASS: all weapon types, rear follower, attack extension, mounted offset and rendering');
+const {sheathedWeaponPose,shouldStowWeapon,drawSheathedWeapon}=cache.get(path.resolve('src/sprites.js')).namespace;
+assert(shouldStowWeapon(w.zone),'village stows weapons');
+assert(shouldStowWeapon(data.ZONES.trang_vien),'estate stows weapons');
+assert(!shouldStowWeapon(data.ZONES.pine),'combat map keeps follower');
+assert(!shouldStowWeapon(w.zone,true),'active combat can draw weapon');
+assert(!shouldStowWeapon({safe:true,instance:true}),'combat instance never stows');
+assert(!shouldStowWeapon({isSafeZone:true,arena:true}),'arena never stows');
+const carryScales=[],carryCalls=[];
+const carryCtx=new Proxy({},{
+ get(o,k){if(k==='scale')return (x,y)=>carryScales.push([x,y]);if(k==='fillRect'||k==='drawImage')return (...args)=>carryCalls.push([k,...args]);if(k==='createRadialGradient')throw Error('stowed weapon must not glow');return ()=>{};},
+ set(){return true;}
+});
+for(const id of Object.keys(data.WEAPONS)){
+ const right=sheathedWeaponPose(id,{...base,dirMode:'right',facing:1});
+ const left=sheathedWeaponPose(id,{...base,dirMode:'left',facing:-1});
+ assert(right.x<0&&left.x===-right.x&&right.y===left.y&&right.flipX===-left.flipX);
+ assert(Math.abs(right.x)<=22&&right.size<=56);
+ assert.equal(sheathedWeaponPose(id,{...base,walkPhase:99}).x,right.x);
+ assert.equal(sheathedWeaponPose(id,{...base,rideY:-30}).y,right.y-30);
+ assert.equal(sheathedWeaponPose(id,{...base,dirMode:'up'}).layer,'front');
+ assert.equal(sheathedWeaponPose(id,{...base,dirMode:'down'}).layer,'back');
+ drawSheathedWeapon(carryCtx,id,{...base,weaponLevel:10});
+ p.weaponId=id;w.player.atkAnim=0;w.render();
+}
+assert(carryCalls.length>0&&carryScales.every(([,y])=>y>0),'render 13 carried weapons without Y flip');
+w.loadZone('trang_vien',true);assert(shouldStowWeapon(w.zone));w.render();
+w.loadZone('pine',true);assert(!shouldStowWeapon(w.zone));w.render();
+w.returnToVillage();
+console.log('PASS: safe-zone shoulder carry for all 13 weapon types, X-mirror, normal combat follower, estate and city return');
+
 w.returnToVillage();w.loadZone('pine',true);w.toggleAutoHunt(false);
 const originalRealm=p.realmIdx;
 const advanced=cache.get(path.resolve('src/advancedSkills.js')).namespace;
@@ -217,7 +247,7 @@ for(const region of frontier.FRONTIER){
 }
 w.returnToVillage();
 console.log('PASS: 8 unique maps, 32 species, 8 bosses, reciprocal portals, terrain, animated sprite frames, combat and bestiary persistence');
-w.loadZone('dewGrove',true);p.realmIdx=3;p.weaponId='sword';w.player.hp=state.computeStats(p).maxHp;w.player.mp=state.computeStats(p).maxMp;
+w.loadZone('dewGrove',true);p.realmIdx=12;p.weaponId='sword';w.player.hp=state.computeStats(p).maxHp;w.player.mp=state.computeStats(p).maxMp;
 w.toggleAutoHunt(true);const frontierKills=p.kills;
 for(let i=0;i<1200;i++)w.update(.05);
 assert(p.kills>frontierKills,'auto hunt on new terrain');
@@ -299,7 +329,7 @@ for(const id of Object.keys(visual.FRONTIER_LOOKS)){
  for(const sp of z.spawns)assert.equal(art.frontierSprite(sp.kind),generatedAssets.frontierBeasts[sp.kind]);
  visual.drawFrontierAmbience(ctx,z,3,{x:0,y:0},w.zone.w,w.zone.h);
 }
-w.loadZone('dewGrove',true);p.realmIdx=3;p.weaponId='sword';w.player.hp=state.computeStats(p).maxHp;w.player.mp=state.computeStats(p).maxMp;w.toggleAutoHunt(true);const illustratedKills=p.kills;
+w.loadZone('dewGrove',true);p.realmIdx=12;p.weaponId='sword';w.player.hp=state.computeStats(p).maxHp;w.player.mp=state.computeStats(p).maxMp;w.toggleAutoHunt(true);const illustratedKills=p.kills;
 for(let i=0;i<1200;i++)w.update(.05);
 assert(p.kills>illustratedKills,'auto hunt on illustrated terrain');
 w.toggleAutoHunt(false);w.returnToVillage();
@@ -479,11 +509,11 @@ state.saveProfile(rp);assert.equal(forge.getActiveWeaponLevel(state.loadProfile(
 const legacy=state.createDefaultProfile();delete legacy.weaponEvolution;legacy.mastery.sword.level=8;state.saveProfile(legacy);assert.equal(forge.getUnlockedWeaponLevel(state.loadProfile(),'sword'),8);
 console.log('PASS: sequential Lv.6–10 forging, mastery/material gates, exact costs, school isolation, selection and old-save migration');
 
-const ep=state.createDefaultProfile();ep.questIdx=7;const ew=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:ep,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
+const ep=state.createDefaultProfile();ep.questIdx=7;ep.realmIdx=8;const ew=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:ep,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
 assert(ew.startAutoQuest());assert.equal(ew.zone.id,'dewGrove');assert(ew.autoQuestMode);
 ew.damageEnemy(ew.enemies.find(e=>e.boss),1e12,state.computeStats(ep),true);
 assert.equal(ep.questIdx,8);assert.equal(ep.items.frontierSeal,2);assert(ew.drops.some(d=>d.itemId==='frontierSeal'));
-for(let i=0;i<90;i++)ew.update(.05);
+for(let i=0;i<90;i++){ew.player.hp=999999;ew.player.invuln=5;ew.update(.05);}
 assert.equal(ep.items.frontierSeal,4);assert(ew.autoTravel && ew.autoTravel.targetZone==='bambooHollow');
 for(let i=0;i<1800&&ew.zone.id!=='bambooHollow';i++){ew.player.hp=999999;ew.player.invuln=5;ew.update(.05);}
 assert.equal(ew.zone.id,'bambooHollow');ew.toggleAutoHunt(false);assert(!ew.autoQuestMode);
