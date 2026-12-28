@@ -46,6 +46,7 @@ import { planAim,drawSkillAim } from './skillAim.js';
 import { launchWeaponFlight,tickWeaponFlight,drawWeaponFlight } from './weaponFlight.js';
 import { enqueueSkillVfx, skillVfxForCast, drawSkillVfx, drawStyledProjectile } from './skillVfx.js';
 import { createFistSkillVfx, drawFistSkillVfx } from './weaponVfx.js';
+import { shouldSpawnWideSkillVfx, createWideSkillVfx, drawWideSkillVfx } from './wideSkillVfx.js';
 import { getActiveWeaponLevel, FORGE_MATERIALS, forgeBossRewards } from './weaponLevels.js';
 import { tickAutoHeal } from './autoHeal.js';
 import { ROLE_STATS } from './frontier.js';
@@ -1955,6 +1956,12 @@ export class GameWorld {
         if (legFx) legFx.suppressedByCustom = true;
         enqueueSkillVfx(this, legFx);
       } else {
+        if (shouldSpawnWideSkillVfx(vfxWeapon?.id, skill, slotIdx)) {
+          const isPoint = slotIdx === 3 || (aimed && aimed.form === 'point');
+          const fxX = isPoint ? (position ? position.x : this.player.x + Math.cos(ang) * 70) : this.player.x;
+          const fxY = isPoint ? (position ? position.y : this.player.y + Math.sin(ang) * 70) : this.player.y;
+          this.effects.push(createWideSkillVfx(this, vfxWeapon.id, skill, { x: fxX, y: fxY, sx: this.player.x, sy: this.player.y, angle: ang, radius: skill.radius }));
+        }
         enqueueSkillVfx(this,skillVfxForCast(this,vfxWeapon,skill,slotIdx,position,ang,aimed));
       }
     }
@@ -3457,6 +3464,7 @@ export class GameWorld {
     this.effects.forEach((fx) => {
       if(fx.type==='petSkill'||fx.type==='petSoul'){drawPetCombatVfx(ctx,fx,'ground');return;}
       if (fx.type === 'fistSkillVfx') { drawFistSkillVfx(ctx, fx, 'ground', this.player); return; }
+      if (fx.type === 'wideSkillVfx') { drawWideSkillVfx(ctx, fx, 'ground', this.player); return; }
       if ((fx.type==='advancedSkill'||fx.type==='signatureSkill') && fx.style){if(!fx.suppressedByCustom)drawSkillVfx(ctx,fx,'ground');return;}
       if (fx.type !== 'arrayRing') return;
       const p = fx.life / fx.maxLife;
@@ -4080,6 +4088,9 @@ export class GameWorld {
       } else if (fx.type === 'fistSkillVfx') {
         ctx.globalAlpha = 1;
         drawFistSkillVfx(ctx, fx, 'front', this.player);
+      } else if (fx.type === 'wideSkillVfx') {
+        ctx.globalAlpha = 1;
+        drawWideSkillVfx(ctx, fx, 'front', this.player);
       } else if (fx.type === 'powerGain') {
         drawPowerGainAura(ctx,fx,this.player);
       } else if (fx.type === 'ring') {
