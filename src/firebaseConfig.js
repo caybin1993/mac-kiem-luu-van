@@ -1,8 +1,14 @@
 // Cấu hình Firebase Project: mac-kiem-luu-van
 // MKLV 5: legacy adapter retained for reference; no production endpoints.
 export const FIREBASE_CONFIG = Object.freeze({
-  apiKey: '', authDomain: '', projectId: '', databaseURL: '',
-  storageBucket: '', messagingSenderId: '', appId: '', measurementId: ''
+  apiKey: "AIzaSyDSV1kf0nlkuvUpeZRqt-LfYCmi-98MupE",
+  authDomain: "mac-kiem-luu-van.firebaseapp.com",
+  projectId: "mac-kiem-luu-van",
+  databaseURL: "https://mac-kiem-luu-van-default-rtdb.asia-southeast1.firebasedatabase.app",
+  storageBucket: "mac-kiem-luu-van.firebasestorage.app",
+  messagingSenderId: "978347901130",
+  appId: "1:978347901130:web:93088b9cb2d75faaa1f433",
+  measurementId: "G-6C02J2FZ1M"
 });
 
 let localOfflineMode=false;
