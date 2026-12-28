@@ -2,7 +2,7 @@ import {equipmentRules,balancedEnhance,equipmentSetInfo,rarityCap} from './equip
 import {progressionFor,studySkills,studyStatus,learnStudy} from './skillProgression.js';
 import {renderRegionPanel} from './studioRegionUI.js';
 import {ensureDailyProgress} from './dailyProgress.js';
-import { renderOnlineHub } from './onlineHub.js?v=20261227a';
+import { renderOnlineHub } from './onlineHub.js?v=20261228duel1';
 import { renderChronicleModal } from './chronicleUI.js';
 import { renderInheritancePanel } from './inheritanceUI.js';
 import { evolvedSkill, branchDetail } from './inheritance.js';
@@ -27,7 +27,7 @@ import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal, getNpc
 import { getQuestHubAlertFlags, renderDailyActivityBar, renderDemonQuestsPanel, renderChallengesPanel, claimDailyMilestone, claimDemonQuest, claimChallengeQuest } from './questHub.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
 import { renderFriendsModal, invokeWelfare, upgradeGuestToAccount } from './firebaseService.js?v=20261227guest1';
-import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261228partyhud1';
+import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261228duel1';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
   fetchLeaderboard, fetchPinnedChat, fetchWorldChatV2, sendWorldChatV2, CHAT_CHANNELS, CHAT_EMOJIS,

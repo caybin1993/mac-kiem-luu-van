@@ -147,12 +147,15 @@ export function renderOnlineHub({world,bodyEl,titleEl,onRefreshHud}){
   }else{
    const me=state.me,people=state.people||[],name=uid=>uid===me.uid?me.name:people.find(x=>x.uid===uid)?.name||'Đạo hữu';
    const inInv=(state.invites||[]).filter(i=>i.to===me.uid);
+   const outInv=(state.outgoingInvites||[]).filter(i=>i.from===me.uid);
    const invitations=inInv.map(i=>`<div class="ui-card ui-row"><div>${esc(name(i.from))} mời ${i.kind==='party'?'vào tổ đội':'luận kiếm'}.</div><div>${btn('Nhận','accept',{id:i.id})} ${btn('Từ chối','decline',{id:i.id})}</div></div>`).join('');
-   if(tab==='party')content=`<div class="ui-card"><b>Tổ đội ${state.party?state.party.members.length+'/4':'chưa tham gia'}</b><small style="display:block">Thành viên và lời mời được lưu trên máy chủ.</small>${state.party?`<p>${state.party.members.map(u=>esc(name(u))+(u===state.party.leader?' (Đội trưởng)':'')).join(' · ')}</p>${btn('Rời đội','partyLeave')}`:''}</div>${invitations}${people.map(x=>`<div class="ui-card ui-row"><div><b>${esc(x.name)}</b><small style="display:block;color:${x.online?'#83e0a8':'#9ea2a7'}">${x.online?'Đang online':'Ngoại tuyến'}</small></div>${btn('Mời','invite',{target:x.uid,kind:'party'},!x.online)}</div>`).join('')||'<div class="ui-card">Chưa có đạo hữu khác vào Tiên Hội.</div>'}`;
+   const waitingParty=outInv.filter(i=>i.kind==='party').map(i=>`<div class="ui-card"><small style="color:#ffd87a">⏳ Đang chờ ${esc(name(i.to))} đồng ý vào tổ đội...</small></div>`).join('');
+   const waitingDuel=outInv.filter(i=>i.kind==='duel').map(i=>`<div class="ui-card"><small style="color:#ffd87a">⏳ Đang chờ ${esc(name(i.to))} đồng ý tỷ thí...</small></div>`).join('');
+   if(tab==='party')content=`<div class="ui-card"><b>Tổ đội ${state.party?state.party.members.length+'/4':'chưa tham gia'}</b><small style="display:block">Thành viên và lời mời được lưu trên máy chủ.</small>${state.party?`<p>${state.party.members.map(u=>esc(name(u))+(u===state.party.leader?' (Đội trưởng)':'')).join(' · ')}</p>${btn('Rời đội','partyLeave')}`:''}</div>${waitingParty}${invitations}${people.map(x=>`<div class="ui-card ui-row"><div><b>${esc(x.name)}</b><small style="display:block;color:${x.online?'#83e0a8':'#9ea2a7'}">${x.online?'Đang online':'Ngoại tuyến'}</small></div>${btn('Mời','invite',{target:x.uid,kind:'party'},!x.online)}</div>`).join('')||'<div class="ui-card">Chưa có đạo hữu khác vào Tiên Hội.</div>'}`;
    if(tab==='duel'){
     const d=state.duel;const active=d?.status==='active';
     const moveNames={strike:'Kiếm kích',guard:'Hộ thể',spell:'Linh kỹ'};
-    content=`<div class="ui-card"><b>Luận Kiếm trực tuyến 1v1</b><p>Hai đạo hữu thay phiên thi triển kỹ năng. Firestore kiểm tra lượt và sinh lực.</p></div>${invitations}`;
+    content=`<div class="ui-card"><b>Luận Kiếm trực tuyến 1v1</b><p>Hai đạo hữu thay phiên thi triển kỹ năng. Firestore kiểm tra lượt và sinh lực.</p></div>${waitingDuel}${invitations}`;
     if(d){const other=d.players.find(u=>u!==me.uid),myTurn=d.turn===me.uid;
      content+=`<div class="ui-card"><div class="ui-row"><b>${esc(me.name)}</b><b>${esc(name(other))}</b></div><div class="ui-row"><span>HP ${d.hp[me.uid]}/100 · MP ${d.energy[me.uid]}/5</span><span>HP ${d.hp[other]}/100 · MP ${d.energy[other]}/5</span></div><p>${active?(myTurn?'Đến lượt bạn':'Đang chờ đối thủ'):d.status==='done'?(d.winner===me.uid?'Đại thắng!':'Thất bại')+(d.rated?' · Đã tính hạng':' · Không tính hạng'):'Trận đã kết thúc'}</p>
       ${active?`<small>Hạn lượt: ${Math.max(0,Math.ceil((d.deadline-state.now)/1000))} giây</small><div class="ui-row" style="flex-wrap:wrap">${btn('Kiếm kích','duelAction',{id:d.id,move:'strike'},!myTurn)}${btn('Hộ thể','duelAction',{id:d.id,move:'guard'},!myTurn)}${btn('Linh kỹ','duelAction',{id:d.id,move:'spell'},!myTurn||d.energy[me.uid]<3)}${d.deadline<=state.now?btn('Kết thúc do hết hạn','duelTimeout',{id:d.id}):''}</div>`:''}<div style="font-size:11px">${d.log.slice(-5).map(l=>esc(name(l.uid))+' · '+moveNames[l.move]+(l.damage?' −'+l.damage+' HP':'')).join('<br>')}</div></div>`;
@@ -190,6 +193,6 @@ export function renderOnlineHub({world,bodyEl,titleEl,onRefreshHud}){
   });
  }
  render();send('snapshot');
- const poll=async()=>{if(!mounted()){stopped=true;return;}if((state||marketState)&&!root.contains(document.activeElement))await send('snapshot');else if((state||marketState)&&!(root.contains(document.activeElement)&&['INPUT','SELECT'].includes(document.activeElement?.tagName)))await send('snapshot');if(mounted())timer=setTimeout(poll,30000);};
- timer=setTimeout(poll,30000);
+ const poll=async()=>{if(!mounted()){stopped=true;return;}if((state||marketState)&&!root.contains(document.activeElement))await send('snapshot');else if((state||marketState)&&!(root.contains(document.activeElement)&&['INPUT','SELECT'].includes(document.activeElement?.tagName)))await send('snapshot');if(mounted())timer=setTimeout(poll,tab==='duel'?3500:30000);};
+ timer=setTimeout(poll,tab==='duel'?3500:30000);
 }

@@ -276,8 +276,8 @@ export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
   const party = state?.party || null;
   const meUid = state?.me?.uid || '';
   const people = Array.isArray(state?.people) ? state.people : [];
-  const partyInvites = (Array.isArray(state?.invites) ? state.invites : []).filter(
-    (i) => i.to === meUid && i.kind === 'party'
+  const incomingInvites = (Array.isArray(state?.invites) ? state.invites : []).filter(
+    (i) => i.to === meUid && (i.kind === 'party' || i.kind === 'duel')
   );
 
   const memberName = (uid) => {
@@ -290,7 +290,7 @@ export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
   };
 
   const count = party ? party.members.length : 0;
-  const hasInvites = partyInvites.length > 0;
+  const hasInvites = incomingInvites.length > 0;
   const collapsed = Boolean(world._partyHudCollapsed);
 
   if (!party && !hasInvites) {
@@ -309,7 +309,7 @@ export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
       <div class="party-hud-head">
         <button type="button" class="party-hud-title" data-phud="open" title="Mở bảng Tổ Đội">
           <span>🛡 Tổ Đội <b>${count}/4</b></span>
-          ${hasInvites ? `<i class="party-hud-dot" title="${partyInvites.length} lời mời"></i>` : ''}
+          ${hasInvites ? `<i class="party-hud-dot" title="${incomingInvites.length} lời mời"></i>` : ''}
         </button>
         <button type="button" class="party-hud-toggle" data-phud="toggle" title="${collapsed ? 'Mở rộng' : 'Thu gọn'}">${collapsed ? '▸' : '▾'}</button>
       </div>
@@ -328,11 +328,11 @@ export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
             <button type="button" class="party-hud-mini-btn is-red" data-phud="leave">Rời đội</button>
           </div>
         ` : ''}
-        ${partyInvites.slice(0, 2).map((inv) => `
+        ${incomingInvites.slice(0, 2).map((inv) => `
           <div class="party-hud-inv">
-            <small>Mời: <b>${esc(memberName(inv.from))}</b></small>
+            <small>${inv.kind === 'duel' ? '⚔ Tỷ thí:' : '🛡 Tổ đội:'} <b>${esc(memberName(inv.from))}</b></small>
             <div class="party-hud-inv-btns">
-              <button type="button" class="party-hud-mini-btn is-jade" data-phud-accept="${esc(inv.id)}">Nhận</button>
+              <button type="button" class="party-hud-mini-btn is-jade" data-phud-accept="${esc(inv.id)}" data-phud-kind="${esc(inv.kind)}">Nhận</button>
               <button type="button" class="party-hud-mini-btn" data-phud-decline="${esc(inv.id)}">Từ chối</button>
             </div>
           </div>
@@ -348,7 +348,7 @@ export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
   });
   el.querySelector('[data-phud="leave"]')?.addEventListener('click', () => onAction?.('partyLeave', {}));
   el.querySelectorAll('[data-phud-accept]').forEach((b) => {
-    b.addEventListener('click', () => onAction?.('accept', { id: b.dataset.phudAccept }));
+    b.addEventListener('click', () => onAction?.('accept', { id: b.dataset.phudAccept, kind: b.dataset.phudKind }));
   });
   el.querySelectorAll('[data-phud-decline]').forEach((b) => {
     b.addEventListener('click', () => onAction?.('decline', { id: b.dataset.phudDecline }));

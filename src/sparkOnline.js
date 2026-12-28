@@ -1,4 +1,4 @@
-import { setActivePartyUids } from './rtdbMobs.js';
+import { setActivePartyUids } from './rtdbMobs.js?v=20261228fb2';
 const fail = (msg) => { throw new Error(msg); };
 const stamp = v => typeof v?.toMillis === 'function' ? v.toMillis() : Number(v)||0;
 const latest = (a,b) => stamp(b.updatedAt||b.createdAt)-stamp(a.updatedAt||a.createdAt);
@@ -48,11 +48,15 @@ export async function sparkOnlineGame(sdk,profile,action,args={}){
     if(action==='accept'){
       const s=await m.getDocFromServer(r);
       if(!s.exists())fail('Không tìm thấy lời mời.');
-      if(s.data().kind==='party'&&await myParty())fail('Hãy rời tổ đội hiện tại trước.');
+      if(s.data().kind==='party'){
+        const cur=await myParty();
+        if(cur&&cur.members.length>=2)fail('Hãy rời tổ đội hiện tại trước.');
+        if(cur&&cur.members.length===1&&cur.id!==s.data().partyId)await m.deleteDoc(ref('sparkParties',cur.id));
+      }
     }
     await trans(async tx=>{
       const inv=await read(tx,r);
-      if(!inv||inv.to!==uid||inv.status!=='pending'||Date.now()-stamp(inv.createdAt)>120000)fail('Lời mời đã hết hạn.');
+      if(!inv||inv.to!==uid||inv.status!=='pending')fail('Lời mời đã hết hạn hoặc không còn hiệu lực.');
       if(action==='accept'){
         if(inv.kind==='party'){
           const p=ref('sparkParties',inv.partyId),data=await read(tx,p);
@@ -92,24 +96,25 @@ export async function sparkOnlineGame(sdk,profile,action,args={}){
         if(!expired)fail('Chưa hết hạn lượt.');
         tx.update(r,{status:'expired',updatedAt:now()});
       }else{
-        if(expired)fail('Lượt đánh đã hết hạn.');
         tx.update(r,{...nextSparkDuel(d,uid,args.move),updatedAt:now()});
       }
     });
   }else if(action!=='snapshot')fail('Tính năng này cần máy chủ xử lý riêng. Không bật gói trả phí.');
   // Bounded queries; public CP is self-reported, never used to award items or rank PvP.
-  const [top,online,parties,guildsMine,guilds,incoming,duels]=await Promise.all([
+  const [top,online,parties,guildsMine,guilds,incoming,outgoing,duels]=await Promise.all([
     rows('publicProfiles',m.orderBy('cp','desc'),m.limit(25)),
     rows('onlinePlayers',m.where('updatedAt','>=',Date.now()-120000),m.limit(30)),
     member('sparkParties'),member('sparkGuilds'),
     rows('sparkGuilds',m.limit(25)),
     rows('sparkInvites',m.where('to','==',uid),m.where('status','==','pending'),m.limit(20)),
+    rows('sparkInvites',m.where('from','==',uid),m.where('status','==','pending'),m.limit(10)),
     rows('sparkDuels',m.where('players','array-contains',uid),m.limit(30))
   ]);
   const peopleMap=new Map(top.map(x=>[x.uid,{uid:x.uid,name:x.name,cp:x.cp||0,online:false}]));
   for(const x of online){const u=x.uid||x.id;peopleMap.set(u,{uid:u,name:x.name||peopleMap.get(u)?.name||'Đạo hữu',cp:x.cp||peopleMap.get(u)?.cp||0,online:true});}
   const sorted=duels.sort(latest),d=sorted.find(x=>x.status==='active')||sorted[0];
-  setActivePartyUids(parties[0]?.members || []);
+  const activeParty=(parties[0]?.members?.length>=2)?parties[0]:null;
+  setActivePartyUids(activeParty?.members || []);
   const duel=d?{...d,hp:Object.fromEntries(d.players.map((u,i)=>[u,d.hp[i]])),energy:Object.fromEntries(d.players.map((u,i)=>[u,d.mp[i]])),turn:d.players[d.turn],deadline:stamp(d.updatedAt)+90000,rated:false,log:d.lastMove?[{uid:d.players[1-d.turn],move:d.lastMove,damage:d.lastDamage}]:[]}:null;
-  return {mode:'spark',now:Date.now(),me:{uid,name:profile?.name||'Đạo hữu',rating:0,coins:0,goods:{},dailyReady:false},people:[...peopleMap.values()].filter(p=>p.uid!==uid),party:parties[0]||null,guild:guildsMine[0]||null,guilds:guilds.map(g=>({...g,count:g.members.length})),invites:incoming.filter(i=>Date.now()-stamp(i.createdAt)<120000),duel,leaderboard:top.map(x=>({uid:x.uid,name:x.name,cp:x.cp||0})),offers:[]};
+  return {mode:'spark',now:Date.now(),me:{uid,name:profile?.name||'Đạo hữu',rating:0,coins:0,goods:{},dailyReady:false},people:[...peopleMap.values()].filter(p=>p.uid!==uid),party:activeParty,guild:guildsMine[0]||null,guilds:guilds.map(g=>({...g,count:g.members.length})),invites:incoming.sort(latest),outgoingInvites:outgoing.sort(latest),duel,leaderboard:top.map(x=>({uid:x.uid,name:x.name,cp:x.cp||0})),offers:[]};
 }

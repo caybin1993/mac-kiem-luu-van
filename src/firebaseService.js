@@ -1,6 +1,6 @@
 // Firebase Auth + Firestore Cloud Save + Friends Service
 // Uses dynamic CDN ES module imports so local/offline play & Node smoke tests stay zero-dependency.
-import { sparkOnlineGame } from './sparkOnline.js';
+import { sparkOnlineGame } from './sparkOnline.js?v=20261228duel1';
 import { FIREBASE_CONFIG, isFirebaseConfigured, enterGuestOfflineMode, exitGuestOfflineMode } from './firebaseConfig.js?v=20261228fb2';
 import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, listCharacterSlots, hydrateAccountRoster, isAdminTestMode, isAdminPanelAllowed } from './state.js';
 import { formatNumber } from './progressionFeedback.js';

@@ -9,7 +9,7 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, changeAccountPassword, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile, invokeOnlineGame } from './firebaseService.js?v=20261228fb2';
+import { registerAccount, loginAccount, changeAccountPassword, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile, invokeOnlineGame } from './firebaseService.js?v=20261228duel1';
 import { isRtdbConfigured, enterLocalOfflineMode, enterGuestOfflineMode, isLocalOfflineMode } from './firebaseConfig.js?v=20261228fb2';
 import { withConnectionTimeout, CLOUD_PRESENCE_MS, CLOUD_AUTOSAVE_MS, CLOUD_HUD_POLL_MS } from './connectionGuard.js?v=20261227a';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js?v=20261228fb2';
@@ -25,11 +25,11 @@ import {syncComboFeedback,createPowerGainPresenter,positionPowerGain} from './co
 import {renderGearPrompt,updateGearPromptStatus,positionGearPrompt} from './gearPromptUI.js';
 import {syncHudRadar} from './minimapProjection.js';
 import { renderModalContent } from './modals.js?v=20261228set1';
-import { openPlayerContextMenu, renderPartyHud } from './social.js?v=20261228partyhud1';
+import { openPlayerContextMenu, renderPartyHud } from './social.js?v=20261228duel1';
 import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js?v=20261228fb2';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261228duel1';
 import { applyProject as applyStudioProject } from './studioWorldModel.js';
 import { resolveLegacySkill } from './studioCombatModel.js';
 import { balancedSkill } from './weaponBalance.js';
@@ -1052,7 +1052,15 @@ function startGame(profile,studioRun=null) {
       partyHudState = await invokeOnlineGame(world.profile, action, args);
       renderPartyHud({ el: $('#party-hud'), world, state: partyHudState, onOpenParty: openPartyTab, onAction: runPartyHudAction });
       if (action === 'partyLeave') showAlert('Đã rời tổ đội.');
-      else if (action === 'accept') showAlert('Đã gia nhập tổ đội.');
+      else if (action === 'accept') {
+        if (args?.kind === 'duel') {
+          showAlert('Đã nhận lời tỷ thí!');
+          world._onlineTab = 'duel';
+          openModal('online');
+        } else {
+          showAlert('Đã gia nhập tổ đội.');
+        }
+      }
     } catch (e) {
       showAlert(e?.message || 'Tiên Hội chưa kết nối.');
     }
@@ -1117,10 +1125,7 @@ function startGame(profile,studioRun=null) {
   if(studioRun&&studioRun.project.content?.presentation){
     applyScreenPresentation(studioRun.content.presentation,{root:document,world,includeTitle:true});
   }
-  let layoutFrame=0;
-  const queueLayout=()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(syncDisplayLayout);};
-  window.addEventListener('resize',queueLayout);
-  window.addEventListener('orientationchange',queueLayout);
+
   // Label placement receives the HUD's real occupied heights, including opened legend/boss rows.
   const hudTop=$('#hud-top'),hudBottom=$('#hud-bottom');
   const measureFieldInsets=()=>{if(world)world.fieldLabelInsets={top:hudTop.offsetHeight,bottom:hudBottom.offsetHeight};};
@@ -1735,6 +1740,14 @@ function hideLoadingOverlay() {
   setTimeout(() => { loadingOverlay.style.display = 'none'; }, 460);
 }
 const _loadingFailsafe = setTimeout(hideLoadingOverlay, 10000);
+
+// Apply orientation before loading assets or exposing account/character screens.
+let layoutFrame=0;
+const queueLayout=()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(syncDisplayLayout);};
+window.addEventListener('resize',queueLayout);
+window.addEventListener('orientationchange',queueLayout);
+window.visualViewport?.addEventListener('resize',queueLayout);
+syncDisplayLayout();
 
 const initialAssets=preloadGameAssets(updateLoadingProgress)
   .then(() => {
