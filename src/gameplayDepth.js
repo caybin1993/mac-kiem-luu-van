@@ -7,7 +7,7 @@ import {equipmentRules,SET_SLOTS,STANDARD_ELEMENT_SETS} from './equipmentSystem.
 // 4. Sect Disciple Companions (Đệ tử Pháp Trận đi theo đánh quái)
 // 5. Active Flight Sword & Wing Skills
 
-import { WEAPONS } from './data.js';
+import { RARITIES, WEAPONS } from './data.js';
 import { sound } from './audio.js';
 
 export const DUAL_COMBO_WINDOW = 3.5;
@@ -17,6 +17,7 @@ export const WING_SKILL_CD = 18.0;
 
 // ===== 1. Gear Set Bonuses =====
 export const GEAR_SET_TIERS = [
+  ...[8,7,6,5].map(r=>({rarityIdx:r,name:RARITIES[r].name,color:'#f4c77e',bonus2:{atkPct:.06+(r-4)*.005},bonus4:{hpPct:.12+(r-4)*.01,critAdd:4},bonus6:{atkPct:.10+(r-4)*.005,skillDmgAdd:.18+(r-4)*.01}})),
   { rarityIdx: 4, name: 'Địa Giai Thần Bộ', color: '#fbbf24', bonus2: { atkPct: 0.06 }, bonus4: { hpPct: 0.12, critAdd: 4 }, bonus6: { atkPct: 0.10, skillDmgAdd: 0.18 } },
   { rarityIdx: 3, name: 'Huyền Giai Tiên Bộ', color: '#c084fc', bonus2: { atkPct: 0.04 }, bonus4: { hpPct: 0.08, critAdd: 2.5 }, bonus6: { atkPct: 0.07, skillDmgAdd: 0.12 } },
   { rarityIdx: 2, name: 'Hiếm · Linh Văn Bộ', color: '#38bdf8', bonus2: { atkPct: 0.025 }, bonus4: { hpPct: 0.05 }, bonus6: { atkPct: 0.05, critAdd: 2 } }
@@ -25,13 +26,13 @@ export const GEAR_SET_TIERS = [
 export function computeGearSetBonuses(profile) {
   const eq = profile?.equipment || {};
   const rules=equipmentRules(profile),activeSets=rules?.sets||STANDARD_ELEMENT_SETS,setCounts={};
-  const counts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+  const counts = Array(9).fill(0);
   let highCount = 0;
   for (const [slot,item] of Object.entries(eq)) {
     if (!item) continue;
     if(activeSets&&item.setId&&Object.hasOwn(activeSets,item.setId)&&SET_SLOTS.includes(slot)){setCounts[item.setId]=(setCounts[item.setId]||0)+1;continue;}
     const r = Number(item.rarityIdx);
-    if (Number.isInteger(r) && r >= 0 && r <= 4) {
+    if (Number.isInteger(r) && r >= 0 && r <= 8) {
       counts[r] += 1;
       if (r >= 2) highCount += 1;
     }

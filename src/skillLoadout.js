@@ -1,3 +1,5 @@
+import {gearEligible} from './state.js';
+import {SLOT_NAMES} from './equipmentSystem.js';
 import { WEAPONS, skillUnlocked, skillRequirement } from './data.js';
 import {progressionFor,studySkills,studySkill} from './skillProgression.js';
 import { ELEMENTS, GENERATES, PAIRS, rulesFor, weaponElement } from './elementSystem.js';
@@ -77,17 +79,18 @@ export function normalizeDualSkillConfig(p) {
   let d2 = Array.isArray(p.dualWeapons) && WEAPONS[p.dualWeapons[1]] && p.dualWeapons[1] !== d1
     ? p.dualWeapons[1]
     : (d1 === 'zither' ? 'sword' : 'zither');
-  const w1 = raw?.weapons?.slot1 && WEAPONS[raw.weapons.slot1] ? raw.weapons.slot1 : d1;
-  let w2 = raw?.weapons?.slot2 && WEAPONS[raw.weapons.slot2] && raw.weapons.slot2 !== w1 ? raw.weapons.slot2 : d2;
+  const w1 = d1;
+  let w2 = d2;
   if (w2 === w1) w2 = allIds.find((id) => id !== w1) || 'blade';
 
-  const activeSlot = progressionFor(p) ? (p.activeWeaponSlot === 'weapon2'?2:1) : (raw?.activeSlot === 2 || p.activeWeaponSlot === 'weapon2' ? 2 : 1);
+  const activeSlot = p.activeWeaponSlot ? (p.activeWeaponSlot==='weapon2'?2:1) : (raw?.activeSlot===2?2:1);
+  const priorGroup=id=>raw?.weapons?.slot1===id?raw.skills?.group1:raw?.weapons?.slot2===id?raw.skills?.group2:undefined;
   const cfg = {
     activeSlot,
     weapons: { slot1: w1, slot2: w2 },
     skills: {
-      group1: cleanGroup5(w1, raw?.skills?.group1,p),
-      group2: cleanGroup5(w2, raw?.skills?.group2,p)
+      group1: cleanGroup5(w1, priorGroup(w1),p),
+      group2: cleanGroup5(w2, priorGroup(w2),p)
     }
   };
   p.dualSkillConfig = cfg;
@@ -106,6 +109,10 @@ export function swapDualWeaponsConfig(p) {
   cfg.skills.group1 = cfg.skills.group2;
   cfg.skills.group2 = tmpG;
   p.dualWeapons = [cfg.weapons.slot1, cfg.weapons.slot2];
+  if(p.equipment){
+    [p.equipment.weapon,p.equipment.weapon2]=[p.equipment.weapon2,p.equipment.weapon];
+    for(const slot of ['weapon','weapon2'])if(p.equipment[slot])Object.assign(p.equipment[slot],{slot,slotName:SLOT_NAMES[slot]});
+  }
   // Keep activeSlot pointing to the newly promoted weapon on slot1/slot2
   p.weaponId = cfg.activeSlot === 2 ? cfg.weapons.slot2 : cfg.weapons.slot1;
   return cfg;
@@ -118,6 +125,16 @@ export function replaceDualWeapon(p, slotNum, newWeaponId) {
   if (newWeaponId === other) {
     return { ok: false, msg: 'Không thể trang bị trùng cùng 1 binh khí ở cả 2 ô!' };
   }
+  if(![1,2].includes(slotNum))return {ok:false,msg:'\u00d4 kh\u00f4ng h\u1ee3p l\u1ec7'};
+  const slot=slotNum===2?'weapon2':'weapon';
+  if(cfg.weapons[slotNum===2?'slot2':'slot1']===newWeaponId)return {ok:true};
+  const dual=[...p.dualWeapons];dual[slotNum-1]=newWeaponId;
+  const sim={...p,dualWeapons:dual};if(p._elementRules)sim._elementRules=p._elementRules;if(p._studioSandbox)sim._studioSandbox=true;
+  const idx=p.bag?.findIndex(i=>['weapon','weapon2'].includes(i.slot)&&i.weaponType===newWeaponId&&gearEligible(sim,i))??-1;
+  if(idx<0)return {ok:false,msg:'C\u1ea7n binh kh\u00ed h\u1ee3p l\u1ec7 trong t\u00fai'};
+  const item=p.bag.splice(idx,1)[0],old=p.equipment[slot];
+  if(old)p.bag.push(old);
+  p.equipment[slot]=Object.assign(item,{slot,slotName:SLOT_NAMES[slot],enhance:0,enhanceLuck:0});
   if (slotNum === 2) {
     cfg.weapons.slot2 = newWeaponId;
     cfg.skills.group2 = defaultGroup5(newWeaponId,p);

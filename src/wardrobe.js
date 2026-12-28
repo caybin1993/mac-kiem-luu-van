@@ -1,5 +1,7 @@
+import {costumeLookFromProfile} from './gearCostume.js';
+import {setAuraFromProfile,drawGearSetAura} from './gearSetVisual.js';
 import {renderSetBonusMarkup} from './gameplayDepth.js';
-import {equipmentSetInfo, SHORT_ELEMENT_LABELS} from './equipmentSystem.js';
+import {gearElementBadge,gearElementLabel,GEAR_ELEMENT_FILTERS} from './gearElementUI.js';
 import { GEAR_SLOTS, WEAPONS } from './data.js';
 import { getGearIconUrl, getWeaponArtUrl, getUiIconUrl } from './itemArt.js';
 import { getEnhanceVisualTier } from './enhanceSystem.js';
@@ -18,10 +20,9 @@ export function wardrobePanel(p,st,selectedKey,slotFilter,expanded=false){
   const active=selectedKey===`eq:${id}`||slotFilter===id;
   const slotLv = Math.max(0, Math.floor(Number(p.slotEnhance?.[id]) || 0));
   const tierCls = getEnhanceVisualTier(slotLv)?.cls || '';
-  const set = it ? equipmentSetInfo(it) : null;
-  const elemTag = set && SHORT_ELEMENT_LABELS[set.id] ? `<span class="gear-elem-tag" style="color:${set.color};border-color:${set.color}">${SHORT_ELEMENT_LABELS[set.id]}</span>` : '';
-  return `<button class="wardrobe-gear ${it?'filled rar-'+it.rarityIdx:'vacant'} ${tierCls} ${active?'is-selected':''}" ${it?`data-bkey="eq:${id}"`:`data-empty-slot="${id}"`} title="${escapeMarkup(it?it.name:def.name+' · Chưa mặc')}" aria-label="${escapeMarkup(it?def.name+': '+it.name:def.name+': Chưa mặc')}">
-  <span class="wardrobe-gear-icon"><img src="${getGearIconUrl(id,it?it.rarityIdx:0,it)}" alt="" />${elemTag}${slotLv>0?`<b class="wardrobe-plus">+${slotLv}</b>`:''}${it?.locked?'<span class="wardrobe-lock" aria-label="Đã khóa">◆</span>':''}</span>
+  const elemTag = gearElementBadge(it,{profile:p});
+  return `<button class="wardrobe-gear ${it?'filled rar-'+it.rarityIdx:'vacant'} ${tierCls} ${active?'is-selected':''}" ${it?`data-bkey="eq:${id}"`:`data-empty-slot="${id}"`} title="${escapeMarkup(it?it.name+' · '+gearElementLabel(it,{profile:p}):def.name+' · Chưa mặc')}" aria-label="${escapeMarkup(it?def.name+': '+it.name+' · '+gearElementLabel(it,{profile:p}):def.name+': Chưa mặc')}">
+  <span class="wardrobe-gear-icon"><img src="${getGearIconUrl(id,it?it.rarityIdx:0,it,{profile:p})}" alt="" />${elemTag}${slotLv>0?`<b class="wardrobe-plus">+${slotLv}</b>`:''}${it?.locked?'<span class="wardrobe-lock" aria-label="Đã khóa">◆</span>':''}</span>
   <span class="wardrobe-gear-label">${def.name}</span></button>`;
  };
  const dual = Array.isArray(p.dualWeapons) && p.dualWeapons.length === 2 ? p.dualWeapons : [p.weaponId, p.weaponId === 'blade' ? 'sword' : 'blade'];
@@ -33,8 +34,8 @@ export function wardrobePanel(p,st,selectedKey,slotFilter,expanded=false){
   const tierCls = getEnhanceVisualTier(slotLv)?.cls || '';
   const isHeld = activeWepSlot === slotId;
   const isSel = selectedKey === `eq:${slotId}`;
-  return `<button class="dual-wep-slot ${it?'filled rar-'+it.rarityIdx:'vacant'} ${tierCls} ${isHeld?'is-held':''} ${isSel?'is-selected':''}" data-bkey="${it?`eq:${slotId}`:''}" ${!it?`data-empty-slot="${slotId}"`:''} title="${escapeMarkup(wInfo.name + (it?' · '+it.name:' · Chưa đeo'))}">
-    <span class="dual-wep-icon"><img src="${(it?.iconAsset?getGearIconUrl("weapon",it.rarityIdx,it):getWeaponArtUrl(wId))}" alt="" />${slotLv>0?`<b class="wardrobe-plus">+${slotLv}</b>`:''}</span>
+  return `<button class="dual-wep-slot ${it?'filled rar-'+it.rarityIdx:'vacant'} ${tierCls} ${isHeld?'is-held':''} ${isSel?'is-selected':''}" data-bkey="${it?`eq:${slotId}`:''}" ${!it?`data-empty-slot="${slotId}"`:''} title="${escapeMarkup(wInfo.name + (it?' / '+it.name+' / '+gearElementLabel(it,{profile:p}):' · Chưa đeo'))}">
+    <span class="dual-wep-icon"><img src="${(it?.iconAsset?getGearIconUrl("weapon",it.rarityIdx,it):getWeaponArtUrl(wId))}" alt="" />${gearElementBadge(it,{profile:p})}${slotLv>0?`<b class="wardrobe-plus">+${slotLv}</b>`:''}</span>
     <span class="dual-wep-meta">
       <strong>${escapeMarkup(/^hunt_[a-z]+_[0-8]$/.test(it?.templateId||'')?it.name:wInfo.name)}</strong>
       <small>${/^hunt_[a-z]+_[0-8]$/.test(it?.templateId||'')?escapeMarkup(it.rarityName)+' · ':''}${isHeld ? 'Chính · 100%' : 'Phụ · 30%'}</small>
@@ -83,10 +84,11 @@ export function drawWardrobeAvatar(canvas,p){
  const g=canvas.getContext('2d'); if(!g)return;
  g.clearRect(0,0,canvas.width,canvas.height);
  g.imageSmoothingEnabled=false;
- drawCharacterSprite(g,80,159,{characterId:p.characterId||'',gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),weaponAppearance:equippedWeaponAppearance(p),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
+ drawGearSetAura(g,80,169,setAuraFromProfile(p),0,{scale:1.4,quiet:true});
+ drawCharacterSprite(g,80,159,{characterId:p.characterId||'',gender:p.gender,hat:p.hat,robe:p.robe,costumeLook:costumeLookFromProfile(p),weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),weaponAppearance:equippedWeaponAppearance(p),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
 }
 
-export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded=false,pickupExpanded=false,inlineDetail=true}){
+export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter='*',filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded=false,pickupExpanded=false,inlineDetail=true}){
  return `<div class="wardrobe-status">
    <span class="curr-chip is-jade" title="Linh Ngọc: ${number(p.jade)}"><img class="curr-img-icon" src="assets/ui/linh-ngoc.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.jade)}</b> Ngọc</span>
    <span class="curr-chip is-gold" title="Nguyên Bảo: ${number(p.nguyenBao || 0)}"><img class="curr-img-icon" src="assets/ui/nguyen-bao.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.nguyenBao || 0)}</b> Nguyên</span>
@@ -99,13 +101,14 @@ export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,filtered,cap,tota
      <div class="bag-cat-tabs">
        ${[['all','tab_all','Tất cả'],['equip','tab_equip','Trang bị'],['pill','hpPot','Đan'],['mat','herb1','Vật liệu'],['misc','chest','Khác']].map(([id,icon,label])=>`<button class="bag-cat-btn ${cat===id?'active':''}" data-bcat="${id}" aria-label="${label}"><img src="${getUiIconUrl(icon)}" alt="" /><span>${label}</span></button>`).join('')}
      </div>
-     <div class="bag-toolbar">
+     <div class="bag-toolbar ${cat==='all'||cat==='equip'||slotFilter?'has-elements':''}">
 
        <select id="bag-sort" class="bag-sort-select" aria-label="Sắp xếp"><option value="rarity" ${sortBy==='rarity'?'selected':''}>Phẩm chất</option><option value="level" ${sortBy==='level'?'selected':''}>Bậc cao</option></select>
+       ${cat==='all'||cat==='equip'||slotFilter?'<select id="bag-element" aria-label="L\u1ecdc Ng\u0169 H\u00e0nh">'+Object.entries(GEAR_ELEMENT_FILTERS).map(([id,label])=>'<option value="'+id+'"'+(elementFilter===id?' selected':'')+'>'+escapeMarkup(label)+'</option>').join('')+'</select>':''}
      </div>
      ${slotFilter?`<button class="wardrobe-filter" id="b-clear-slot">${GEAR_SLOTS.find(s=>s.id===slotFilter)?.name || 'Trang bị'} <b>×</b></button>`:''}
-     <div class="bag-grid-frame">${!filtered.length&&(slotFilter||cat!=='all')?'<div class="wardrobe-empty-note">Không có vật phẩm phù hợp.</div>':''}<div class="bag-grid">
-       ${filtered.map(e=>{const set=e.item?equipmentSetInfo(e.item):null;const elemTag=set&&SHORT_ELEMENT_LABELS[set.id]?`<span class="gear-elem-tag" style="color:${set.color};border-color:${set.color}">${SHORT_ELEMENT_LABELS[set.id]}</span>`:'';return `<button class="bag-slot rar-${e.rar} ${sel?.key===e.key?'selected':''}" data-bkey="${e.key}" title="${escapeMarkup(e.name)}" aria-label="${escapeMarkup(e.name)}${e.kind==='stack'?', số lượng '+e.qty:''}">
+     <div class="bag-grid-frame">${!filtered.length&&(slotFilter||cat!=='all'||elementFilter!=='*')?'<div class="wardrobe-empty-note">Không có vật phẩm phù hợp.</div>':''}<div class="bag-grid">
+       ${filtered.map(e=>{const elemTag=e.kind==='gear'?gearElementBadge(e.item,{profile:p}):'';return `<button class="bag-slot rar-${e.rar} ${sel?.key===e.key?'selected':''}" data-bkey="${e.key}" title="${escapeMarkup(e.name+(e.kind==='gear'?' · '+gearElementLabel(e.item,{profile:p}):''))}" aria-label="${escapeMarkup(e.name+(e.kind==='gear'?' · '+gearElementLabel(e.item,{profile:p}):''))}${e.kind==='stack'?', số lượng '+e.qty:''}">
         ${elemTag}
         ${e.item?.locked?'<span class="bag-badge-lock">◆</span>':''}
         ${e.cmpDir==='up'?'<span class="bag-badge-cmp up" aria-label="Mạnh hơn">▲</span>':e.cmpDir==='down'?'<span class="bag-badge-cmp down" aria-label="Yếu hơn">▼</span>':''}

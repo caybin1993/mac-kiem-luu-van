@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {runEquipmentAudit} from '../src/equipmentAudit.js';
+const project=JSON.parse(fs.readFileSync('.studio-data/world.json','utf8')).draft;
+const result=runEquipmentAudit(project);
+console.table(result.checks);
+console.table(result.rows.map(({priority,...r})=>r));
+console.log('PvP matches:',result.matches.length,'outliers:',result.warnings);
+assert.equal(result.matches.length,156);
+assert(result.checks.every(c=>c.ok));

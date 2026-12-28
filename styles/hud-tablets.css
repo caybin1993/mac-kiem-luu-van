@@ -1,0 +1,162 @@
+/* Lacquered jade / bronze field controls. Geometry stays in the existing
+   portrait + landscape layout sheets; no new hit targets or overlay layers. */
+#phone-shell #game-screen {
+  --tablet-rim:#b69458;
+  --tablet-edge:#6e542e;
+  --tablet-ink:#101d1d;
+  --tablet-gold:#f5dfaa;
+  --tablet-jade:#1c4238;
+}
+
+/* A continuous quest tablet with a separate, narrower bronze hinge. */
+#phone-shell #game-screen #quest-banner-row {
+  --q-fill:#172e2b;
+}
+#phone-shell #game-screen #quest-banner-row #btn-quest-detail,
+#phone-shell #game-screen #quest-banner-row #btn-quest-collapse,
+#phone-shell #game-screen #quest-banner-row .hud-action-group > button {
+  background-color:var(--q-fill)!important;
+  background-image:linear-gradient(180deg,#89bb9b32 0 2px,transparent 2px 52%,#071a1850 52% 100%)!important;
+  border:1px solid var(--tablet-rim)!important;
+  border-image:none!important;
+  border-radius:4px!important;
+  box-shadow:inset 0 0 0 1px #0c211f,inset 0 -2px 0 #9b764745,0 1px 0 #071715!important;
+  color:var(--tablet-gold)!important;
+  text-shadow:0 1px 0 #091a17!important;
+}
+#phone-shell #game-screen #quest-banner-row .quest-wrap {gap:0!important;}
+#phone-shell #game-screen #quest-banner-row #btn-quest-collapse {
+  border-radius:5px 0 0 5px!important;
+  border-right:0!important;
+  color:#f3d598!important;
+  background-color:#3b3929!important;
+}
+#phone-shell #game-screen #quest-banner-row #btn-quest-detail {
+  border-radius:0 5px 5px 0!important;
+  box-shadow:inset 0 0 0 1px #112320,inset 0 -2px 0 #b58d494f,0 1px 0 #071715!important;
+}
+#phone-shell #game-screen #quest-banner-row .quest-dot {color:#ebca7a;text-shadow:0 1px #39280f;}
+#phone-shell #game-screen #quest-banner-row .hud-action-group > #btn-auto-hunt {
+  background-color:#234338!important;
+  border-color:#9cba87!important;
+}
+#phone-shell #game-screen #quest-banner-row .hud-action-group > #btn-auto-hunt.active {
+  background-color:#367350!important;
+  border-color:#c7e6ad!important;
+  color:#f0ffcd!important;
+  box-shadow:inset 0 0 0 1px #1d4834,inset 0 2px #9adc8f62,0 1px 0 #15251b!important;
+}
+#phone-shell #game-screen #quest-banner-row .hud-action-group > :is(#btn-hud-menu,#btn-breakthrough-ready) {
+  background-color:#403526!important;
+  border-color:#c8a56b!important;
+}
+#phone-shell #game-screen #quest-banner-row .hud-action-group > #btn-breakthrough-ready {color:#fff0b9!important;}
+
+/* The three auxiliaries are small inset seals, not three competing panels. */
+#phone-shell #game-screen #hud-bottom .extra-combat-row {
+  gap:4px!important;
+}
+#phone-shell #game-screen #hud-bottom :is(#btn-dual-synergy,#btn-mount-skill,#btn-wing-skill) {
+  background-color:#253b32!important;
+  background-image:linear-gradient(180deg,#c1c28b27 0 2px,transparent 2px 55%,#101e1a60 55%)!important;
+  border:1px solid #b29461!important;
+  border-image:none!important;
+  border-radius:5px!important;
+  box-shadow:inset 0 0 0 1px #152923,inset 0 -1px #79613c,0 1px 0 #111b17!important;
+  color:#f5e3b7!important;
+  text-shadow:0 1px #101b16!important;
+  font-weight:700;
+}
+#phone-shell #game-screen #hud-bottom :is(#btn-dual-synergy,#btn-mount-skill,#btn-wing-skill):disabled {
+  background-color:#1c2b2a!important;
+  background-image:linear-gradient(180deg,#6c817f1f 0 1px,transparent 1px)!important;
+  border-color:#68756a!important;
+  color:#b4bdb3!important;
+  box-shadow:inset 0 0 0 1px #152320!important;
+  opacity:.94!important;
+}
+
+/* Two broad hand-polished action tablets, stepped highlight + small
+   corner inlays painted in the background so cooldown masks stay on top. */
+#phone-shell #game-screen #hud-bottom :is(#btn-dash,#btn-basic-attack) {
+  --plate-top:#537d63;
+  --plate-mid:#285141;
+  --plate-low:#17352f;
+  --plate-rim:#b8a16c;
+  --plate-gem:#e3c58a;
+  background-color:var(--plate-low)!important;
+  background-image:
+    linear-gradient(var(--plate-gem),var(--plate-gem)),
+    linear-gradient(var(--plate-gem),var(--plate-gem)),
+    linear-gradient(var(--plate-gem),var(--plate-gem)),
+    linear-gradient(var(--plate-gem),var(--plate-gem)),
+    linear-gradient(180deg,var(--plate-top) 0 12%,var(--plate-mid) 12% 50%,var(--plate-low) 50% 87%,#10231e 87% 100%)!important;
+  background-repeat:no-repeat!important;
+  background-size:4px 2px,4px 2px,4px 2px,4px 2px,100% 100%!important;
+  background-position:2px 2px,calc(100% - 2px) 2px,2px calc(100% - 2px),calc(100% - 2px) calc(100% - 2px),center!important;
+  border:1px solid var(--plate-rim)!important;
+  border-image:none!important;
+  border-radius:7px!important;
+  box-shadow:inset 0 0 0 1px #172720,inset 0 0 0 2px #d6c48b50,0 2px 0 #0a1c18!important;
+  color:#f4ffe0!important;
+  text-shadow:0 1px 0 #13251d!important;
+}
+#phone-shell #game-screen #hud-bottom #btn-basic-attack {
+  --plate-top:#b76e47;
+  --plate-mid:#984b37;
+  --plate-low:#71392e;
+  --plate-rim:#e0b974;
+  --plate-gem:#ffe0a3;
+  color:#fff0cb!important;
+  text-shadow:0 1px #3f2019!important;
+}
+#phone-shell #game-screen #hud-bottom #btn-dash.is-cooling {
+  --plate-top:#47544a;
+  --plate-mid:#35463f;
+  --plate-low:#263732;
+  --plate-rim:#84957c;
+  --plate-gem:#a8ab8b;
+}
+
+/* Small round seals match the already circular skill icons. */
+#phone-shell #game-screen #hud-bottom .advanced-row :is(#btn-legend-toggle,#btn-skill-edit),
+#phone-shell #game-screen #hud-bottom #btn-auto-farm {
+  background-color:#203b31!important;
+  background-image:linear-gradient(180deg,#8fa68145 0 12%,transparent 12% 48%,#081d1a70 48% 100%)!important;
+  border:1px solid #d2b478!important;
+  border-image:none!important;
+  border-radius:999px!important;
+  box-shadow:inset 0 0 0 1px #162a23,inset 0 0 0 2px #a6bd863b,0 1px 0 #111c16!important;
+  color:#ffe8b4!important;
+  text-shadow:0 1px #081b15!important;
+}
+#phone-shell #game-screen #hud-bottom .advanced-row #btn-skill-edit {
+  border-radius:50%!important;
+  background-color:#2b382c!important;
+  color:#efcf87!important;
+}
+#phone-shell #game-screen #hud-bottom .advanced-row #btn-legend-toggle {background-color:#433724!important;}
+#phone-shell #game-screen #hud-bottom #btn-auto-farm.active,
+#phone-shell #game-screen #hud-bottom .advanced-row #btn-legend-toggle.is-open {
+  background-color:#3d774f!important;
+  border-color:#c1e8a9!important;
+  color:#efffd6!important;
+  box-shadow:inset 0 0 0 1px #244b32,inset 0 2px #b0df9460,0 1px 0 #13271c!important;
+}
+#phone-shell #game-screen :is(#quest-banner-row,#hud-bottom) button:is(:focus-visible) {
+  outline:2px solid #f9dea0;outline-offset:1px;
+}
+#phone-shell #game-screen :is(#quest-banner-row,#hud-bottom) :is(#btn-dash,#btn-basic-attack,#btn-auto-farm,#btn-legend-toggle,#btn-skill-edit,#btn-auto-hunt,#btn-quest-detail,#btn-quest-collapse,#btn-hud-menu,#btn-dual-synergy,#btn-mount-skill,#btn-wing-skill):not(:disabled):active {
+  filter:brightness(1.16)!important;
+}
+
+/* Very short browser viewport in landscape: park Auto next to the combat
+   cluster rather than stacking another row directly under the minimap. */
+@media (max-height:235px) {
+  #phone-shell[data-display="landscape"][data-mobile-landscape="true"] #game-screen #hud-bottom .auto-farm-corner-row {
+    position:absolute!important;right:calc(100% + 5px)!important;top:0!important;width:auto!important;margin:0!important;
+  }
+  #phone-shell[data-display="landscape"][data-mobile-landscape="true"] #game-screen #hud-bottom #btn-auto-farm {
+    min-height:22px!important;min-width:44px;padding:1px 5px!important;pointer-events:auto;
+  }
+}

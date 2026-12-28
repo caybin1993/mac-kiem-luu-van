@@ -1,3 +1,6 @@
+import {STARTER_CHARACTER_MAP} from './starterCharacters.js';
+import {RARITY_REALMS,rarityCap} from './equipmentSystem.js';
+import {COSTUME_MATERIALS} from './gearCostume.js';
 // Full-game local playtest. This module deliberately never loads a saved profile.
 import {REALMS,WEAPONS,rollGear} from './data.js';
 import {createDefaultProfile,canUseAdminTest,isAdminTestMode,equipFromBag} from './state.js';
@@ -23,7 +26,12 @@ export function parseLocalRun(loc=globalThis.location){
  const weapon=q.get('weapon')||'sword',display=q.get('display')||'wide';
  if(!Object.hasOwn(WEAPONS,weapon)||!LOCAL_RUN_DISPLAYS.includes(display))throw Error('Binh khí hoặc chế độ màn hình không hợp lệ.');
  const hunt=q.get('hunt')||'';if(hunt&&!/^hunt_[a-z]+_[0-8]$/.test(hunt))throw Error('ID binh khí thử không hợp lệ.');
- return {source,map,weapon,display,character:q.get('character')||'',...(hunt?{hunt}:{}),
+ const gearSet=q.get('gearSet')||'',starter=q.get('starter')||'';
+ if(gearSet&&!/^[a-z][a-z0-9_]{1,63}$/.test(gearSet))throw Error('ID bộ trang bị thử không hợp lệ.');
+ if(starter&&(!gearSet||!Object.hasOwn(STARTER_CHARACTER_MAP,starter)||q.get('character')))throw Error('Nhân vật thử không hợp lệ.');
+ const gearRank=gearSet?intParam(q.get('gearRank'),0,8,'Phẩm chất'):null,gearCount=gearSet?intParam(q.get('gearCount'),1,6,'Số món'):null;
+ if(gearSet&&![1,2,4,6].includes(gearCount))throw Error('Số món không hợp lệ.');
+ return {source,map,weapon,display,character:q.get('character')||'',...(hunt?{hunt}:{}),...(gearSet?{gearSet,gearRank,gearCount,starter}:{}),
   realm:!q.has('realm')||q.get('realm')==='auto'?'auto':intParam(q.get('realm'),0,REALMS.length-1,'Cảnh giới'),
   mastery:q.has('mastery')?intParam(q.get('mastery'),1,12,'Thuần thục'):1,
   revision:q.has('rev')?intParam(q.get('rev'),0,Number.MAX_SAFE_INTEGER,'Phiên bản'):null};
@@ -44,6 +52,7 @@ export function localRunUrl(config,revision=null){
  const q=new URLSearchParams({admin:'1',studio:config.source,map:config.map,realm:String(config.realm),weapon:config.weapon,mastery:String(config.mastery),display:config.display});
  if(config.character)q.set('character',config.character);
  if(config.hunt)q.set('hunt',config.hunt);
+ if(config.gearSet){q.set('gearSet',config.gearSet);q.set('gearRank',String(config.gearRank));q.set('gearCount',String(config.gearCount));if(config.starter)q.set('starter',config.starter);}
  if(revision!==null)q.set('rev',String(revision));
  return '/?'+q.toString();
 }
@@ -56,15 +65,27 @@ export function createLocalRunSession(state,config){
  if(v.errors.length)throw Error('Dữ liệu Studio chưa hợp lệ: '+v.errors[0]);
  const map=localRunMaps(run.project).find(m=>m.id===config.map);
  if(!map)throw Error('Bản đồ đã chọn không có trong phiên bản này.');
- const content=getContent(run.project),combat=getCombat(run.project),character=studioProfileConfig(content,config.character);
+ const content=getContent(run.project),combat=getCombat(run.project),character=config.starter?null:studioProfileConfig(content,config.character);
  if(config.character&&!character)throw Error('Mẫu nhân vật không tồn tại trong bản thử.');
- const profile=createDefaultProfile({...character,name:character?.name||'Đạo Hữu Kiểm Thử',weapon:config.weapon});
+ const starter=Object.hasOwn(STARTER_CHARACTER_MAP,config.starter)?STARTER_CHARACTER_MAP[config.starter]:null;
+ const profile=createDefaultProfile({...character,...(starter?{characterId:starter.id,gender:starter.gender}:{}),name:character?.name||'Đạo Hữu Kiểm Thử',weapon:config.weapon});
  profile.realmIdx=config.realm==='auto'?map.realmTier:config.realm;
  profile.mastery[config.weapon]={level:config.mastery,hits:0};
  profile.zoneId=map.id;
  Object.defineProperties(profile,{_studioSandbox:{value:true},_studioLocalRun:{value:true}});
  if(run.project.equipment?.enabled)Object.defineProperty(profile,'_equipmentRules',{value:run.project.equipment,configurable:true});
  if(config.hunt){const loot=run.project.equipment?.weaponLoot,t=loot?.templates?.[config.hunt];if(!run.project.equipment?.enabled||!loot?.enabled||!t||t.weaponType!==config.weapon)throw Error('Binh khí thử không tồn tại hoặc sai hệ.');const g=rollGear(Math.max(1,profile.realmIdx+1),t.rarity,{template:t});profile.bag.push(g);if(!equipFromBag(profile,g.uid))throw Error('Chưa đủ cảnh giới trang bị binh khí thử.');}
+ if(config.gearSet){
+  const rules=run.project.equipment,def=rules?.sets?.[config.gearSet];
+  if(!rules?.enabled||!def||!Object.hasOwn(COSTUME_MATERIALS,def.element||def.id)||!Number.isInteger(config.gearRank)||config.gearRank<0||config.gearRank>rarityCap(profile.realmIdx)||![1,2,4,6].includes(config.gearCount))throw Error('Bộ trang bị thử không hợp lệ hoặc chưa đủ cảnh giới.');
+  // Loan one flying sword to this ephemeral playtest so ground/flight can be compared immediately.
+  profile.mounts={unlocked:['fox'],equipped:'fox',mounted:false,levels:{fox:1}};
+  for(const slot of ['body','belt','boots','bracer','head','ring'].slice(0,config.gearCount)){
+   const base=Object.values(rules.items).find(t=>t.setId===def.id&&t.slot===slot);
+   const template={...base,id:base?.id||def.id+'_'+slot,name:base?.name||def.name,slot,setId:def.id,rarity:config.gearRank,minRealm:Math.max(RARITY_REALMS[config.gearRank],def.element==='di'?8:0),statMult:base?.statMult||1,stats:base?.stats||{},asset:base?.asset||''};
+   const g=rollGear(profile.realmIdx+1,config.gearRank,{template});profile.bag.push(g);if(!equipFromBag(profile,g.uid))throw Error('Không thể mặc bộ thử.');
+  }
+ }
  if(run.project.skillProgression?.enabled)Object.defineProperty(profile,'_skillProgression',{value:run.project.skillProgression,configurable:true});
  return {...run,config,map,profile,content,combat,character,warnings:v.warnings};
 }

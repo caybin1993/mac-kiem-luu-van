@@ -46,6 +46,7 @@ export function eligibleWeaponTemplates(cfg,ctx){
  return Object.values(cfg.templates).filter(t=>t.weight>0&&t.rarity<=high&&t.rarity>=Math.max(0,high-2)&&ctx.realm>=t.minRealm&&(!t.mapId||t.mapId===ctx.mapId)&&(!t.monsterId||t.monsterId===ctx.monsterId)&&(t.source==='any'||t.source===ctx.source));
 }
 function weighted(items,weight,rng){const total=items.reduce((s,t)=>s+weight(t),0);if(!total)return null;let n=rng()*total;for(const t of items){n-=weight(t);if(n<0)return t;}return items.at(-1);}
+export function normalizeWeaponPity(raw){const out={};for(const [k,v] of Object.entries(raw&&typeof raw==='object'?raw:{})){const [source,realm]=k.split('|');if(WEAPON_DROP_SOURCES.includes(source)&&/^(?:[0-9]|1[0-4])$/.test(realm)&&k===source+'|'+realm&&Number.isFinite(v))out[k]=Math.min(10000,Math.max(0,Math.floor(v)));}return out;}
 export function rollWeaponLoot(cfg,ctx,schools=[],pityState={},rng=Math.random){
  const eligible=eligibleWeaponTemplates(cfg,ctx);if(!eligible.length)return null;
  const source=ctx.source,rate=cfg.rates[source],pity=cfg.pity[source];

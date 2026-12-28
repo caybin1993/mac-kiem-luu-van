@@ -1,3 +1,6 @@
+import {remoteAppearance} from './appearanceSync.js';
+import {costumeLookFromProfile} from './gearCostume.js';
+import {setAuraFromProfile,drawGearSetAura} from './gearSetVisual.js';
 import {equippedWeaponAppearance} from './weaponAppearance.js';
 import {weaponDropContext,rollWeaponLoot} from './weaponLoot.js';
 import {equipmentRules} from './equipmentSystem.js';
@@ -32,9 +35,9 @@ import { ZONES, WEAPONS, REALMS, BALANCE, skillUnlocked, skillRequirement, WEATH
 import { drawCharacterSprite, getMonsterSprite, drawProp, shouldStowWeapon } from './sprites.js';
 import { ARCHETYPE_COLORS } from './archetypeSprites.js';
 import { gameAssets } from './assets.js';
-import { getUiIconUrl } from './itemArt.js';
+import { getUiIconUrl,getGearIconUrl } from './itemArt.js';
 import { ensureAutoFarm, resolveAutoFarmZone } from './autoFarm.js';
-import { computeStats, addWeaponHit, advanceQuestProgress, getActiveQuest, saveProfile, trackDaily, isAdminTestMode, switchActiveWeaponSlot, salvageAllLow } from './state.js';
+import { computeStats, addWeaponHit, advanceQuestProgress, getActiveQuest, saveProfile, trackDaily, isAdminTestMode, switchActiveWeaponSlot, salvageAllLow, calcSalvageSilver } from './state.js';
 import { sound } from './audio.js';
 import {tickStudioMonster,tickStudioPlayer,drawStudioMonster,drawStudioCast,castLegacySkillTimeline,emitLegacySkillVfx,castReplacedStudioSkill} from './studioCombatRuntime.js';
 import {resolveLegacySkill} from './studioCombatModel.js';
@@ -2346,7 +2349,7 @@ export class GameWorld {
       const dayKey=new Date(Date.now()+7*3600*1000).toISOString().slice(0,10);
       const weaponLoot=equipmentRules(this.profile)?.weaponLoot;
       const weaponCtx=weaponDropContext(this.zone,e,this.trial,this.arenaMatch,DUNGEON_MODES[this.trial?.difficulty]?.realm??0);
-      const gearOpts={excludeWeapon:!!(weaponLoot?.enabled&&weaponCtx),rules:equipmentRules(this.profile),context:{realm:this.zone.realmTier??this.zone.realm??0,mapId:this.zone.id,monsterId:e.catalogId||e.kind,boss:!!e.boss,safe:!!this.zone.safe}};
+      const gearOpts={excludeWeapon:!!(weaponLoot?.enabled&&weaponCtx),rules:equipmentRules(this.profile),context:{realm:weaponCtx?.realm??this.zone.realmTier??this.zone.realm??0,mapId:this.zone.id,monsterId:e.catalogId||e.kind,boss:!!e.boss,safe:!!this.zone.safe}};
       const studioRolls=rollStudioLoot(this.zone.studio?.loot,e.catalogId,Math.random,rates.loot||1,{realmIdx:this.profile.realmIdx||0,weatherId:wNowLoot?.id||'',isNight:isNightLoot,isFirstKill:isFirstStudioKill,dayKey,dropBonus,state:this._studioLootState});
       this._studioKillCounts[killKey]=(this._studioKillCounts[killKey]||0)+1;
       if(studioRolls!==null&&!this.trial&&!this.arenaMatch&&!this.zone.safe){
@@ -2387,8 +2390,8 @@ export class GameWorld {
       }
 
       if(weaponLoot?.enabled&&weaponCtx){
-        this._weaponDropPity||={};
-        const t=rollWeaponLoot(weaponLoot,weaponCtx,this.profile.dualWeapons||[this.profile.weaponId],this._weaponDropPity);
+        this.profile.weaponDropPity||={};
+        const t=rollWeaponLoot(weaponLoot,weaponCtx,this.profile.dualWeapons||[this.profile.weaponId],this.profile.weaponDropPity);
         if(t){const gear=rollGear(Math.max(1,Math.floor(e.lv/2)),t.rarity,{template:t});this.spawnDrop({x:e.x+20,y:e.y+10,kind:'gear',gear});}
       }
 
@@ -2486,8 +2489,9 @@ export class GameWorld {
         this.spawnText(this.player.x, this.player.y - 40, d.gear.name, '#ffe280', d.gear.rarityIdx >= 2, 'loot');
         this.onLootLog(`Nhặt trang bị: ${d.gear.name} [${d.gear.rarityName}]`);
       } else {
-        this.profile.nguyenBao = (this.profile.nguyenBao || 0) + 5;
-        this.onLootLog('Túi đầy, tự động phân giải +5 Nguyên Bảo');
+        const salvage=calcSalvageSilver(d.gear);
+        this.profile.nguyenBao = (this.profile.nguyenBao || 0) + salvage;
+        this.onLootLog('Túi đầy, tự động phân giải +'+formatNumber(salvage)+' Nguyên Bảo');
       }
     } else if (d.kind === 'item') {
       this.profile.items[d.itemId] = (this.profile.items[d.itemId] || 0) + d.amount;
@@ -2733,7 +2737,7 @@ export class GameWorld {
                 this._lastAutoDualSwitch = this.time;
                 this.switchDualSlot();
               }
-              if (farmCfg?.autoSalvage && (this.profile.bag?.length || 0) >= (this.profile.bagCap || 40) - 2) {
+              if (farmCfg?.autoSalvage && (this.profile.bag?.length || 0) >= (this.profile.bagCapacity || 60) - 2) {
                 salvageAllLow(this.profile, 1);
               }
               const ordered=Array.from({length:SLOT_COUNT},(_,idx)=>idx).sort((a,b)=>st.weapon.skills.indexOf(skillAtSlot(this.profile,b))-st.weapon.skills.indexOf(skillAtSlot(this.profile,a)));
@@ -3786,9 +3790,12 @@ export class GameWorld {
               ctx.restore();
             }
             // Làm tròn tọa độ pixel (drawX, drawY) và hiển thị đầy đủ Phi Kiếm + Vũ Dực của người chơi khác
+            const remoteLook=remoteAppearance(op);
+            if(remoteLook.aura&&op._rtdb?.anim!=='defeat')drawGearSetAura(ctx,drawX,drawY+12,remoteLook.aura,this.time,{quiet:true});
             drawCharacterSprite(ctx, drawX, drawY, {
-              characterId: op.characterId || '',
-              gender: op.gender || 'female',
+              characterId: remoteLook.characterId,
+              gender: remoteLook.gender,
+              costumeLook: remoteLook.costumeLook,
               hat: op.hat || 'bamboo',
               robe: op.robe || 'jade',
               weapon: op.weaponId || 'sword',
@@ -3953,7 +3960,10 @@ export class GameWorld {
 
             const customGearImage=this.profile._studioSandbox?studioImage(d.gear.iconAsset||this.studioContent?.items[d.gear.studioItemId]?.asset):null;
             const iconSlot=d.gear.slot==='weapon2'?'weapon':d.gear.slot,r=d.gear.rarityIdx;
-            let gImg=customGearImage||(gameAssets.ready&&gameAssets.gear[`${iconSlot}_${Math.min(4,r)}`]);
+            const gearUrl=getGearIconUrl(iconSlot,r,d.gear,{profile:this.profile});
+            let gImg=customGearImage;
+            if(!gImg&&typeof gearUrl==='string'&&gearUrl.startsWith('assets/')&&typeof Image!=='undefined'){this._dropImgCache||={};if(!this._dropImgCache[gearUrl]){const im=new Image();im.src=gearUrl;this._dropImgCache[gearUrl]=im;}const im=this._dropImgCache[gearUrl];if(im.complete&&im.naturalWidth)gImg=im;}
+            gImg||=gameAssets.ready&&gameAssets.gear[`${iconSlot}_${Math.min(4,r)}`];
             if(!gImg&&['ring','belt','bracer'].includes(iconSlot)&&typeof Image!=='undefined'){this._dropImgCache||={};const url=`assets/gear/${iconSlot}_${r}.png`;if(!this._dropImgCache[url]){const im=new Image();im.src=url;this._dropImgCache[url]=im;}const im=this._dropImgCache[url];if(im.complete&&im.naturalWidth)gImg=im;}
             if (gImg) {
               ctx.drawImage(gImg, d.x - 15, dy - 26, 30, 30);
@@ -4022,12 +4032,14 @@ export class GameWorld {
         const defeatProg = this.player.defeatTimer > 0
           ? Math.max(.001, 1 - (this.player.defeatTimer / (this.player.defeatDuration || 1.65)))
           : 0;
+        if(!defeatProg)drawGearSetAura(ctx,this.player.x,this.player.y+12,setAuraFromProfile(this.profile),this.time,{quiet:!!activeMount});
         drawSectCompanions(ctx, this);
         if(!drawStudioPlayer(this,ctx))drawCharacterSprite(ctx, this.player.x, this.player.y, {
           hat: this.profile.hat,
           robe: this.profile.robe,
           gender: this.profile.gender,
           characterId: this.profile.characterId || '',
+          costumeLook: costumeLookFromProfile(this.profile),
           weapon: this.profile.weaponId,
           weaponLevel: getActiveWeaponLevel(this.profile, this.profile.weaponId),
           weaponAppearance: equippedWeaponAppearance(this.profile),

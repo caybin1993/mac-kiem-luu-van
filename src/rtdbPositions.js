@@ -1,3 +1,4 @@
+import {decodeAppearance} from './appearanceSync.js';
 // Module đồng bộ vị trí người chơi realtime bằng Firebase Realtime Database (RTDB)
 // Thiết kế tách biệt khỏi Firestore:
 //   - RTDB chỉ gửi gói tin siêu nhẹ { x, y, dir, anim } qua nhánh rooms/{roomId}/positions/{playerId}
@@ -21,6 +22,8 @@ let _myPosRef = null;
 let _roomPosRef = null;
 let _myFxRef = null;
 let _roomFxRef = null;
+let _myAppearanceRef=null,_appearanceRoomRef=null,_appearanceWanted='',_appearanceSent='',_appearancePending=false,_appearanceRetryAt=0,_appearanceConnected=false,_appearanceEpoch=0;
+const _remoteAppearances=new Map();
 let _unsubs = [];
 
 // Bảng trạng thái người chơi khác trong phòng hiện tại:
@@ -171,6 +174,7 @@ export async function leaveRoom() {
 
   const oldMyRef = _myPosRef;
   const oldFxRef = _myFxRef;
+  const oldAppearanceRef=_myAppearanceRef;_myAppearanceRef=null;_appearanceRoomRef=null;_appearanceWanted='';_appearanceSent='';_appearancePending=false;_appearanceRetryAt=0;_appearanceConnected=false;_appearanceEpoch++;_remoteAppearances.clear();
   _myPosRef = null;
   _roomPosRef = null;
   _myFxRef = null;
@@ -185,6 +189,7 @@ export async function leaveRoom() {
   if (_rtdbSdk) {
     if (oldMyRef) try { await _rtdbSdk.rtdbMod.remove(oldMyRef); } catch {}
     if (oldFxRef) try { await _rtdbSdk.rtdbMod.remove(oldFxRef); } catch {}
+    if(oldAppearanceRef)try{await _rtdbSdk.rtdbMod.remove(oldAppearanceRef);}catch{}
   }
 }
 
@@ -208,6 +213,14 @@ export async function joinRoom(roomId, initialPos = null) {
   _myPosRef = ref(db, `rooms/${_currentRoomId}/positions/${_currentPlayerId}`);
   _roomFxRef = ref(db, `rooms/${_currentRoomId}/fx`);
   _myFxRef = ref(db, `rooms/${_currentRoomId}/fx/${_currentPlayerId}`);
+  _appearanceRoomRef=ref(db,`rooms/${_currentRoomId}/appearance`);
+  _myAppearanceRef=ref(db,`rooms/${_currentRoomId}/appearance/${_currentPlayerId}`);
+  const epoch=_appearanceEpoch,myAppearanceRef=_myAppearanceRef;
+  const received=snap=>{if(epoch!==_appearanceEpoch||snap.key===_currentPlayerId)return;const v=snap.val();if(decodeAppearance(v))_remoteAppearances.set(snap.key,v);else _remoteAppearances.delete(snap.key);};
+  _unsubs.push(onChildAdded(_appearanceRoomRef,received),onChildChanged(_appearanceRoomRef,received),onChildRemoved(_appearanceRoomRef,snap=>{if(epoch===_appearanceEpoch)_remoteAppearances.delete(snap.key);}));
+  _unsubs.push(rtdbMod.onValue(ref(db,'.info/connected'),snap=>{if(epoch!==_appearanceEpoch)return;_appearanceConnected=snap.val()===true;if(!_appearanceConnected){_appearanceSent='';return;}
+    _appearanceSent='';_appearanceRetryAt=0;onDisconnect(myAppearanceRef).remove().then(()=>{if(epoch===_appearanceEpoch)flushAppearance();}).catch(()=>{});
+  }));
 
   // Đăng ký tự xóa vị trí khi đóng tab hoặc rớt mạng đột ngột
   try {
@@ -226,6 +239,7 @@ export async function joinRoom(roomId, initialPos = null) {
     if (snap.key) {
       _remotes.delete(snap.key);
       _pendingFx.delete(snap.key);
+      _remoteAppearances.delete(snap.key);
     }
   });
   // Lắng nghe sự kiện tung chiêu tức thời (tách khỏi gói vị trí để positions luôn gọn nhẹ)
@@ -339,6 +353,7 @@ export function getRemotePlayers() {
   for (const r of _remotes.values()) {
     out.push({
       uid: r.id,
+      appearanceToken:_remoteAppearances.get(r.id)||'',
       x: r.x,
       y: r.y,
       drawX: Math.round(r.x),
@@ -373,4 +388,18 @@ if (typeof window !== 'undefined' && window.addEventListener) {
       try { _rtdbSdk.rtdbMod.remove(_myPosRef); } catch {}
     }
   });
+}
+
+// Change-only appearance channel. Kept separate from the 66 ms movement packets.
+// Explicit 'none' tokens clear the previous outfit; reconnect republishes desired look.
+export function sendAppearance(token){
+ if(!decodeAppearance(token)||!_myAppearanceRef)return false;
+ _appearanceWanted=token;return flushAppearance();
+}
+function flushAppearance(){
+ if(!_myAppearanceRef||!_rtdbSdk||!_appearanceConnected||!_appearanceWanted||_appearanceWanted===_appearanceSent||_appearancePending||Date.now()<_appearanceRetryAt)return false;
+ const epoch=_appearanceEpoch,desired=_appearanceWanted,ref=_myAppearanceRef;
+ _appearancePending=true;
+ _rtdbSdk.rtdbMod.set(ref,desired).then(()=>{if(epoch===_appearanceEpoch&&_appearanceConnected)_appearanceSent=desired;}).catch(()=>{if(epoch===_appearanceEpoch)_appearanceRetryAt=Date.now()+1800;}).finally(()=>{if(epoch===_appearanceEpoch){_appearancePending=false;flushAppearance();}});
+ return true;
 }

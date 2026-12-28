@@ -1,3 +1,5 @@
+import {encodeAppearance} from './appearanceSync.js';
+import {openStudioPeerLab,updateStudioPeerStatus} from './studioPeerLab.js';
 import {progressionFor,studySkills,studyOwner,studyVfxSlot} from './skillProgression.js';
 import {resolveDisplayLayout} from './displayLayout.js';
 import {bindSkillAimButtons} from './skillAimControls.js?v=20261228landscape1';
@@ -9,10 +11,10 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, changeAccountPassword, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile, invokeOnlineGame } from './firebaseService.js?v=20261228duel1';
+import { registerAccount, loginAccount, changeAccountPassword, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile, invokeOnlineGame } from './firebaseService.js?v=20261229outfit1';
 import { isRtdbConfigured, enterLocalOfflineMode, enterGuestOfflineMode, isLocalOfflineMode } from './firebaseConfig.js?v=20261228fb2';
 import { withConnectionTimeout, CLOUD_PRESENCE_MS, CLOUD_AUTOSAVE_MS, CLOUD_HUD_POLL_MS } from './connectionGuard.js?v=20261227a';
-import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js?v=20261228fb2';
+import { joinRoom, leaveRoom, sendPosition, sendAppearance, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js?v=20261229outfit1';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js?v=20261228fb2';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20261226p';
@@ -29,7 +31,7 @@ import { openPlayerContextMenu, renderPartyHud } from './social.js?v=20261228due
 import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js?v=20261228duel1';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261229outfit1';
 import { applyProject as applyStudioProject } from './studioWorldModel.js';
 import { resolveLegacySkill } from './studioCombatModel.js';
 import { balancedSkill } from './weaponBalance.js';
@@ -80,7 +82,7 @@ function syncEquipPrompt(force=false){
  const slotLv=p.slotEnhance?.[q.item.slot]||0;
  const auto=p.equipPromptAutoDismiss!==false,key=[q.uid,q.old?.uid,q.cpDiff,slotLv,auto,JSON.stringify(q.stats)].join('|');
  if(key!==equipPromptKey){equipPromptKey=key;
-   renderGearPrompt(el,q,{level:slotLv,auto},{
+   renderGearPrompt(el,q,{level:slotLv,auto,profile:p},{
     wear:uid=>{if(world.gearPrompts.equip(p,uid)){saveProfile(p);pushLootLog('Đã mặc: '+q.item.name);syncHud();if(activeModalType==='bag'){renderModalContent({type:'bag',world,bodyEl:$('#modal-body'),titleEl:$('#modal-title'),closeModal,onRefreshHud:syncHud});}}else showAlert('Trang bị không còn hợp lệ hoặc đã được mặc.');syncEquipPrompt(true);},
     skip:uid=>{world.gearPrompts.dismiss(uid);syncEquipPrompt(true);},
     auto:checked=>{p.equipPromptAutoDismiss=checked;world.gearPrompts.restart(world.time);saveProfile(p);syncEquipPrompt(true);}
@@ -1165,6 +1167,7 @@ function startGame(profile,studioRun=null) {
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){saveProfile(world.profile);flushCloud();}});
   let subscribedZoneId = null;
   const useRtdb = isRtdbConfigured();
+  const studioPeers=openStudioPeerLab(world);if(studioPeers)window.addEventListener('pagehide',()=>studioPeers.close(),{once:true});
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -1189,6 +1192,7 @@ function startGame(profile,studioRun=null) {
     if(now>=nextCloudAt){nextCloudAt=now+CLOUD_AUTOSAVE_MS;flushCloud();}
     // 1. Khi đã bật RTDB (asia-southeast1): tách riêng đồng bộ vị trí sang Realtime Database
     if (isAdminTestMode()||isLocalOfflineMode()) {
+      if(studioPeers){const peers=studioPeers.tick(world,dt);world.otherPlayers=peers.metadata;world.rtdbPositions=peers.positions;updateStudioPeerStatus(peers);}else{
       if (isAdminTestMode() && location.search.includes('mockPeer=1')) {
         if (!world.otherPlayers?.length) {
           world.otherPlayers = [{ uid: 'mock_nlong1211', name: 'nlong1211', realmName: '???', cp: 12450, weaponId: 'sword', x: world.player.x + 58, y: world.player.y + 8, _rx: world.player.x + 58, _ry: world.player.y + 8, eqSummary: {} }];
@@ -1197,6 +1201,7 @@ function startGame(profile,studioRun=null) {
         world.otherPlayers=[];
       }
       world.rtdbPositions=[];
+      }
     } else if (useRtdb) {
       if (world.zone && !world.zone.instance) {
         if (subscribedZoneId !== world.zone.id) {
@@ -1224,6 +1229,7 @@ function startGame(profile,studioRun=null) {
         const attacking = (world.player._lastAtkAt || 0) > Date.now() - 350;
         const anim = world.player.defeatTimer > 0 ? 'defeat' : world.player.hitTimer > 0 ? 'hurt' : attacking ? 'attack' : world.player.meditating ? 'meditate' : (speed > 8 ? 'walk' : 'idle');
         sendPosition(world.player.x, world.player.y, world.player.dirMode || 'down', anim);
+        if(now>=(loop._nextLookAt||0)){loop._nextLookAt=now+100;sendAppearance(encodeAppearance(world.profile));}
         // Gửi hiệu ứng tung chiêu tức thời qua nhánh riêng rooms/{roomId}/fx/{playerId}
         if (world.player._lastAtkAt > (loop._lastRtdbFxAt || 0)) {
           loop._lastRtdbFxAt = world.player._lastAtkAt;

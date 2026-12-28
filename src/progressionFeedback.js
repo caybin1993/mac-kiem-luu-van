@@ -1,4 +1,3 @@
-import {equipmentRules} from './equipmentSystem.js';
 import { computeStats,gearEligible,equipFromBag,resolveWeaponSlotForItem,isWeaponSlot } from './state.js';
 export const GEAR_PROMPT_SECONDS=5;
 export function formatNumber(n){
@@ -20,7 +19,8 @@ export const signed=n=>`${n>=0?'+':''}${Math.round(n*10)/10}`;
 export function evaluateGear(profile,item){
  if(!gearEligible(profile,item))return null;
  const slot=isWeaponSlot(item.slot)?resolveWeaponSlotForItem(profile,item):item.slot;const old=profile.equipment[slot];if(old?.uid===item.uid)return null;
- const before=computeStats(profile),after=computeStats({...profile,...(equipmentRules(profile)?{_studioSandbox:true,_equipmentRules:equipmentRules(profile)}:{}),equipment:{...profile.equipment,[slot]:item}});
+ const sim={...profile,equipment:{...profile.equipment,[slot]:item}};for(const key of ['_studioSandbox','_equipmentRules','_elementRules','_weaponBalance','_skillProgression'])if(key in profile)sim[key]=profile[key];
+ const before=computeStats(profile),after=computeStats(sim);
  const cpDiff=after.cp-before.cp;
  // A complete stat replacement simulation includes enhancement, seals and percent bonuses.
  const stats=[['Công',before.atk,after.atk],['Sinh lực',before.maxHp,after.maxHp],['Thủ',before.def,after.def],['Bạo kích',before.crit,after.crit],['Tốc độ',before.moveSpd,after.moveSpd]].map(([label,from,to])=>({label,from,to,delta:Math.round((to-from)*10)/10})).filter(v=>v.delta!==0);

@@ -64,12 +64,16 @@ function rollStatValue(key, scale, rarMult, rarityIdx, isPrimary, rng = Math.ran
   return Math.max(1, Math.round(def.base * scale * variance * roleMult));
 }
 
-export function rollGearAffixes(slotId, level = 1, rarityIdx = 0, rarMult = 1.0, rng = Math.random) {
+export const WEAPON_AFFIX_PRIORITIES={
+ sword:['crit','armorPen'],blade:['critDmg','skillDmg'],spear:['armorPen','crit'],fist:['def','hp'],scythe:['lifesteal','critDmg'],claw:['crit','lifesteal'],umbrella:['hp','dmgRed'],fan:['cdr','dodge'],brush:['mp','cdr'],banner:['lifesteal','mp'],staff:['mp','skillDmg'],zither:['skillDmg','mp'],bow:['crit','spd']
+};
+export function rollGearAffixes(slotId, level = 1, rarityIdx = 0, rarMult = 1.0, rng = Math.random, weaponType=null) {
   const scale = (1 + level * 0.22) * rarMult;
   const stats = {};
 
   // Pick a random primary pair for this slot (so two items of the same slot can differ!)
-  const primaryChoices = SLOT_PRIMARY_POOLS[slotId] || [['atk', 'hp']];
+  const theme=slotId==='weapon'&&WEAPON_AFFIX_PRIORITIES[weaponType];
+  const primaryChoices = theme&&rng()<.8?theme.map(k=>['atk',k]):SLOT_PRIMARY_POOLS[slotId] || [['atk', 'hp']];
   const primaryKeys = primaryChoices[Math.floor(rng() * primaryChoices.length)];
   for (const k of primaryKeys) {
     stats[k] = rollStatValue(k, scale, rarMult, rarityIdx, true, rng);
@@ -92,7 +96,9 @@ export function rollGearAffixes(slotId, level = 1, rarityIdx = 0, rarMult = 1.0,
   let guard = 0;
   while (Object.keys(stats).length < targetLines && guard < 32) {
     guard++;
-    const source = pool.length > 0 && rng() < 0.8 ? pool : extraPool;
+    const available=pool.filter(k=>!Object.hasOwn(stats,k));
+    const source = available.length > 0 && rng() < 0.8 ? available : extraPool.filter(k=>!Object.hasOwn(stats,k));
+    if(!source.length)break;
     const pick = source[Math.floor(rng() * source.length)];
     if (stats[pick] !== undefined) {
       const idx = pool.indexOf(pick);

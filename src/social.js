@@ -2,7 +2,7 @@
 import { WEAPONS, GEAR_SLOTS } from './data.js';
 import { formatNumber } from './progressionFeedback.js';
 import { getGearIconUrl, getWeaponArtUrl } from './itemArt.js';
-import { fetchWorldChatMessages, sendWorldChatMessage, addFriendDirect, invokeOnlineGame } from './firebaseService.js?v=20261227guest1';
+import { fetchWorldChatMessages, sendWorldChatMessage, addFriendDirect, invokeOnlineGame } from './firebaseService.js?v=20261229outfit1';
 import { saveProfile } from './state.js?v=20261227guest1';
 import { submitTicket } from './onlineFeatures.js?v=20261227b';
 

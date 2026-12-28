@@ -1,0 +1,112 @@
+/* Onboarding uses the same effective display mode as the world. Portrait art is untouched. */
+@media (orientation:landscape) and (min-width:400px) and (max-height:600px) {
+  #phone-shell:not([data-display]) {
+    width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;
+    aspect-ratio:auto!important;transform:none!important;margin:0!important;border:0!important;border-radius:0!important;
+  }
+}
+#phone-shell[data-display="landscape"] #title-screen.active {
+  --entry-gap:clamp(4px,1.5dvh,12px);
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr);
+  grid-template-areas:"top top" "banner banner" "hero panel";
+  align-items:center!important;align-content:stretch!important;justify-content:stretch!important;
+  gap:0 clamp(10px,3vw,40px);
+  padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;
+  overflow:hidden!important;
+}
+#phone-shell[data-display="landscape"] #title-screen .title-top-bar {
+  grid-area:top;position:relative!important;inset:auto!important;width:100%!important;min-width:0;
+  gap:8px;margin:0 0 var(--entry-gap)!important;
+}
+#phone-shell[data-display="landscape"] #title-screen .title-top-bar .version-pill {
+  min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(10px,1.8dvh,13px)!important;
+  padding:4px 8px!important;
+}
+#phone-shell[data-display="landscape"] #title-screen .title-top-bar .icon-pill {
+  flex:none;white-space:nowrap;display:flex;align-items:center;gap:5px;padding:4px 8px!important;
+  font-size:clamp(11px,2dvh,14px)!important;
+}
+#phone-shell[data-display="landscape"] #title-test-banner {grid-area:banner;margin:0 0 4px!important;max-width:100%;font-size:11px}
+#phone-shell[data-display="landscape"] #title-screen .title-logo-wrap {
+  grid-area:hero;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:var(--entry-gap);
+  width:100%!important;min-width:0;min-height:0;max-height:100%;margin:0!important;padding:0!important;overflow:hidden;
+}
+#phone-shell[data-display="landscape"] #title-screen .seal-row {display:flex;justify-content:center;align-items:center;gap:6px;margin:0!important;max-width:100%}
+#phone-shell[data-display="landscape"] #title-screen .mklv-realm {font-size:clamp(9px,2dvh,12px)!important;letter-spacing:0!important;white-space:normal;text-align:center}
+#phone-shell[data-display="landscape"] #title-screen .mklv-seal {font-size:16px!important;padding:2px 4px!important;flex:none}
+#phone-shell[data-display="landscape"] #title-screen .mklv-title-img-wrap {margin:0!important;width:100%;min-height:0;line-height:0}
+#phone-shell[data-display="landscape"] #title-screen .mklv-logo-img {width:min(100%,420px)!important;height:auto!important;max-height:49dvh;object-fit:contain}
+#phone-shell[data-display="landscape"] #title-screen .mklv-divider {margin:0!important}
+#phone-shell[data-display="landscape"] #title-screen .mklv-subtitle {margin:0!important;font-size:clamp(10px,2.2dvh,14px)!important;line-height:1.2;letter-spacing:0!important;text-align:center}
+#phone-shell[data-display="landscape"] #title-screen :is(#login-card,#auth-card,#char-select-card):not(.hidden) {
+  grid-area:panel;display:flex!important;flex-direction:column;align-self:center;justify-self:center;
+  width:min(100%,450px)!important;max-width:none!important;min-width:0!important;min-height:0!important;max-height:100%!important;
+  margin:0!important;padding:clamp(12px,4dvh,30px) clamp(16px,4vw,42px)!important;gap:var(--entry-gap);
+  overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;
+}
+#phone-shell[data-display="landscape"] #title-screen .mklv-panel-head {flex:none;font-size:clamp(12px,2.8dvh,17px)!important;line-height:1.2;margin:0!important;padding:0!important}
+#phone-shell[data-display="landscape"] #title-screen #login-card .login-actions.mklv-only-auth {
+  margin:0!important;padding:0!important;gap:var(--entry-gap)!important;min-width:0;
+}
+#phone-shell[data-display="landscape"] #title-screen #login-card .login-actions button {
+  min-height:clamp(32px,12dvh,48px)!important;height:clamp(32px,12dvh,48px)!important;
+  font-size:clamp(13px,3.7dvh,18px)!important;padding-inline:20px!important;
+}
+#phone-shell[data-display="landscape"] #title-screen #auth-card .auth-tabs {
+  flex:none;margin:0!important;gap:4px!important;min-width:0;
+}
+#phone-shell[data-display="landscape"] #title-screen #auth-card .auth-tabs button {
+  --jade-end:15px;min-height:clamp(29px,9dvh,42px)!important;height:auto!important;
+  padding:3px 5px!important;font-size:clamp(10px,2.5dvh,13px)!important;white-space:normal!important;
+}
+#phone-shell[data-display="landscape"] #title-screen #auth-card .auth-form {
+  display:grid;grid-template-columns:minmax(68px,.65fr) minmax(0,1.35fr);
+  align-items:center;align-content:start;gap:5px 8px;margin:0!important;padding:1px 3px 3px;
+  flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+}
+#phone-shell[data-display="landscape"] #title-screen #auth-card :is(#auth-confirm-wrap,#auth-newpass-wrap):not(.hidden) {display:contents}
+#phone-shell[data-display="landscape"] #title-screen #auth-card .field-label {font-size:clamp(10px,2.4dvh,13px)!important;line-height:1.2;margin:0!important;min-width:0}
+#phone-shell[data-display="landscape"] #title-screen #auth-card .auth-form input:not([type=checkbox]) {
+  min-width:0;min-height:clamp(28px,9dvh,40px)!important;height:clamp(28px,9dvh,40px);padding:0 8px!important;font-size:13px!important;
+}
+#phone-shell[data-display="landscape"] #title-screen #auth-card :is(.auth-remember-row,#auth-status-msg,#btn-auth-local) {grid-column:1/-1;margin:0!important;min-width:0}
+#phone-shell[data-display="landscape"] #title-screen #auth-card .auth-remember-row {justify-content:flex-start;font-size:11px;gap:6px}
+#phone-shell[data-display="landscape"] #title-screen #auth-card .auth-remember-row input {width:16px;height:16px;min-height:0}
+#phone-shell[data-display="landscape"] #title-screen :is(.create-footer,.parchment-create-footer) {flex:none;display:flex!important;gap:8px!important;margin:0!important;padding:0!important;min-width:0;justify-content:center}
+#phone-shell[data-display="landscape"] #title-screen :is(.create-footer,.parchment-create-footer) button {min-height:clamp(30px,10dvh,44px)!important;height:auto!important;padding:4px 12px!important;font-size:clamp(12px,2.8dvh,15px)!important}
+#phone-shell[data-display="landscape"] #title-screen.creating-mode {grid-template-areas:"top top" "banner banner" "panel panel"}
+#phone-shell[data-display="landscape"] #title-screen.creating-mode .title-logo-wrap {display:none!important}
+#phone-shell[data-display="landscape"] #title-screen #create-card:not(.hidden) {
+  grid-area:panel;display:flex!important;flex-direction:column;align-self:center;justify-self:center;
+  width:min(100%,920px)!important;max-width:none!important;min-width:0;min-height:0;max-height:100%!important;
+  margin:0!important;padding:clamp(9px,2.7dvh,22px) clamp(12px,3vw,30px)!important;gap:var(--entry-gap);overflow:hidden!important;
+}
+#phone-shell[data-display="landscape"] #title-screen #create-card .parchment-create-title {flex:none;margin:0!important;font-size:clamp(12px,3dvh,18px)!important}
+#phone-shell[data-display="landscape"] #title-screen #create-card .parchment-2col {
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)!important;gap:12px!important;
+  flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:2px 5px 4px;
+}
+#phone-shell[data-display="landscape"] #create-card .parchment-2col > div {min-width:0}
+#phone-shell[data-display="landscape"] #create-card :is(.parchment-name-bar,.parchment-gender-row,.parchment-char-label,.parchment-weapons-head,.parchment-weapons-sub) {margin-bottom:5px!important}
+#phone-shell[data-display="landscape"] #create-card .parchment-preview-box {min-height:0!important;margin:3px 0!important}
+#phone-shell[data-display="landscape"] #create-card .parchment-preview-box .mklv-chibi-img {height:clamp(40px,20dvh,126px)!important;max-width:100%}
+#phone-shell[data-display="landscape"] #create-card .starter-char-grid {grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:3px!important}
+#phone-shell[data-display="landscape"] #create-card .starter-char-card {min-width:0;padding:3px 1px!important}
+#phone-shell[data-display="landscape"] #create-card .starter-char-card img {width:min(100%,38px)!important;height:clamp(24px,9dvh,38px)!important}
+#phone-shell[data-display="landscape"] #create-card .dual-create-grid {grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
+#phone-shell[data-display="landscape"] #create-card .mklv-wep-chip {min-width:0;padding:4px 2px!important}
+#phone-shell[data-display="landscape"] #create-card .mklv-wep-chip img {width:clamp(24px,8dvh,38px)!important;height:clamp(24px,8dvh,38px)!important}
+#phone-shell[data-display="landscape"] #create-card :is(.mklv-wep-chip span,.starter-char-card b) {overflow-wrap:anywhere}
+#phone-shell[data-display="landscape"] #title-screen #char-select-card .char-slot-grid {min-height:0;overflow-y:auto;flex:1 1 auto}
+#phone-shell[data-display="landscape"] .loading-bottom-panel {width:min(80%,620px)!important;left:50%!important;right:auto!important;transform:translateX(-50%);bottom:max(6px,env(safe-area-inset-bottom))!important;padding:8px 14px!important}
+#phone-shell[data-display="landscape"] .loading-title-text {font-size:clamp(18px,6dvh,32px)!important}
+@media (orientation:landscape) and (max-height:300px) {
+  #phone-shell[data-display="landscape"] #title-screen.active {grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+  #phone-shell[data-display="landscape"] #title-screen :is(#login-card,#auth-card,#char-select-card):not(.hidden) {padding:12px 25px!important;gap:3px}
+  #phone-shell[data-display="landscape"] #title-screen .mklv-subtitle {display:none}
+  #phone-shell[data-display="landscape"] #title-screen #auth-card .auth-form {gap:3px 6px}
+  #phone-shell[data-display="landscape"] #title-screen #login-card .login-actions.mklv-only-auth {gap:2px!important}
+  #phone-shell[data-display="landscape"] .loading-tip {display:none}
+}

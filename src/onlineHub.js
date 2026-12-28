@@ -1,5 +1,5 @@
 import {formatNumber} from './progressionFeedback.js';
-import {invokeOnlineGame,invokeMarket} from './firebaseService.js?v=20261227guest1';
+import {invokeOnlineGame,invokeMarket} from './firebaseService.js?v=20261229outfit1';
 import {WEAPONS} from './data.js';
 
 const MARKET_MATERIALS=[

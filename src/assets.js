@@ -1,3 +1,4 @@
+import {resolveStarterCharacter} from './starterCharacters.js';
 import { PLAYER_ACTION_ATLASES, playerActionPack } from './playerActions.js';
 import { FRONTIER_IMAGE_MAPS, FRONTIER_IMAGE_BEASTS } from './frontierAssetManifest.js';
 // Asset Loader + Chroma-Key / Sprite Sheet Slicer for Gemini-generated Pixel Art
@@ -105,6 +106,21 @@ function makeBossVariant(baseCanvas) {
   ctx.filter = 'brightness(1.22) saturate(1.35) hue-rotate(-14deg)';
   ctx.drawImage(baseCanvas, 0, 0);
   return c;
+}
+
+function buildSidePack(sideImg, frontImg, defeatRow, backImg, defeatBothImg) {
+    const idle = [0, 1, 2, 3].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 0 }));
+    const move = [0, 1, 2, 3].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 1 }));
+    // Skip Row 2 Col 3 (bottom-right blank cell)
+    const attack = [0, 1, 2].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 2 }));
+    const idleDown = [0, 1, 2, 3].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 0 }));
+    const moveDown = [0, 1, 2, 3].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 1 }));
+    const attackDown = [0, 1, 2].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 2 }));
+    const idleUp = backImg ? [0, 1, 2, 3].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 0 })) : null;
+    const moveUp = backImg ? [0, 1, 2, 3].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 1 })) : null;
+    const attackUp = backImg ? [0, 1, 2].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 2 })) : null;
+    const defeat = [0, 1, 2, 3, 4, 5].map((c) => sliceGridCell({ img: defeatBothImg, cols: 6, rows: 2, col: c, row: defeatRow }));
+    return { idle, move, attack, idleDown, moveDown, attackDown, idleUp, moveUp, attackUp, hit: defeat[0], defeat };
 }
 
 function sliceDarkGrid({ img, cols = 1, rows = 1, col = 0, row = 0, targetSize = 64, padFrac = 0.03 }) {
@@ -421,28 +437,15 @@ export async function preloadGameAssets(onProgress) {
     rightB: sliceAndKey({ img: heroSheetImg, cols: 2, rows: 2, col: 1, row: 1, mode: 'green', padFrac: 0.02 })
   };
 
-  const buildSidePack = (sideImg, frontImg, defeatRow, backImg = null) => {
-    const idle = [0, 1, 2, 3].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 0 }));
-    const move = [0, 1, 2, 3].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 1 }));
-    // Skip Row 2 Col 3 (bottom-right blank cell)
-    const attack = [0, 1, 2].map((c) => sliceGridCell({ img: sideImg, cols: 4, rows: 3, col: c, row: 2 }));
-    const idleDown = [0, 1, 2, 3].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 0 }));
-    const moveDown = [0, 1, 2, 3].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 1 }));
-    const attackDown = [0, 1, 2].map((c) => sliceGridCell({ img: frontImg, cols: 4, rows: 3, col: c, row: 2 }));
-    const idleUp = backImg ? [0, 1, 2, 3].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 0 })) : null;
-    const moveUp = backImg ? [0, 1, 2, 3].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 1 })) : null;
-    const attackUp = backImg ? [0, 1, 2].map((c) => sliceGridCell({ img: backImg, cols: 4, rows: 3, col: c, row: 2 })) : null;
-    const defeat = [0, 1, 2, 3, 4, 5].map((c) => sliceGridCell({ img: defeatBothImg, cols: 6, rows: 2, col: c, row: defeatRow }));
-    return { idle, move, attack, idleDown, moveDown, attackDown, idleUp, moveUp, attackUp, hit: defeat[0], defeat };
-  };
+
 
   gameAssets.playerSide = {
-    nu: buildSidePack(nuSideImg, nuFrontImg, 0, nuBackImg)
+    nu: buildSidePack(nuSideImg, nuFrontImg, 0, nuBackImg, defeatBothImg)
   };
   gameAssets.playerSide.female = gameAssets.playerSide.nu;
   for (const [cid, pack] of Object.entries(extraCharPacks)) {
     if (pack.side && pack.front) {
-      gameAssets.playerSide[cid] = buildSidePack(pack.side, pack.front, pack.defeatRow, pack.back);
+      gameAssets.playerSide[cid] = buildSidePack(pack.side, pack.front, pack.defeatRow, pack.back, defeatBothImg);
     }
   }
   PLAYER_ACTION_ATLASES.forEach((atlas,i)=>{
@@ -530,4 +533,20 @@ export async function preloadGameAssets(onProgress) {
   gameAssets.ready = true;
   emit(100, 'Sẵn sàng bước vào tiên đồ!');
   return gameAssets;
+}
+
+// Isolated preview: only selected character sheets, not the world, loot or maps.
+const previewPacks=new Map();
+export function loadStarterPreviewPack(id){
+ const char=resolveStarterCharacter(id);
+ if(previewPacks.has(char.id))return previewPacks.get(char.id);
+ const pending=(async()=>{
+  const atlas=PLAYER_ACTION_ATLASES.find(a=>a.ids.includes(char.id));
+  const [side,front,back,defeat,actions]=await Promise.all([loadImage('/'+char.side),loadImage('/'+char.front),char.back?loadImage('/'+char.back):null,loadImage('/assets/player_defeat_both_6x2.png'),loadImage('/'+atlas.file)]);
+  const pack=buildSidePack(side,front,char.gender==='male'?1:0,back,defeat);
+  pack.actions=playerActionPack(actions,atlas.ids.indexOf(char.id),sliceGridCell);return pack;
+ })().catch(e=>{previewPacks.delete(char.id);throw e;});
+ // Keep at most two preview characters resident; runtime packs are managed independently.
+ if(previewPacks.size>=2)previewPacks.delete(previewPacks.keys().next().value);
+ previewPacks.set(char.id,pending);return pending;
 }

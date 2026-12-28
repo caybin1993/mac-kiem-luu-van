@@ -31,6 +31,13 @@
             ".write": "auth != null",
             ".validate": "newData.hasChildren(['bossName', 'xp', 'jade', 'byUid', 'at']) && newData.child('xp').isNumber() && newData.child('jade').isNumber()"
           }
+        },
+        "appearance": {
+          ".read": "auth != null",
+          "$playerId": {
+            ".write": "auth != null && auth.uid == $playerId",
+            ".validate": "newData.isString() && newData.val().length <= 64 && newData.val().matches(/^1:(nu|nam|thanh_nu|bang_nu|hoa_tu|loi_tu):(none|kim|moc|thuy|hoa|tho|di):[0-8]:([0-9]|[12][0-9]|3[01]):(none|kim|moc|thuy|hoa|tho|di):[0-8]:[0246]$/)"
+          }
         }
       }
     },

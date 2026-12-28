@@ -1,10 +1,14 @@
+import {defaultWeaponLoot} from './weaponLoot.js';
 import {GEAR_STAT_DEFS} from './gearStats.js';
 export const EQUIPMENT_SLOTS=['head','body','boots','back','weapon','weapon2','treasure','bracer','belt','ring'];
 export const SET_SLOTS=['head','body','boots','bracer','belt','ring'];
 export const SLOT_NAMES={head:'Đầu Khôi',body:'Đạo Bào',boots:'Linh Hài',back:'Ngọc Bội',weapon:'Vũ Khí 1',weapon2:'Vũ Khí 2',treasure:'Pháp Bảo',bracer:'Hộ Uyển',belt:'Yêu Đái',ring:'Linh Giới'};
 export const RARITY_REALMS=[0,0,2,5,8,10,11,13,14];
 export const rarityCap=realm=>RARITY_REALMS.reduce((n,r,i)=>realm>=r?i:n,0);
-export const equipmentRules=p=>p?._studioSandbox&&p._equipmentRules?.enabled?p._equipmentRules:null;
+let runtimeRules;
+export function runtimeEquipmentRules(){return runtimeRules??={...defaultEquipmentRules(),weaponLoot:defaultWeaponLoot()};}
+export const equipmentRules=p=>p?._studioSandbox?(p._equipmentRules?.enabled?p._equipmentRules:null):runtimeEquipmentRules();
+export const equipmentEnhanceRules=p=>p?._studioSandbox||p?.gearBalanceVersion===2?equipmentRules(p):null;
 const seeds=[
  ['kim','Bạch Hổ Chiến Khải','#f2d581',{atkPct:.035},{critAdd:3},{skillDmgAdd:.07}],
  ['moc','Thanh Long Linh Bào','#77dba2',{hpPct:.05},{defPct:.04},{hpPct:.09}],
@@ -17,10 +21,10 @@ export const ELEMENT_LABELS={kim:'Hệ Kim',moc:'Hệ Mộc',thuy:'Hệ Thủy',
 export const SHORT_ELEMENT_LABELS={kim:'Kim',moc:'Mộc',thuy:'Thủy',hoa:'Hỏa',tho:'Thổ',di:'Dị'};
 export const STANDARD_ELEMENT_SETS=Object.fromEntries(seeds.map(([id,name,color,bonus2,bonus4,bonus6])=>[id,{id,name,elementLabel:ELEMENT_LABELS[id]||id,color,element:id,bonus2,bonus4,bonus6}]));
 const FIVE_ELEMENTS=['kim','moc','thuy','hoa','tho'];
-export function pickStandardSetId(rarityIdx,boss=false,rng=Math.random){
+export function pickStandardSetId(rarityIdx,boss=false,rng=Math.random,realm=0){
  if(rarityIdx<1)return '';
  if(rarityIdx===1&&!boss&&rng()>=0.45)return '';
- if(rarityIdx>=3&&(boss||rng()<0.14))return 'di';
+ if(realm>=8&&rarityIdx>=3&&rng()<(boss ? .20 : .06))return 'di';
  return FIVE_ELEMENTS[Math.floor(rng()*FIVE_ELEMENTS.length)];
 }
 export function defaultEquipmentRules(){

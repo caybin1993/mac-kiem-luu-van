@@ -1329,6 +1329,7 @@ export const RARITIES = [
   { id:'supreme',name:'Vô Thượng',cls:'rarity-supreme',mult:5.3 }
 ];
 
+let gearUidCounter=0;
 export function rollGear(level = 1, forcedRarity = null, opts = {}) {
   const rng=opts.rng||Math.random, rules=opts.rules, ctx=opts.context;
   const template=opts.template||(rules&&ctx&&pickEquipmentTemplate(rules,ctx,rng,opts.excludeWeapon));
@@ -1351,14 +1352,14 @@ export function rollGear(level = 1, forcedRarity = null, opts = {}) {
   const pref = GEAR_PREFIXES[Math.min(GEAR_PREFIXES.length - 1, Math.floor(level / 3) + Math.floor(Math.random() * 2))];
   const sufList = GEAR_SUFFIXES[archetype];
   const suf = sufList[Math.floor(Math.random() * sufList.length)];
-  const stats = rollGearAffixes(archetype, level, rarityIdx, rar.mult,rng);
-  if(template){for(const k of Object.keys(stats))stats[k]=Math.round(stats[k]*template.statMult*10)/10;Object.assign(stats,template.stats);}
-
   const weaponIds = Object.keys(WEAPONS);
   const weaponType = archetype === 'weapon' ? template?.weaponType||opts.weaponType||weaponIds[Math.floor(rng()*weaponIds.length)] : null;
-  const rolledSetId = !template && SET_SLOTS.includes(slot.id) && !opts.noSet ? (opts.setId || pickStandardSetId(rarityIdx, !!ctx?.boss, rng)) : '';
+  const stats = rollGearAffixes(archetype, level, rarityIdx, rar.mult,rng,weaponType);
+  if(template){for(const k of Object.keys(stats))stats[k]=Math.round(stats[k]*template.statMult*10)/10;Object.assign(stats,template.stats);}
+
+  const rolledSetId = !template && SET_SLOTS.includes(slot.id) && !opts.noSet ? (opts.setId || pickStandardSetId(rarityIdx, !!ctx?.boss, rng,ctx?.realm??Math.max(0,level-1))) : '';
   return {
-    uid: `g_${Date.now()}_${Math.floor(Math.random() * 99999)}`,
+    uid: globalThis.crypto?.randomUUID?.()||`g_${Date.now()}_${++gearUidCounter}_${Math.floor(Math.random()*99999)}`,
     name: template?.name||`${pref} ${suf}`,
     ...(template?{templateId:template.id,setId:template.setId,iconAsset:template.asset}:rolledSetId?{setId:rolledSetId}:{}),
     ...(rules&&ctx||template?{minRealm:Math.max(template?.minRealm||0,[0,0,2,5,8,10,11,13,14][rarityIdx]),gearVersion:2}:{}),

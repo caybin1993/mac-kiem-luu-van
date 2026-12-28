@@ -1,3 +1,4 @@
+import {gearSetIconPath} from './gearSetVisual.js';
 // Pixel-Art Item, Weapon, Mount, Wing, Orb, Herb & UI Image Renderer (Zero Emojis)
 import { gameAssets } from './assets.js';
 import { FLIGHT_SWORDS, FLIGHT_ASSET_DIR, flyMetrics, drawFlyingSword } from './flightSwords.js';
@@ -39,8 +40,10 @@ function drawSlotBackdrop(g, th) {
   p(g, 30, 1, 1, 30, th.dark);
 }
 
-export function getGearIconUrl(slotId, rarityIdx = 0, item=null) {
-  if(item?.iconAsset&&/^assets\/[a-z0-9_./-]+\.(png|webp)$/i.test(item.iconAsset)&&!item.iconAsset.includes('..'))return item.iconAsset;
+export function getGearIconUrl(slotId, rarityIdx = 0, item=null,context={}) {
+  const custom=item?.iconAsset||item?.asset;
+  if(custom&&/^assets\/[a-z0-9_./-]+\.(png|webp)$/i.test(custom)&&!custom.includes('..')&&!custom.includes('//'))return custom;
+  const setIcon=gearSetIconPath(slotId,rarityIdx,item,context);if(setIcon)return setIcon;
   if(slotId==='weapon2')slotId='weapon';
   if(['bracer','belt','ring'].includes(slotId))return 'assets/gear/'+slotId+'_'+Math.max(0,Math.min(8,rarityIdx)) + '.png?v=20261228gear1';
   const r = Math.max(0, Math.min(4, rarityIdx));

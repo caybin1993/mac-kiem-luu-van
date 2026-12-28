@@ -5,7 +5,7 @@ import {FIVE,OVERCOMES,rootDefenseElements,rulesFor,weaponElement} from './eleme
 export const BALANCE_ROLES={sword:['Toàn diện',2.45,1],blade:['Cận chiến diện rộng',2.55,1.07],staff:['Khống chế / hồi phục',2.03,.93],bow:['Xạ thủ thả diều',2.18,.95],spear:['Đâm xuyên / dồn sát thương',2.48,1.05],umbrella:['Hồi phục / đa mục tiêu',2.15,.93],brush:['Trấn áp',2.12,.96],scythe:['Hút sinh lực',2.52,1.02],fist:['Chống chịu / cận chiến',2.53,.98],fan:['Cơ động / hồi phục',2.2,.94],zither:['Diện rộng tầm xa',2.12,.97],banner:['Khống chế / hút sinh lực',2.16,.96],claw:['Liên kích cận chiến',2.72,1.01]};
 const clamp=(n,l,h)=>Math.min(h,Math.max(l,n)),round=n=>Math.round(n*1000)/1000;
 const slotBudget=[1.72,2.35,2.9,4.18,4.9,5.7,6.75,7.4,7.0,10.1];
-const pvpRole={sword:1.15,blade:1.10,staff:.8,bow:1.2,spear:.96,umbrella:.8,brush:1.12,scythe:1.05,fist:.91,fan:1,zither:1.04,banner:.92,claw:1.16};
+const pvpRole={sword:1.15,blade:1.10,staff:.8,bow:.95,spear:.85,umbrella:.8,brush:1.12,scythe:1.05,fist:1.2,fan:1,zither:1.04,banner:.92,claw:1.16};
 export function defaultWeaponBalance(){
  const weapons={},skills={};
  for(const [id,w] of Object.entries(WEAPONS)){

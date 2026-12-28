@@ -23,7 +23,7 @@ for(const w of Object.keys(WEAPONS)){
  }
  assert.equal(images.size,9);
  const off=p.dualWeapons[1],g=rollGear(10,2,{template:cfg.templates['hunt_'+off+'_2']});p.bag.push(g);assert(equipFromBag(p,g.uid));switchActiveWeaponSlot(p,'weapon2');assert.equal(equippedWeaponAppearance(p).rank,2);switchActiveWeaponSlot(p,'weapon');assert.equal(equippedWeaponAppearance(p).rank,8);
- const normal=JSON.parse(JSON.stringify(p));delete normal._studioSandbox;assert.equal(equippedWeaponAppearance(normal),null);
+ const normal=JSON.parse(JSON.stringify(p));delete normal._studioSandbox;assert.equal(equippedWeaponAppearance(normal).rank,8);assert.equal(equippedWeaponAppearance(normal).asset,cfg.templates['hunt_'+w+'_8'].asset);
 }
 const t=cfg.templates.hunt_sword_8;t.worldAsset='assets/weapons/sword/lv10.png';t.worldScale=1.25;t.vfxColor='#123456';t.vfxStyle='lightning';t.vfxIntensity=.8;
 const look=appearanceFromTemplate(t);assert.equal(look.asset,t.worldAsset);assert.equal(look.color,t.vfxColor);assert.equal(look.size,1.25);assert.deepEqual(validateWeaponLoot(cfg),[]);

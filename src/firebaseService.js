@@ -1,3 +1,4 @@
+import {encodeAppearance} from './appearanceSync.js';
 // Firebase Auth + Firestore Cloud Save + Friends Service
 // Uses dynamic CDN ES module imports so local/offline play & Node smoke tests stay zero-dependency.
 import { sparkOnlineGame } from './sparkOnline.js?v=20261228duel1';
@@ -518,6 +519,8 @@ export async function syncOnlinePresence(world) {
       vy: Math.round(world.player.vy || 0),
       facing: world.player.facing || 1,
       dirMode: world.player.dirMode || 'down',
+      characterId: p.characterId || '',
+      appearanceToken: encodeAppearance(p),
       gender: p.gender || 'female',
       hat: p.hat || 'bamboo',
       robe: p.robe || 'jade',

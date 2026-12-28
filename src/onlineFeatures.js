@@ -8,7 +8,7 @@ import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js?v=202
 import { computeStats, saveProfile } from './state.js';
 import { REALMS } from './data.js';
 import { formatNumber } from './progressionFeedback.js';
-import { invokeWelfare } from './firebaseService.js?v=20261227guest1';
+import { invokeWelfare } from './firebaseService.js?v=20261229outfit1';
 
 const FB_VER = '10.12.5';
 const MOCK_MAILS_KEY = 'mklv_mock_mails_v1';

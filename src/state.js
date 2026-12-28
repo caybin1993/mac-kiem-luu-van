@@ -1,4 +1,5 @@
-import {equipmentRules,balancedEnhance,rarityCap,RARITY_REALMS} from './equipmentSystem.js';
+import {normalizeWeaponPity} from './weaponLoot.js';
+import {equipmentRules,equipmentEnhanceRules,SLOT_NAMES,balancedEnhance,rarityCap,RARITY_REALMS} from './equipmentSystem.js';
 import {rollGearAffixes} from './gearStats.js';
 import {freshDaily,ensureDailyProgress,trackDailyProgress} from './dailyProgress.js';
 import { normalizeDepth, depthBonuses, ADVANCED_RECIPES, useDepthItem } from './cultivationDepth.js';
@@ -28,7 +29,7 @@ import { normalizeWeaponEvolution } from './weaponLevels.js';
 import { normalizeSect, getSectStatBonus } from './sect.js';
 import { createEmptySlotMap, normalizeSlotEnhance, getEnhanceStatMult, getEnhanceMilestoneBonus, attemptEnhanceGear } from './enhanceSystem.js';
 
-import {normalizeRoot,normalizeAdvancedRoot,rootBonus} from './elementSystem.js';
+import {normalizeRoot,normalizeAdvancedRoot,rootBonus,rulesFor,weaponElement,ELEMENTS} from './elementSystem.js';
 export const MAX_CHARACTER_SLOTS = 1;
 const SAVE_KEY = 'vbvd_portrait_save_v1';
 const TEST_KEY = 'vbvd_portrait_admin_test_v1';
@@ -215,6 +216,7 @@ export function normalizeDualWeapons(profile) {
   profile.weaponId = profile.activeWeaponSlot === 'weapon2' ? w2 : w1;
 
   profile.equipment ??= {};
+  const legacyOffhand = !Object.hasOwn(profile.equipment,'weapon2');
   for(const s of GEAR_SLOTS)if(!Object.hasOwn(profile.equipment,s.id))profile.equipment[s.id]=null;
   if (!Object.hasOwn(profile.equipment, 'weapon2')) profile.equipment.weapon2 = null;
   if (profile.equipment.weapon && !profile.equipment.weapon.weaponType) {
@@ -223,7 +225,7 @@ export function normalizeDualWeapons(profile) {
   if (profile.equipment.weapon2 && !profile.equipment.weapon2.weaponType) {
     profile.equipment.weapon2.weaponType = w2;
   }
-  if (!profile.equipment.weapon2) {
+  if (legacyOffhand) {
     const offGear = rollGear(1, 0,{slot:'weapon2',weaponType:w2});
     offGear.slot = 'weapon2';
     offGear.slotName = 'Vũ Khí 2';
@@ -231,6 +233,19 @@ export function normalizeDualWeapons(profile) {
     offGear.name = `${WEAPONS[w2].name} · Sơ Cấp`;
     offGear.enhance = 0;
     profile.equipment.weapon2 = offGear;
+  }
+  // Repair legacy swapped slots without losing the physical items.
+  const eq=profile.equipment;
+  if(eq.weapon?.weaponType===w2&&eq.weapon2?.weaponType===w1)
+    [eq.weapon,eq.weapon2]=[eq.weapon2,eq.weapon];
+  profile.bag=Array.isArray(profile.bag)?profile.bag:[];
+  for(const [slot,wid] of [['weapon',w1],['weapon2',w2]]){
+    const item=eq[slot];
+    if(!item)continue;
+    if(item.weaponType!==wid){
+      if(!profile.bag.some(x=>x.uid===item.uid))profile.bag.push(item);
+      eq[slot]=null;
+    }else{item.slot=slot;item.slotName=SLOT_NAMES[slot];}
   }
   if (Array.isArray(profile.bag)) {
     for (const it of profile.bag) {
@@ -243,11 +258,10 @@ export function normalizeDualWeapons(profile) {
 
 export function resolveWeaponSlotForItem(profile, item) {
   if (!profile || !item || !isWeaponSlot(item.slot)) return null;
-  normalizeDualWeapons(profile);
   const wt = item.weaponType;
   if (!wt) return 'weapon';
-  if (wt === profile.dualWeapons[0]) return 'weapon';
-  if (wt === profile.dualWeapons[1]) return 'weapon2';
+  if (wt === (profile.dualWeapons?.[0]||profile.weaponId)) return 'weapon';
+  if (wt === profile.dualWeapons?.[1]) return 'weapon2';
   return null;
 }
 
@@ -274,7 +288,7 @@ export function createDefaultProfile(custom = {}) {
   starterGear.slot = 'weapon';
   starterGear.slotName = 'Vũ Khí 1';
   starterGear.weaponType = starterWeapon;
-  starterGear.name = 'Thanh Ngọc Kiếm Ấn';
+  starterGear.name = WEAPONS[starterWeapon].name + ' (T\u00e2n th\u1ee7)';
 
   const starterGear2 = rollGear(1, 0,{slot:'weapon2',weaponType:secondaryWeapon});
   starterGear2.slot = 'weapon2';
@@ -330,6 +344,8 @@ export function createDefaultProfile(custom = {}) {
     slotEnhanceLuck: createEmptySlotMap(),
     bag: [rollGear(1, 2), rollGear(1, 1)],
     bagCapacity: 60,
+    gearBalanceVersion: 2,
+    weaponDropPity: {},
     pickupFilter: 'all',
     items: {
       hpPot: 6,
@@ -398,6 +414,7 @@ export function normalizeLoadedProfile(p) {
     p.sect = normalizeSect(p.sect);
     normalizeDepth(p);
     normalizeDualWeapons(p);
+    p.weaponDropPity=normalizeWeaponPity(p.weaponDropPity);
     normalizeAdvancedRoot(p);
     normalizeSlotEnhance(p);
     if (!p.checkin || typeof p.checkin !== 'object') {
@@ -535,7 +552,7 @@ export function computeStats(profile) {
     // Active weapon grants 100%; offhand dual weapon grants 30% resonance.
     const resMult = isWeaponSlot(slotKey) && slotKey !== activeWepSlot ? 0.3 : 1.0;
     const slotLv = Math.max(0, Math.floor(Number(profile.slotEnhance?.[slotKey]) || 0));
-    const rules=equipmentRules(profile);
+    const rules=equipmentEnhanceRules(profile);
     const enhMult = (rules?balancedEnhance(slotLv,rules):getEnhanceStatMult(slotLv)) * resMult;
     const msBonus = getEnhanceMilestoneBonus(slotLv);
     if(rules){msBonus.crit*=.25;msBonus.skillDmg*=.25;}
@@ -826,9 +843,13 @@ export function gearEligible(profile,item){
  const level=item.requiredLevel??item.minLevel??item.levelReq;
  if(Number.isFinite(Number(realm))&&realm!=null&&profile.realmIdx<Number(realm))return false;
  if(Number.isFinite(Number(level))&&level!=null&&(profile.realmIdx+1)<Number(level))return false;
- const w=WEAPONS[profile.weaponId]||WEAPONS.sword;
- const match=(req,val)=>req==null||(Array.isArray(req)?req.includes(val):req===val);
- return match(item.requiredWeapon??item.weaponReq,w.id)&&match(item.requiredSchool??item.schoolReq,w.school)&&match(item.requiredElem??item.elemReq,w.elem);
+ return gearRequirementsMatch(profile,item);
+}
+export function gearRequirementsMatch(profile,item){
+ const ids=isWeaponSlot(item.slot)?[item.weaponType||profile.dualWeapons?.[0]||profile.weaponId]:(profile.dualWeapons||[profile.weaponId]);
+ const match=(req,...values)=>req==null||(Array.isArray(req)?req:[req]).some(v=>values.includes(v));
+ return ids.some(id=>{const w=WEAPONS[id];if(!w)return false;const elem=weaponElement(id,rulesFor(profile));
+ return match(item.requiredWeapon??item.weaponReq,w.id)&&match(item.requiredSchool??item.schoolReq,w.school)&&match(item.requiredElem??item.elemReq,w.elem,elem,ELEMENTS[elem]?.name);});
 }
 export function equipFromBag(profile, uid) {
   const idx = profile.bag.findIndex((i) => i.uid === uid);
@@ -839,6 +860,7 @@ export function equipFromBag(profile, uid) {
   const targetSlot = isWeaponSlot(item.slot) ? (resolveWeaponSlotForItem(profile, item) || item.slot) : item.slot;
   const prev = profile.equipment[targetSlot];
   item.slot = targetSlot;
+  item.slotName = SLOT_NAMES[targetSlot];
   item.enhance = 0;
   item.enhanceLuck = 0;
   profile.equipment[targetSlot] = item;
@@ -959,7 +981,7 @@ export function calcGearCompare(profile, candidate) {
     ...profile,
     equipment: { ...profile.equipment, [targetSlot]: candidate }
   };
-  if(equipmentRules(profile)){simProfile._studioSandbox=true;simProfile._equipmentRules=equipmentRules(profile);}
+  for(const key of ['_studioSandbox','_equipmentRules','_elementRules','_weaponBalance','_skillProgression'])if(key in profile)simProfile[key]=profile[key];
   const nextSt = computeStats(simProfile);
   const curItem = profile.equipment[targetSlot];
   const curStats = (curItem && curItem.stats) || {};
@@ -1158,7 +1180,7 @@ export function reforgeGear(profile, slotId, lockedKeys = null) {
 
   const rarity=RARITIES[item.rarityIdx]||RARITIES[0];
   const rules=equipmentRules(profile),template=rules?.weaponLoot?.templates[item.templateId]||rules?.items[item.templateId];
-  const fresh=rollGearAffixes(isWeaponSlot(slotId)?'weapon':slotId,item.level||1,item.rarityIdx||0,rarity.mult);
+  const fresh=rollGearAffixes(isWeaponSlot(slotId)?'weapon':slotId,item.level||1,item.rarityIdx||0,rarity.mult,Math.random,item.weaponType);
   if(template){for(const k of Object.keys(fresh))fresh[k]=Math.round(fresh[k]*template.statMult*10)/10;Object.assign(fresh,template.stats);}
   if (locked.size > 0) {
     const unlockedNew = Object.entries(fresh).filter(([k]) => !locked.has(k));
@@ -1194,7 +1216,7 @@ export function promoteGear(profile,slotId){
  if((profile.items.iron||0)<iron||(profile.nguyenBao||0)<cost)return {ok:false,msg:'Cần '+iron+' Huyền Thiết và '+cost+' Nguyên Bảo.'};
  profile.items.iron-=iron;profile.nguyenBao-=cost;const r=RARITIES[next];
  item.rarityIdx=next;item.rarityName=r.name;item.rarityCls=r.cls;item.minRealm=Math.max(item.minRealm||0,RARITY_REALMS[next]);
- const template=equipmentRules(profile).items[item.templateId];item.stats=rollGearAffixes(isWeaponSlot(slotId)?'weapon':slotId,item.level||1,next,r.mult);
+ const template=equipmentRules(profile).items[item.templateId];item.stats=rollGearAffixes(isWeaponSlot(slotId)?'weapon':slotId,item.level||1,next,r.mult,Math.random,item.weaponType);
  if(template){for(const k of Object.keys(item.stats))item.stats[k]=Math.round(item.stats[k]*template.statMult*10)/10;Object.assign(item.stats,template.stats);}
  return {ok:true,msg:'Tiến phẩm '+r.name+'!'};
 }

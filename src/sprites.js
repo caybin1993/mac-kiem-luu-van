@@ -1,3 +1,4 @@
+import {costumeFrame,COSTUME_MATERIALS} from './gearCostume.js';
 import { selectPlayerAction } from './playerActions.js';
 // Procedural + Gemini Pixel-Art Sprite & Scene Renderer
 import { gameAssets } from './assets.js';
@@ -224,7 +225,9 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     weaponSide = null,
     weaponLevel = 1,
     weaponAppearance = null,
-    enhanceLv = 0
+    enhanceLv = 0,
+    costumeLook = null,
+    spritePack = null
   } = opts;
 
   const weaponVisible = showWeapon && !tintOnly && !defeatProgress && !!WEAPONS[weapon];
@@ -238,11 +241,11 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     drawFollowingWeapon(ctx, weapon, { rideX, rideY, bob, scale, facing, dirMode, walkPhase, isMoving, aimAngle, attacking, weaponSide, weaponLevel, weaponAppearance, enhanceLv });
   };
 
-  const sidePack = gameAssets.ready && gameAssets.playerSide
+  const sidePack = spritePack || (gameAssets.ready && gameAssets.playerSide
     ? (characterId && gameAssets.playerSide[characterId]
         ? gameAssets.playerSide[characterId]
         : (gender === 'male' ? gameAssets.playerSide.male : gameAssets.playerSide.female))
-    : null;
+    : null);
 
   if (sidePack) {
     const isDefeated = defeatProgress > 0;
@@ -373,14 +376,16 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
       sideFilter = tintOnly;
     } else if (hitFlash) {
       sideFilter = 'brightness(1.35) sepia(0.35) hue-rotate(-30deg)';
-    } else if (robe === 'crimson') {
+    } else if (!costumeLook && robe === 'crimson') {
       sideFilter = 'hue-rotate(140deg) saturate(1.25)';
-    } else if (robe === 'obsidian') {
+    } else if (!costumeLook && robe === 'obsidian') {
       sideFilter = 'saturate(0.3) brightness(0.75)';
     }
 
     const footBaselineOffset = isDefeated ? 19 : 17;
-    const drawImg = sideFilter ? getFilteredSprite(spriteImg, sideFilter) : spriteImg;
+    const pose = isDefeated && defeatProgress>=.45?'prone':action?.pose||'idle';
+    const dressed=costumeFrame(spriteImg,costumeLook,characterId||gender,pose,dirMode==='left'?'right':dirMode);
+    const drawImg = sideFilter ? getFilteredSprite(dressed, sideFilter) : dressed;
     ctx.drawImage(drawImg,-wTarget/2,-hTarget+footBaselineOffset-(activeMount?0:bob),wTarget,hTarget);
 
     ctx.restore();
@@ -512,7 +517,8 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     return;
   }
 
-  const pal = ROBE_PALETTES[robe] || ROBE_PALETTES.jade;
+  const material=costumeLook&&COSTUME_MATERIALS[costumeLook.element];
+  const pal = material?{main:material.shade[1],light:material.shade[2],trim:material.trim,sash:material.shade[0]}:ROBE_PALETTES[robe] || ROBE_PALETTES.jade;
   const bob = meditating ? Math.sin(walkPhase * 0.5) * 1.5 : Math.abs(Math.sin(walkPhase)) * 1.5;
 
   ctx.save();

@@ -1,3 +1,4 @@
+import {equipmentRules} from './equipmentSystem.js';
 import {getWeaponLevelIconUrl,getWeaponLevelSprite} from './weaponLevels.js';
 
 // Purely visual: no effect on damage, hitbox, cooldown, mastery or equipment stats.
@@ -23,7 +24,7 @@ export function appearanceFromTemplate(t){
   size:clamp(Number.isFinite(t.worldScale)?t.worldScale:1,.65,1.4),intensity:clamp(Number.isFinite(t.vfxIntensity)?t.vfxIntensity:1,0,1.5),weapon:t.weaponType};
 }
 export function equippedWeaponAppearance(profile,weapon=profile?.weaponId){
- const rules=profile?._studioSandbox&&profile._equipmentRules?.enabled?profile._equipmentRules.weaponLoot:null;
+ const rules=equipmentRules(profile)?.weaponLoot;
  if(!rules?.enabled||!weapon)return null;
  const slot=profile.dualWeapons?.[1]===weapon&&profile.dualWeapons?.[0]!==weapon?'weapon2':'weapon';
  const item=profile.equipment?.[slot];

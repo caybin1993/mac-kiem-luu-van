@@ -1,4 +1,5 @@
-import {equipmentRules,balancedEnhance,equipmentSetInfo,rarityCap} from './equipmentSystem.js';
+import {gearElementInfo,gearElementDetails,GEAR_ELEMENT_FILTERS} from './gearElementUI.js';
+import {equipmentRules,equipmentEnhanceRules,balancedEnhance,rarityCap} from './equipmentSystem.js';
 import {progressionFor,studySkills,studyStatus,learnStudy} from './skillProgression.js';
 import {renderRegionPanel} from './studioRegionUI.js';
 import {ensureDailyProgress} from './dailyProgress.js';
@@ -26,7 +27,7 @@ import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal, getNpcBadge, hasClaimableSideQuest } from './npcSideQuests.js';
 import { getQuestHubAlertFlags, renderDailyActivityBar, renderDemonQuestsPanel, renderChallengesPanel, claimDailyMilestone, claimDemonQuest, claimChallengeQuest } from './questHub.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
-import { renderFriendsModal, invokeWelfare, upgradeGuestToAccount } from './firebaseService.js?v=20261227guest1';
+import { renderFriendsModal, invokeWelfare, upgradeGuestToAccount } from './firebaseService.js?v=20261229outfit1';
 import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261228duel1';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
@@ -474,9 +475,9 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     return;
   }
 
-  const rerender = () => {
+  const rerender = (persist=true) => {
     const listScroll = type==='bag' ? bodyEl.querySelector('.bag-grid-frame')?.scrollTop || 0 : 0;
-    saveProfile(p);
+    if(persist)saveProfile(p);
     onRefreshHud();
     renderModalContent({ type, world, bodyEl, titleEl, closeModal, onRefreshHud });
     const list = type==='bag' ? bodyEl.querySelector('.bag-grid-frame') : null;
@@ -1113,6 +1114,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     const cap = p.bagCapacity || 60;
     const cat = world._bagCat || 'all';
     const sortBy = world._bagSort || 'rarity';
+    const elementFilter=Object.hasOwn(GEAR_ELEMENT_FILTERS,world._bagElement)?world._bagElement:'*';
     const pf = p.pickupFilter || 'all';
     const slotFilter = world._bagSlotFilter || null;
     const ITEM_META = {
@@ -1148,7 +1150,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rar: it.rarityIdx,
         cls: it.rarityCls,
         lv: it.level || 1,
-        icon: getGearIconUrl(sl.id, it.rarityIdx,it),
+        icon: getGearIconUrl(sl.id, it.rarityIdx,it,{profile:p}),
         item: it
       });
     });
@@ -1156,7 +1158,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     // Unequipped bag gear with real power comparison against equipped item in the same slot
     p.bag.forEach((it) => {
       const cmp = calcGearCompare(p, it);
-      const cmpDir = !gearEligible(p,it)?null:(!p.equipment[it.slot] || (cmp && cmp.cpDiff > 0) ? 'up' : (cmp && cmp.cpDiff < 0 ? 'down' : null));
+      const cmpDir = !gearEligible(p,it)?null:(!p.equipment[cmp?.targetSlot||it.slot] || (cmp && cmp.cpDiff > 0) ? 'up' : (cmp && cmp.cpDiff < 0 ? 'down' : null));
       entries.push({
         key: `bag:${it.uid}`,
         kind: 'gear',
@@ -1167,7 +1169,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rar: it.rarityIdx,
         cls: it.rarityCls,
         lv: it.level || 1,
-        icon: getGearIconUrl(it.slot, it.rarityIdx,it),
+        icon: getGearIconUrl(it.slot, it.rarityIdx,it,{profile:p}),
         item: it
       });
     });
@@ -1193,8 +1195,9 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
 
     const filtered = entries.filter((e) => {
       if (e.equipped) return false;
-      if (slotFilter && (e.kind !== 'gear' || e.item.slot !== slotFilter)) return false;
+      if (slotFilter && (e.kind !== 'gear' || (isWeaponSlot(e.item.slot)?resolveWeaponSlotForItem(p,e.item):e.item.slot) !== slotFilter)) return false;
       if (cat !== 'all' && e.cat !== cat) return false;
+      if ((cat==='all'||cat==='equip')&&elementFilter!=='*'&&(e.kind!=='gear'||gearElementInfo(e.item,{profile:p}).id!==elementFilter))return false;
       return true;
     });
 
@@ -1216,7 +1219,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     if (!sel) world._bagSelectedKey = null;
     const stackCount = entries.filter(e=>e.kind==='stack').length;
     const totalUsed = p.bag.length;
-    const minCells = cat==='all'&&!slotFilter ? cap+stackCount : 20;
+    const minCells = cat==='all'&&!slotFilter&&elementFilter==='*' ? cap+stackCount : 20;
     const emptyCellsCount = Math.max(0, minCells-filtered.length);
 
     const statQualityHtml = (it) => {
@@ -1302,8 +1305,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       const curEq = p.equipment[effSlotKey];
 
       if (!sel.equipped && cmp) {
-        const oldScore = curEq ? calcGearItemScore(curEq, slotLv,equipmentRules(p)?balancedEnhance(slotLv,equipmentRules(p)):null) : 0;
-        const newScore = calcGearItemScore(it, slotLv,equipmentRules(p)?balancedEnhance(slotLv,equipmentRules(p)):null);
+        const oldScore = curEq ? calcGearItemScore(curEq, slotLv,equipmentEnhanceRules(p)?balancedEnhance(slotLv,equipmentEnhanceRules(p)):null) : 0;
+        const newScore = calcGearItemScore(it, slotLv,equipmentEnhanceRules(p)?balancedEnhance(slotLv,equipmentEnhanceRules(p)):null);
         const scoreBadge = cmp.cpDiff > 0
           ? `<span class="diff-up">(+${formatNumber(cmp.cpDiff)} ▲)</span>`
           : cmp.cpDiff < 0
@@ -1319,10 +1322,10 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   <div class="gear-cmp-col rar-col-${curEq.rarityIdx}">
                     <div class="gear-cmp-col-head">ĐANG MẶC</div>
                     <div class="gear-cmp-item-head">
-                      <div class="bag-detail-icon rar-border-${curEq.rarityIdx} ${enhTier?.cls || ''}"><img src="${getGearIconUrl(curEq.slot, curEq.rarityIdx,curEq)}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
+                      <div class="bag-detail-icon rar-border-${curEq.rarityIdx} ${enhTier?.cls || ''}"><img src="${getGearIconUrl(curEq.slot, curEq.rarityIdx,curEq,{profile:p})}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                       <div class="gear-cmp-meta">
                         <div class="${curEq.rarityCls} gear-cmp-name">${curEq.name}</div>
-                        <small>${curEq.rarityName} · Bậc ${curEq.level || 1}</small>
+                        <small>${curEq.rarityName} · Bậc ${curEq.level || 1}</small>${gearElementDetails(curEq,{profile:p})}
                       </div>
                     </div>
                     <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(oldScore)}</b></div>
@@ -1334,7 +1337,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                       <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                       <div class="gear-cmp-meta">
                         <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                        <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${(()=>{const s=equipmentSetInfo(it,equipmentRules(p));return s?` · <b style="color:${s.color}">${s.elementLabel?`${s.elementLabel} · `:''}${s.name}</b>`:'';})()}</small>
+                        <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}</small>${gearElementDetails(it,{profile:p})}
                       </div>
                     </div>
                     <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(newScore)}</b> ${scoreBadge}</div>
@@ -1348,7 +1351,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                     <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                     <div class="gear-cmp-meta">
                       <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                      <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${(()=>{const s=equipmentSetInfo(it,equipmentRules(p));return s?` · <b style="color:${s.color}">${s.elementLabel?`${s.elementLabel} · `:''}${s.name}</b>`:'';})()}</small>
+                      <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}</small>${gearElementDetails(it,{profile:p})}
                     </div>
                   </div>
                   <div class="gear-cmp-score">Lực chiến: <b>${newScore.toLocaleString('en-US')}</b> ${scoreBadge}</div>
@@ -1375,7 +1378,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   <div class="bag-detail-icon rar-border-${it.rarityIdx}"><img src="${sel.icon}" alt="" /></div>
                   <div class="gear-cmp-meta">
                     <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${(()=>{const s=equipmentSetInfo(it,equipmentRules(p));return s?` · <b style="color:${s.color}">${s.elementLabel?`${s.elementLabel} · `:''}${s.name}</b>`:'';})()} · <b style="color:#ff9b8a">Khác hệ Song Binh</b></small>
+                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''} · <b style="color:#ff9b8a">Khác hệ Song Binh</b></small>${gearElementDetails(it,{profile:p})}
                   </div>
                 </div>
                 <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false, it)}</div>
@@ -1389,7 +1392,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             </div>
           </div>`;
       } else {
-        const eqScore = calcGearItemScore(it, slotLv,equipmentRules(p)?balancedEnhance(slotLv,equipmentRules(p)):null);
+        const eqScore = calcGearItemScore(it, slotLv,equipmentEnhanceRules(p)?balancedEnhance(slotLv,equipmentEnhanceRules(p)):null);
         popupHtml = `
           <div class="gear-cmp-backdrop" id="gear-cmp-backdrop">
             <div class="gear-cmp-popup is-single" role="dialog" aria-label="Trang bị đang mặc">
@@ -1400,7 +1403,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                   <div class="gear-cmp-meta">
                     <div class="${it.rarityCls} gear-cmp-name">${it.name}${slotLv > 0 ? ` +${slotLv}` : ''}</div>
-                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${(()=>{const s=equipmentSetInfo(it,equipmentRules(p));return s?` · <b style="color:${s.color}">${s.elementLabel?`${s.elementLabel} · `:''}${s.name}</b>`:'';})()} · Phong Ấn ${it.seals || 0}/2${enhTier ? ` · <b style="color:${enhTier.color}">${enhTier.name}</b>` : ''}</small>
+                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''} · Phong Ấn ${it.seals || 0}/2${enhTier ? ` · <b style="color:${enhTier.color}">${enhTier.name}</b>` : ''}</small>${gearElementDetails(it,{profile:p})}
                   </div>
                 </div>
                 <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(eqScore)}</b>${isWep ? ` · <b style="color:${isHeldWep ? '#fbbf24' : '#7ee6ff'}">${isHeldWep ? 'Vũ khí chính: 100%' : 'Cộng hưởng Song Binh: +30%'}</b>` : ''}${it.locked ? ' · <span style="color:#ffd966">Đã khóa</span>' : ''}</div>
@@ -1478,7 +1481,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
 
     const craftList=Object.values(equipmentRules(p)?.items||{}).filter(t=>t.craftIron>0&&p.realmIdx>=t.minRealm);
     const craftHtml=craftList.length?`<details class="wardrobe-craft"><summary>Luyện Khí · Chế tạo trang bị</summary><select id="b-craft-gear" aria-label="Mẫu chế tạo">${craftList.map(t=>`<option value="${t.id}">${t.name} · ${t.craftIron} Thiết / ${t.craftCost||0} NB</option>`).join('')}</select><button class="ui-btn-sm" id="b-craft-do">Chế tạo</button></details>`:'';
-    bodyEl.innerHTML = wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded:!!world._bagStatsExpanded,pickupExpanded:!!world._bagPickupExpanded,inlineDetail:!popupHtml})+craftHtml+popupHtml;
+    bodyEl.innerHTML = wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded:!!world._bagStatsExpanded,pickupExpanded:!!world._bagPickupExpanded,inlineDetail:!popupHtml})+craftHtml+popupHtml;
     bodyEl.querySelector('.wardrobe-stats-more')?.addEventListener('toggle',ev=>{world._bagStatsExpanded=ev.currentTarget.open;});
     bodyEl.querySelector('.wardrobe-pickup-more')?.addEventListener('toggle',ev=>{world._bagPickupExpanded=ev.currentTarget.open;});
     bodyEl.querySelector('#b-craft-do')?.addEventListener('click',()=>{const t=equipmentRules(p)?.items[bodyEl.querySelector('#b-craft-gear').value];if(!t||!confirm('Chế tạo '+t.name+' với '+t.craftIron+' Huyền Thiết và '+(t.craftCost||0)+' Nguyên Bảo?'))return;const r=craftEquipment(p,t.id);world.onLootLog(r.msg);if(r.ok){saveProfile(p);onRefreshHud?.();world._bagSelectedKey='bag:'+r.gear.uid;}rerender();});
@@ -1494,7 +1497,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       rerender();
     };
     bodyEl.querySelectorAll('[data-empty-slot]').forEach(b=>b.addEventListener('click',()=>{
-      world._bagSlotFilter=b.dataset.emptySlot;world._bagCat='equip';world._bagSelectedKey=null;rerender();
+      world._bagSlotFilter=b.dataset.emptySlot;world._bagCat='equip';world._bagElement='*';world._bagSelectedKey=null;rerender();
     }));
     bodyEl.querySelector('#b-clear-slot')?.addEventListener('click',()=>{world._bagSlotFilter=null;rerender();});
     bodyEl.querySelectorAll('#b-close-detail').forEach(btn=>btn.addEventListener('click',()=>{world._bagSelectedKey=null;rerender();bodyEl.scrollTop=0;}));
@@ -1505,11 +1508,13 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     bodyEl.querySelectorAll('[data-bcat]').forEach((b) => {
       b.addEventListener('click', () => {
         world._bagCat = b.dataset.bcat;
+        world._bagElement='*';
         world._bagSlotFilter = null;
         world._bagSelectedKey = null;
         rerender();
       });
     });
+    bodyEl.querySelector('#bag-element')?.addEventListener('change',ev=>{world._bagElement=ev.target.value;world._bagSelectedKey=null;rerender(false);});
     bodyEl.querySelector('#bag-sort')?.addEventListener('change', (ev) => {
       world._bagSort = ev.target.value;
       rerender();
