@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linh sủng — diễn võ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101d1a;color:#ded7b8;font:13px system-ui,sans-serif}main{max-width:440px;margin:auto;padding:12px}h1{font-size:19px;color:#f0dca1;margin:0 0 3px}p{margin:0 0 12px;color:#a8bdb0;font-size:12px}button{border:1px solid #75674a;background:#263b31;color:#ebdfb6;padding:8px 6px;border-radius:4px;font:inherit;cursor:pointer}button[aria-pressed=true]{color:#b4eed0;border-color:#83be9e;background:#28483c}button:disabled{opacity:.5;cursor:default}.row{display:flex;gap:5px;margin-bottom:9px}.row button{flex:1;min-width:0;font-size:11px}canvas{width:100%;height:auto;display:block;border:1px solid #7c7860;border-radius:4px;image-rendering:pixelated}.life{background:#28312b;border:1px solid #5b5e48;height:7px;border-radius:3px;overflow:hidden}.life i{display:block;height:100%;background:#63d29d;transition:width .1s}.meter{display:flex;align-items:center;justify-content:space-between;margin:8px 0 4px;gap:6px}.meter span{font-size:11px;color:#cfddc9}.status{font-size:12px;min-height:32px;display:flex;align-items:center;color:#e9d9a7}.skills{display:grid;grid-template-columns:1fr;gap:5px;margin-bottom:10px}.skills button{text-align:left;display:flex;align-items:center;justify-content:space-between;gap:7px}.skills small{display:block;color:#9ab8a4;font-size:10px;font-weight:400}.skills strong{font-size:12px}.skills em{font-size:10px;white-space:nowrap;color:#a8ddbc;font-style:normal}a{color:#b8dfc9}
+</style></head><body><main>
+<h1>Diễn võ linh sủng</h1><p>Xem đúng kỹ năng, sinh lực và hồi sinh trong game. Không đọc hoặc lưu hồ sơ.</p>
+<div class="row" id="pets"></div>
+<canvas id="field" width="320" height="236" aria-label="Linh sủng chiến đấu với bia tập"></canvas>
+<div class="meter"><b id="name"></b><span id="hp"></span></div><div class="life"><i id="hpFill"></i></div>
+<div id="status" class="status" aria-live="polite"></div>
+<div id="skills" class="skills"></div>
+<div class="row"><button id="auto" aria-pressed="true">Tự chiến đấu</button><button id="hit">Quái đánh</button><button id="dead">Thử tử trận</button></div>
+<p>Chọn từng kỹ năng để thử riêng hoạt ảnh. Thời gian hồi sinh giữ nguyên theo từng loài.</p>
+<a href="/?admin=1">Về game kiểm thử</a>
+</main><script type="module">
+import {PET_COMBAT} from '/src/petCombatConfig.js';
+import {tickPetCombat,damagePet,petCombatStatus,cancelPetCombat} from '/src/petCombat.js';
+import {drawPetCombatVfx} from '/src/petCombatVfx.js';
+import {drawPet} from '/src/cultivationDepth.js';
+import {petPose,updatePetMotion} from '/src/petMotion.js';
+import {CollisionField,WALK} from '/src/collision.js';
+import {formatNumber} from '/src/progressionFeedback.js';
+const $=id=>document.getElementById(id),canvas=$('field'),g=canvas.getContext('2d'),st={maxHp:10000,atk:1500,def:400,crit:10};
+const zone={id:'pet-dojo',w:400,h:300,safe:false,spawn:{x:225,y:169}},field=new CollisionField(zone,[],WALK);
+const enemies=[{id:'dummy',x:140,y:165,hp:30000,maxHp:30000,atk:1400},{id:'dummy2',x:119,y:194,hp:30000,maxHp:30000,atk:1400}];
+const labels=[],world={zone,player:{x:225,y:169,isMoving:false,facing:1},time:0,terrainField:()=>field,
+ profile:{depth:{activePet:'jadeFox',pets:Object.fromEntries(Object.keys(PET_COMBAT).map(id=>[id,{level:5,xp:0,hpRatio:1,reviveAt:0}]))}},
+ enemies,autoHunt:true,targetEnemyId:'dummy',effects:[],spawnText(x,y,t,c){labels.push({x,y,t,c,life:1});},
+ damageEnemy(e,n){e.hp=Math.max(0,e.hp-n);this.spawnText(e.x,e.y-34,'−'+formatNumber(n),'#fff0b4');if(!e.hp)e.hp=e.maxHp;}};
+let auto=true,one=false,prev=0,msg='';
+const skillButtons=[];
+function select(id){
+ world.profile.depth.activePet=id;cancelPetCombat(world);world.targetEnemyId=auto?'dummy':null;world._petAttackUntil=0;one=false;msg='';
+ $('pets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===id)));
+ $('skills').replaceChildren();skillButtons.length=0;
+ PET_COMBAT[id].skills.forEach((k,i)=>{
+  const b=document.createElement('button'),t=document.createElement('span'),name=document.createElement('strong'),desc=document.createElement('small'),cd=document.createElement('em');
+  name.textContent=k.name;desc.textContent=k.desc;t.append(name,desc);b.append(t,cd);$('skills').append(b);skillButtons.push({b,cd});
+  b.onclick=()=>{if(petCombatStatus(world).waiting)return;cancelPetCombat(world);tickPetCombat(world,st,0,{suppress:true});world._petCombat.index=i;world._petSkillCds[id][k.id]=0;world._petAttackUntil=0;world.targetEnemyId='dummy';one=true;auto=false;world.autoHunt=false;$('auto').setAttribute('aria-pressed','false');msg='Xem riêng: '+k.name;};
+ });
+}
+for(const [id,c] of Object.entries(PET_COMBAT)){const b=document.createElement('button');b.dataset.id=id;b.textContent=c.name;b.onclick=()=>select(id);$('pets').append(b);}
+select('jadeFox');
+$('auto').onclick=()=>{auto=!auto;world.autoHunt=auto;one=false;world.targetEnemyId=auto?'dummy':null;$('auto').setAttribute('aria-pressed',String(auto));msg=auto?'Tự động dùng cả ba kỹ năng':'Tạm dừng';};
+$('hit').onclick=()=>{if(damagePet(world,enemies[0].atk,st,enemies[0]))msg='Bia tập phản kích';};
+$('dead').onclick=()=>{if(damagePet(world,st.maxHp*10,st,enemies[0]))msg='Linh sủng đã tử trận';};
+function disk(x,y,r,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,r,r*.52,0,0,Math.PI*2);g.fill();}
+function loop(ms){
+ const dt=prev?Math.min(.05,(ms-prev)/1000):1/60;prev=ms;world.time+=dt;
+ // Tạm dừng ở phòng tập chỉ bỏ mục tiêu, vẫn giữ linh sủng sống để thử nhận đòn.
+ if(!auto&&!one)world.enemies=[];
+ const s=tickPetCombat(world,st,dt);world.enemies=enemies;updatePetMotion(world,dt);
+ if(one&&s?.visual&&!s.cast){one=false;world.targetEnemyId=null;}
+ for(const fx of world.effects)fx.life-=dt;world.effects=world.effects.filter(fx=>fx.life>0);
+ const info=petCombatStatus(world);$('name').textContent=info.name+' · Lv.'+info.level;$('hp').textContent=formatNumber(info.hp)+' / '+formatNumber(info.maxHp)+' HP';
+ $('hpFill').style.width=(info.ratio*100)+'%';$('hpFill').style.background=info.ratio>.5?'#63d29d':info.ratio>.25?'#e9bd6b':'#e47f79';
+ $('status').textContent=info.waiting?'Tử trận · hồi sinh sau '+info.seconds+' giây':info.casting?'Đang thi triển: '+info.casting:msg||'Sẵn sàng chiến đấu';
+ skillButtons.forEach(({b,cd},i)=>{b.disabled=info.waiting;cd.textContent=info.skills[i].remaining?info.skills[i].remaining+'s':info.skills[i].cd+'s · thử';});
+ $('hit').disabled=info.waiting;$('dead').disabled=info.waiting;
+ g.fillStyle='#53684f';g.fillRect(0,0,320,236);
+ for(let i=0;i<180;i++){g.fillStyle=i%3?'#5d7254':'#435b46';g.fillRect(i*53%320,i*91%236,2+i%4,1);}
+ g.save();g.translate(-40,-32);
+ for(const fx of world.effects)drawPetCombatVfx(g,fx,'ground');
+ for(const e of enemies){
+  disk(e.x,e.y,16,'#263f33');g.fillStyle='#574137';g.fillRect(e.x-3,e.y-33,6,32);
+  g.fillStyle='#b38b54';g.fillRect(e.x-12,e.y-37,24,22);g.fillStyle='#ead19b';g.fillRect(e.x-10,e.y-35,20,18);
+  g.fillStyle='#a94b38';g.fillRect(e.x-5,e.y-31,10,10);g.fillStyle='#e9c6a1';g.fillRect(e.x-2,e.y-28,4,4);
+  g.fillStyle='#20302b';g.fillRect(e.x-17,e.y-47,34,4);g.fillStyle='#e1846c';g.fillRect(e.x-17,e.y-47,34*e.hp/e.maxHp,4);
+ }
+ const p=world.player;disk(p.x,p.y,12,'#293c31');g.strokeStyle='#e8d7a5';g.lineWidth=2;g.beginPath();g.arc(p.x,p.y-3,10,0,Math.PI*2);g.stroke();g.fillStyle='#f0e0bd';g.font='10px sans-serif';g.textAlign='center';g.fillText('Chủ nhân',p.x,p.y+17);
+ const pose=petPose(world);if(pose)drawPet(g,world,pose);
+ for(const fx of world.effects)drawPetCombatVfx(g,fx,'front');
+ for(let i=labels.length-1;i>=0;i--){const t=labels[i];t.life-=dt;if(t.life<=0){labels.splice(i,1);continue;}g.font='bold 10px sans-serif';g.textAlign='center';g.globalAlpha=Math.min(1,t.life*3);g.strokeStyle='#15241e';g.lineWidth=2;g.strokeText(t.t,t.x,t.y-(1-t.life)*12);g.fillStyle=t.c;g.fillText(t.t,t.x,t.y-(1-t.life)*12);}
+ g.restore();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>

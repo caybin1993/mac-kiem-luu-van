@@ -1,11 +1,13 @@
 /* Original illustrated spirit atlas with procedural fallback, at world scale. */
 import { drawMythicSprite, drawMacTienSkill } from './mythicSprites.js';
+import {castFacing,celestialPlan,drawCelestialCreature,isCelestialCreature} from './celestialVfx.js';
 const PI=Math.PI, TAU=PI*2;
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=n=>{n=clamp(n);return n*n*(3-2*n);};
 const rgb=(c,a)=>c+Math.round(clamp(a)*255).toString(16).padStart(2,'0');
 const hash=(a,b)=>{const n=Math.sin(a*12.9898+b*78.233)*43758.5453;return n-Math.floor(n);};
+const flightPlans=new WeakMap();
 
 // Individual school palettes feature shaded material, light edges, and contrasting ornamental details.
 const SCHOOLS={
@@ -116,7 +118,7 @@ function dragonHead(g,p,phase){
  for(let j=0;j<4;j++)flameTongue(g,-3+j*3,15,20+j*3,5,-.6+j*.15,p,phase+j);
 }
 function dragon(g,x,y,angle,size,phase,p,alpha){
- if(alpha<.02)return;g.save();g.globalAlpha=alpha;g.translate(x,y);g.rotate(angle);g.scale(size,size);
+ if(alpha<.02)return;g.save();g.globalAlpha=alpha;g.translate(x,y);g.scale(Math.cos(angle)<0?-size:size,size);
  light(g,-70,0,104,p.light,.19);dragonBody(g,205,phase,p);dragonHead(g,p,phase);g.restore();
 }
 
@@ -136,7 +138,7 @@ function phoenixWing(g,side,flap,phase,p){
  g.restore();
 }
 function phoenix(g,x,y,angle,size,phase,p,alpha){
- if(alpha<.02)return;g.save();g.globalAlpha=alpha;g.translate(x,y);g.rotate(angle+PI/2);g.scale(size,size);
+ if(alpha<.02)return;g.save();g.globalAlpha=alpha;g.translate(x,y);g.scale(Math.cos(angle)<0?-size:size,size);
  light(g,0,-2,99,p.light,.18);
  // Ribbonlike tail feathers bend and separate in the turbulence behind the bird.
  for(let j=-4;j<=4;j++){
@@ -161,12 +163,12 @@ function phoenix(g,x,y,angle,size,phase,p,alpha){
 function creature(g,kind,x,y,angle,size,phase,p,opacity){if(!drawMythicSprite(g,kind,x,y,angle,size,phase,p,opacity))(kind==='phoenix'?phoenix:dragon)(g,x,y,angle,size,phase,p,opacity);}
 function flightTrail(g,head,prior,p,alpha){
  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=alpha;
- const points=[];for(let j=0;j<=14;j++){const pt=prior(j/14);points.push([pt.x,pt.y]);}
- line(g,points,rgb(p.light,.15),12);line(g,points,rgb(p.shine,.48),1.6);
- for(let j=1;j<=12;j++){
-  const u=j/12,pt=prior(u),r=(1-u)*3+1;
+ const points=[];for(let j=0;j<=8;j++){const pt=prior(j/8);points.push([pt.x,pt.y]);}
+ line(g,points,rgb(p.light,.09),7);line(g,points,rgb(p.shine,.4),1.3);
+ for(let j=1;j<=6;j++){
+  const u=j/6,pt=prior(u),r=(1-u)*2+1;
   oval(g,pt.x,pt.y,r*2,r*.7,rgb(p.light,(1-u)*.36));
-  if(j%3===0)light(g,pt.x,pt.y,14*(1-u)+4,p.light,.16);
+  if(j%3===0)light(g,pt.x,pt.y,10*(1-u)+4,p.light,.10);
  }
  light(g,head.x,head.y,44,p.light,.3);g.restore();
 }
@@ -179,54 +181,43 @@ export function spiritSpec(fx){
  const kind=(rank===3?p.secondary:p.primary);
  return {kind,secondary:p.secondary,p,rank,mode:rank===4?'descent':rank===3?'guardian':rank===2?(fx.form==='chain'?'chain':'orbit'):(rank===1?(fx.form==='chain'?'chain':'rush'):fx.form==='field'?'descent':fx.form==='guard'?'guardian':fx.form==='orbit'?'orbit':fx.form==='chain'?'chain':'minor')};
 }
+// One locked side-view direction per cast. A field/chain has one principal target;
+// existing beam/chain/ground layers mark all remaining hits, not extra roaming creatures.
+export function spiritFlightPlan(fx,spec=spiritSpec(fx)){
+ if(!spec)return null;
+ const ang=Number.isFinite(fx.angle)?fx.angle:0,r=Math.min(235,Math.max(1,fx.radius||110)*.8),sx=fx.sourceX,sy=fx.sourceY;
+ const ux=Math.cos(ang),uy=Math.sin(ang),self=Math.hypot(fx.x-sx,fx.y-sy)<12;
+ let tx=fx.x,ty=fx.y;
+ if((spec.mode==='chain'||(self&&!['line','fan','guard','heal'].includes(fx.form)))&&fx.points?.length){tx=fx.points[0].x;ty=fx.points[0].y;}
+ else if(['line','fan'].includes(fx.form)||self){const reach=spec.mode==='guardian'?Math.min(32,r*.28):spec.mode==='orbit'?r*.48:r*.74;tx=sx+ux*reach;ty=sy+uy*reach;}
+ if(spec.mode==='guardian'){tx=sx+ux*Math.min(24,r*.16);ty=sy+uy*Math.min(24,r*.16);}
+ const facing=castFacing(ang,tx-sx,fx.facing),target={x:tx,y:ty-25};
+ let from={x:sx,y:sy-26},arc=18;
+ if(spec.mode==='guardian'){from={x:target.x,y:target.y-16};target.y-=28;arc=0;}
+ else if(spec.mode==='descent'){from={x:tx-facing*Math.min(78,r*.34),y:ty-85-Math.min(25,r*.12)};arc=0;}
+ else if(spec.mode==='orbit'){arc=12;}
+ const rank=spec.rank,size=rank===4?1.06:rank===3?.93:rank===2?.85:rank===1?.92:.62;
+ return {from,target,facing,arc,size,mode:spec.mode};
+}
+export function spiritFlightPose(plan,t){
+ const progress=smooth((t-.04)/.63),hover=t>.67?Math.sin((t-.67)*PI*3)*3:0;
+ return {x:lerp(plan.from.x,plan.target.x,progress),y:lerp(plan.from.y,plan.target.y,progress)-plan.arc*Math.sin(PI*progress)-hover,facing:plan.facing,angle:plan.facing<0?PI:0,progress};
+}
 export function drawMythicVfx(g,fx,t){
  const spec=spiritSpec(fx);if(!spec)return false;
- const {p,kind,rank,mode}=spec;
+ const {p,kind,mode}=spec;
  const a=smooth(t/.1)*(1-smooth((t-.77)/.23));if(a<.015)return true;
  const elapsed=t*fx.maxLife,phase=elapsed*5.2+(fx.seed%17)*.13;
- const sx=fx.sourceX,sy=fx.sourceY-16,cx=fx.x,cy=fx.y-12,ang=fx.angle;
- const range=Math.min(235,fx.radius*.8),s=rank===4?1.12:rank===3?1.02:rank===2?.84:rank===1?.98:.61;
  g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.lineCap='round';g.lineJoin='round';
- if(mode==='rush'||mode==='minor'){
-  const q=smooth((t-.05)/.67),d=-16+range*q,curve=Math.sin(q*PI)*38;
-  const x=sx+Math.cos(ang)*d-Math.sin(ang)*curve,y=sy+Math.sin(ang)*d+Math.cos(ang)*curve-25*Math.sin(q*PI);
-  const head={x,y};flightTrail(g,head,u=>({x:x-Math.cos(ang)*u*115,y:y-Math.sin(ang)*u*115+Math.sin(u*7+phase)*10}),p,a);
-  const direction=ang+Math.cos(q*PI)*.3;
-  creature(g,kind,x,y,direction,s*(.74+.26*smooth(t/.2)),phase,p,a);
- }else if(mode==='chain'){
-  const targets=fx.points?.length?fx.points.slice(0,5):[{x:sx+Math.cos(ang)*range,y:sy+Math.sin(ang)*range}];
-  const route=[{x:sx,y:sy},...targets],v=clamp(t/.73)*targets.length,i=Math.min(targets.length-1,Math.floor(v)),q=clamp(v-i),from=route[i],to=route[i+1];
-  const x=lerp(from.x,to.x,q),y=lerp(from.y,to.y,q)-18*Math.sin(q*PI),direction=Math.atan2(to.y-from.y,to.x-from.x);
-  flightTrail(g,{x,y},u=>({x:x-Math.cos(direction)*u*100,y:y-Math.sin(direction)*u*100}),p,a);
-  creature(g,kind,x,y,direction,s,phase,p,a);
- }else if(mode==='orbit'){
-  const r=Math.min(126,range*.62)*(0.45+.65*smooth(t/.3));
-  for(let j=0;j<(rank?2:1);j++){
-   const k=j*PI+phase*.76,head={x:cx+Math.cos(k)*r,y:cy+Math.sin(k)*r*.60-20};
-   const direction=Math.atan2(Math.cos(k)*.6,-Math.sin(k));
-   flightTrail(g,head,u=>({x:cx+Math.cos(k-u*1.65)*r,y:cy+Math.sin(k-u*1.65)*r*.6-20}),p,a*.75);
-   creature(g,j?spec.secondary:kind,head.x,head.y,direction,s*(j?.76:.91),phase+j*1.4,p,a*(j?.78:1));
-  }
- }else if(mode==='guardian'){
-  if(fx.skillId==='brush-legend-3'&&drawMacTienSkill(g,fx,t,p,a)){
-   g.restore();return true;
-  }
-  const q=smooth(t/.28),r=Math.min(102,range*.48),k=phase*.45;
-  if(kind==='phoenix')creature(g,kind,cx,cy-44-43*q,-PI/2,s*(.7+.3*q),phase,p,a);
-  else creature(g,kind,cx+Math.cos(k)*r*.45,cy-55-38*q,Math.sin(k)*.45,s,phase,p,a);
-  const x=cx+Math.cos(k+PI)*r,y=cy+Math.sin(k+PI)*r*.42;
-  if(rank)creature(g,p.primary,x,y,Math.atan2(-Math.cos(k)*.42,Math.sin(k)),.53,phase+2,p,a*.68);
- }else{
-  // Overhead invocation, two independently moving spirits converge before the final burst.
-  const ascend=smooth((t-.60)/.25);
-  for(let j=0;j<(rank?2:1);j++){
-   const drop=smooth((t-.12-j*.075)/.43);
-   const side=j?1:-1,xx=cx+side*(105*(1-drop)+(rank?47:0)+30*Math.sin(PI*ascend)),yy=cy-154+131*drop-48*ascend;
-   const direction=Math.atan2(1.05,-side*.83)-ascend*side*.9;
-   flightTrail(g,{x:xx,y:yy},u=>({x:xx+side*u*62,y:yy-u*88}),p,a);
-   creature(g,j?spec.secondary:kind,xx,yy,direction,s*(j?.87:1),phase+j*2,p,a*(j?.86:1));
-  }
- }
+ if(mode==='guardian'&&fx.skillId==='brush-legend-3'&&drawMacTienSkill(g,fx,t,p,a)){g.restore();return true;}
+ let plan=flightPlans.get(fx);if(!plan){plan=spiritFlightPlan(fx,spec);flightPlans.set(fx,plan);}
+ const head=spiritFlightPose(plan,t),previous=spiritFlightPose(plan,Math.max(0,t-.20));
+ const s=plan.size*(.84+.16*smooth(t/.17));
+ if(mode!=='guardian'&&Math.hypot(head.x-previous.x,head.y-previous.y)>7)flightTrail(g,head,u=>spiritFlightPose(plan,Math.max(0,t-u*.20)),p,a*.8);
+ // New or old art follows exactly the same single path. No simultaneous old/new dragons.
+ const cp=celestialPlan(fx),newKind=isCelestialCreature(cp.main)?cp.main:kind;
+ const useNew=!fx.celestialDisabled&&isCelestialCreature(cp.main)&&drawCelestialCreature(g,newKind,head,Math.min(220,(newKind==='phoenix'?218:247)*s),elapsed,a,cp.compact);
+ if(!useNew)creature(g,kind,head.x,head.y,head.angle,s,phase,p,a);
  g.restore();return true;
 }
 

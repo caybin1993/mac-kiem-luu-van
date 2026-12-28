@@ -1,3 +1,15 @@
+# Mặc Kiếm Lưu Vân 5.0 — dự án phát triển độc lập
+
+Bản sao từ 4.2.1. World Editor 5.0 đã có bản local đầu tiên; backend Cloudflare chưa triển khai. Xem [AGENTS.md](AGENTS.md) và [docs/HAN_DOI_5.0.md](docs/HAN_DOI_5.0.md) trước khi sửa.
+
+Chạy thử offline: `node server.mjs`, mở http://127.0.0.1:5280/?admin=1, chọn **Vào game kiểm thử local**. Cổng 5280 khác cổng 4271 của game cũ. Kết nối Firebase và triển khai cũ đã vô hiệu hóa trong bản sao.
+
+Mở World Editor: http://127.0.0.1:5280/studio/ (hoặc chạy start-studio.bat). Xem docs/WORLD_EDITOR_5.0.md để biết hướng dẫn và giới hạn.
+
+---
+
+## Tài liệu lịch sử (chỉ tham khảo, không chạy lệnh deploy/cổng cũ)
+
 # Vạn Binh Vấn Đạo — Màn Dọc 3.9.3
 ## Chạy game
 - Giải nén toàn bộ dự án vào một thư mục.

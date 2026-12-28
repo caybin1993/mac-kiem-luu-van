@@ -978,8 +978,22 @@ export function renderArenaModal({ world, bodyEl, titleEl, closeModal, onRefresh
   const draw = () => {
     bodyEl._arenaTab = tab;
     bodyEl.innerHTML = `
-    <div class="ui-card ui-row"><div><b>Lôi Đài mô phỏng</b><small style="display:block">Đấu AI luyện tập. Đấu đạo hữu thật tại Tiên Hội.</small></div><button type="button" id="arena-online" class="ui-btn-sm red">Luận Kiếm Online</button></div>
       <div class="arena-modal">
+        <div class="arena-hero-banner">
+          <img class="arena-hero-bg" src="assets/ui/arena-hero-banner.jpg?v=20261228arena1" alt="" />
+          <div class="arena-hero-scrim"></div>
+          <div class="arena-hero-top">
+            <span class="arena-hero-pill">⚔️ LÔI ĐÀI LUẬN KIẾM · 1v1</span>
+            <span class="arena-hero-season">Võ Đạo Tranh Phong</span>
+          </div>
+          <div class="arena-hero-bottom">
+            <div class="arena-hero-copy">
+              <b>Đấu Bóng 1v1 &amp; PvP Realtime</b>
+              <small>Thách đấu bóng dữ liệu hoặc luận kiếm trực tiếp cùng đạo hữu.</small>
+            </div>
+            <button type="button" id="arena-online" class="ui-btn-sm red">Luận Kiếm Online</button>
+          </div>
+        </div>
         <div class="arena-stats-bar">
           <div><small>Thứ hạng</small><b>#${a.arenaRank}</b></div>
           <div><small>Lực Chiến</small><b>${formatNumber(st.cp)}</b></div>
@@ -989,17 +1003,17 @@ export function renderArenaModal({ world, bodyEl, titleEl, closeModal, onRefresh
         <div class="arena-tabs">
           <button type="button" class="${tab === 'match' ? 'active' : ''}" data-atab="match">⚔️ Khiêu Chiến</button>
           <button type="button" class="${tab === 'pvp' ? 'active' : ''}" data-atab="pvp">⚡ PvP Realtime</button>
-          <button type="button" class="${tab === 'shop' ? 'active' : ''}" data-atab="shop">🏆 Đổi Thưởng Lôi Đài</button>
+          <button type="button" class="${tab === 'shop' ? 'active' : ''}" data-atab="shop">🏆 Đổi Thưởng</button>
         </div>
         ${tab === 'pvp' ? `<div id="arena-pvp-mount"></div>` : tab === 'match' ? `
           <div class="arena-match-head">
-            <span>Chọn đối thủ để luận kiếm 1v1 (90 giây)</span>
-            <button type="button" class="arena-refresh-btn" id="arena-refresh">↻ Làm mới đối thủ</button>
+            <span>Chọn đối thủ luận kiếm 1v1 (90 giây)</span>
+            <button type="button" class="arena-refresh-btn ui-btn-sm" id="arena-refresh">↻ Làm mới</button>
           </div>
           <div class="arena-rivals">
             ${a.opponents.map((r, i) => `
               <div class="arena-rival-card">
-                <div class="rival-rank">#${r.rank}</div>
+                <div class="rival-rank"><span>Hạng</span><b>#${r.rank}</b></div>
                 <div class="rival-info">
                   <b>${r.name}</b>
                   <small>${r.realmName} · Lực Chiến <em>${formatNumber(r.cp)}</em></small>
@@ -1011,7 +1025,7 @@ export function renderArenaModal({ world, bodyEl, titleEl, closeModal, onRefresh
                     <span>${WEAPONS[r.weapon2]?.name || r.weapon2}</span>
                   </div>
                 </div>
-                <button type="button" class="arena-fight-btn" data-fight-idx="${i}" ${a.arenaTickets <= 0 ? 'disabled' : ''}>Khiêu Chiến</button>
+                <button type="button" class="arena-fight-btn ui-btn-sm red" data-fight-idx="${i}" ${a.arenaTickets <= 0 ? 'disabled' : ''}>Khiêu Chiến</button>
               </div>
             `).join('')}
           </div>
@@ -1019,11 +1033,11 @@ export function renderArenaModal({ world, bodyEl, titleEl, closeModal, onRefresh
           <div class="arena-shop-list">
             ${ARENA_SHOP_ITEMS.map((item) => `
               <div class="arena-shop-row">
-                <div>
+                <div class="arena-shop-info">
                   <b>${item.name}</b>
                   <small>${item.desc}</small>
                 </div>
-                <button type="button" class="arena-buy-btn" data-buy="${item.id}" ${a.arenaPoints < item.cost ? 'disabled' : ''}>${item.cost} Điểm</button>
+                <button type="button" class="arena-buy-btn ui-btn-sm gold" data-buy="${item.id}" ${a.arenaPoints < item.cost ? 'disabled' : ''}>${item.cost} Điểm</button>
               </div>
             `).join('')}
           </div>

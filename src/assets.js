@@ -1,3 +1,4 @@
+import { PLAYER_ACTION_ATLASES, playerActionPack } from './playerActions.js';
 import { FRONTIER_IMAGE_MAPS, FRONTIER_IMAGE_BEASTS } from './frontierAssetManifest.js';
 // Asset Loader + Chroma-Key / Sprite Sheet Slicer for Gemini-generated Pixel Art
 
@@ -251,7 +252,7 @@ export async function preloadGameAssets(onProgress) {
   const terrainIds = ['village', 'pine', 'peak'];
   const gearSlots = ['head', 'body', 'boots', 'back', 'weapon', 'treasure'];
 
-  const coreCount = 20 + wingIds.length + propIds.length + terrainIds.length + 16;
+  const coreCount = 20 + wingIds.length + propIds.length + terrainIds.length + 16 + PLAYER_ACTION_ATLASES.length;
   const totalLoads = coreCount + FRONTIER_IMAGE_MAPS.length + FRONTIER_IMAGE_BEASTS.length;
   let loadedCount = 0;
   let maxPct = 0;
@@ -318,7 +319,8 @@ export async function preloadGameAssets(onProgress) {
     track(loadImage('assets/player_hoa_tu_back_4x3.png?v=20261227hoatu1'), 'Đang tải Xích Diễm Kiếm Hiệp...'),
     track(loadImage('assets/player_huyen_mac_side_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...'),
     track(loadImage('assets/player_huyen_mac_front_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...'),
-    track(loadImage('assets/player_huyen_mac_back_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...')
+    track(loadImage('assets/player_huyen_mac_back_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...'),
+    ...PLAYER_ACTION_ATLASES.map(a=>trackSoft(loadImage(a.file+'?v=20261228actions1'),'Đang tải hoạt ảnh tu luyện...'))
   ]);
   emit(92, 'Đang giải mã trang bị & binh khí...');
 
@@ -443,6 +445,13 @@ export async function preloadGameAssets(onProgress) {
       gameAssets.playerSide[cid] = buildSidePack(pack.side, pack.front, pack.defeatRow, pack.back);
     }
   }
+  PLAYER_ACTION_ATLASES.forEach((atlas,i)=>{
+    const img=restImgs[idx+i];
+    atlas.ids.forEach((id,row)=>{
+      const action=playerActionPack(img,row,sliceGridCell);
+      if(action && gameAssets.playerSide[id]) gameAssets.playerSide[id].actions=action;
+    });
+  });
   gameAssets.playerSide.male = gameAssets.playerSide.nam;
   gameAssets.playerSide.thanh_van = gameAssets.playerSide.nam;
   gameAssets.playerSide.bich_lac = gameAssets.playerSide.thanh_nu;

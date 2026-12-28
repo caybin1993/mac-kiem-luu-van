@@ -1,5 +1,5 @@
 import {rootType} from './elementSystem.js';
-import {equipmentRules,SET_SLOTS} from './equipmentSystem.js';
+import {equipmentRules,SET_SLOTS,STANDARD_ELEMENT_SETS} from './equipmentSystem.js';
 // Gameplay Depth Systems:
 // 1. Song Binh Switch-Combo & Hợp Kích (Dual Synergy Skill)
 // 2. Gear Set Bonuses (Hiệu ứng Bộ Trang Bị)
@@ -24,12 +24,12 @@ export const GEAR_SET_TIERS = [
 
 export function computeGearSetBonuses(profile) {
   const eq = profile?.equipment || {};
-  const rules=equipmentRules(profile),setCounts={};
+  const rules=equipmentRules(profile),activeSets=rules?.sets||STANDARD_ELEMENT_SETS,setCounts={};
   const counts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
   let highCount = 0;
   for (const [slot,item] of Object.entries(eq)) {
     if (!item) continue;
-    if(rules&&item.setId&&Object.hasOwn(rules.sets,item.setId)&&SET_SLOTS.includes(slot)){setCounts[item.setId]=(setCounts[item.setId]||0)+1;continue;}
+    if(activeSets&&item.setId&&Object.hasOwn(activeSets,item.setId)&&SET_SLOTS.includes(slot)){setCounts[item.setId]=(setCounts[item.setId]||0)+1;continue;}
     const r = Number(item.rarityIdx);
     if (Number.isInteger(r) && r >= 0 && r <= 4) {
       counts[r] += 1;
@@ -70,7 +70,7 @@ export function computeGearSetBonuses(profile) {
     active.push({ name: 'Hộ Thân Linh Bộ', color: '#7ef0be', count: highCount, tier: 4, desc: `${highCount}/${Object.keys(eq).length} · Thủ +8%, HP +5%` });
   }
 
-  if(rules)for(const [id,count] of Object.entries(setCounts)){const set=rules.sets[id],elem=set.element||id,affinity=elem==='di'?rootType(profile)==='variant':elem===profile.lingGen||rootType(profile)==='dual'&&elem===profile.lingGenSecondary,tier=count>=6?6:count>=4?4:count>=2?2:0;const total={atkPct:0,hpPct:0,defPct:0,critAdd:0,skillDmgAdd:0};for(const n of [2,4,6])if(count>=n)for(const [k,v] of Object.entries(set['bonus'+n]))total[k]+=v*(affinity?1.1:1);atkPct+=total.atkPct;hpPct+=total.hpPct;defPct+=total.defPct;critAdd+=total.critAdd;skillDmgAdd+=total.skillDmgAdd;const labels={atkPct:'Công',hpPct:'HP',defPct:'Thủ',critAdd:'Bạo',skillDmgAdd:'ST chiêu'};active.push({name:set.name,color:set.color,count,tier,desc:count+'/6 · '+(affinity&&tier?'Hợp Linh Căn · ':'')+(tier?Object.entries(total).filter(([,v])=>v).map(([k,v])=>labels[k]+' +'+Math.round(v*(k==='critAdd'?1:100)*10)/10+'%').join(', '):'Cần thêm 1 món')});}
+  if(activeSets)for(const [id,count] of Object.entries(setCounts)){const set=activeSets[id],elem=set.element||id,affinity=elem==='di'?rootType(profile)==='variant':elem===profile.lingGen||rootType(profile)==='dual'&&elem===profile.lingGenSecondary,tier=count>=6?6:count>=4?4:count>=2?2:0;const total={atkPct:0,hpPct:0,defPct:0,critAdd:0,skillDmgAdd:0};for(const n of [2,4,6])if(count>=n)for(const [k,v] of Object.entries(set['bonus'+n]))total[k]+=v*(affinity?1.1:1);atkPct+=total.atkPct;hpPct+=total.hpPct;defPct+=total.defPct;critAdd+=total.critAdd;skillDmgAdd+=total.skillDmgAdd;const labels={atkPct:'Công',hpPct:'HP',defPct:'Thủ',critAdd:'Bạo',skillDmgAdd:'ST chiêu'};active.push({name:(set.elementLabel?`${set.elementLabel} · `:'')+set.name,color:set.color,count,tier,desc:count+'/6 · '+(affinity&&tier?'Hợp Linh Căn · ':'')+(tier?Object.entries(total).filter(([,v])=>v).map(([k,v])=>labels[k]+' +'+Math.round(v*(k==='critAdd'?1:100)*10)/10+'%').join(', '):'Cần thêm 1 món')});}
   return { atkPct, hpPct, defPct, critAdd, skillDmgAdd, active };
 }
 

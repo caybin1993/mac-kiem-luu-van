@@ -26,8 +26,8 @@ import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal, getNpcBadge, hasClaimableSideQuest } from './npcSideQuests.js';
 import { getQuestHubAlertFlags, renderDailyActivityBar, renderDemonQuestsPanel, renderChallengesPanel, claimDailyMilestone, claimDemonQuest, claimChallengeQuest } from './questHub.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
-import { renderFriendsModal, invokeWelfare, upgradeGuestToAccount } from './firebaseService.js?v=20261227a';
-import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261227a';
+import { renderFriendsModal, invokeWelfare, upgradeGuestToAccount } from './firebaseService.js?v=20261227guest1';
+import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261228partyhud1';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
   fetchLeaderboard, fetchPinnedChat, fetchWorldChatV2, sendWorldChatV2, CHAT_CHANNELS, CHAT_EMOJIS,
@@ -1334,7 +1334,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                       <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                       <div class="gear-cmp-meta">
                         <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                        <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${equipmentSetInfo(it,equipmentRules(p))?' · '+equipmentSetInfo(it,equipmentRules(p)).name:''}</small>
+                        <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${(()=>{const s=equipmentSetInfo(it,equipmentRules(p));return s?` · <b style="color:${s.color}">${s.elementLabel?`${s.elementLabel} · `:''}${s.name}</b>`:'';})()}</small>
                       </div>
                     </div>
                     <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(newScore)}</b> ${scoreBadge}</div>
@@ -1348,7 +1348,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                     <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                     <div class="gear-cmp-meta">
                       <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                      <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${equipmentSetInfo(it,equipmentRules(p))?' · '+equipmentSetInfo(it,equipmentRules(p)).name:''}</small>
+                      <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${(()=>{const s=equipmentSetInfo(it,equipmentRules(p));return s?` · <b style="color:${s.color}">${s.elementLabel?`${s.elementLabel} · `:''}${s.name}</b>`:'';})()}</small>
                     </div>
                   </div>
                   <div class="gear-cmp-score">Lực chiến: <b>${newScore.toLocaleString('en-US')}</b> ${scoreBadge}</div>
@@ -1375,7 +1375,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   <div class="bag-detail-icon rar-border-${it.rarityIdx}"><img src="${sel.icon}" alt="" /></div>
                   <div class="gear-cmp-meta">
                     <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${equipmentSetInfo(it,equipmentRules(p))?' · '+equipmentSetInfo(it,equipmentRules(p)).name:''} · <b style="color:#ff9b8a">Khác hệ Song Binh</b></small>
+                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${(()=>{const s=equipmentSetInfo(it,equipmentRules(p));return s?` · <b style="color:${s.color}">${s.elementLabel?`${s.elementLabel} · `:''}${s.name}</b>`:'';})()} · <b style="color:#ff9b8a">Khác hệ Song Binh</b></small>
                   </div>
                 </div>
                 <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false, it)}</div>
@@ -1400,7 +1400,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                   <div class="gear-cmp-meta">
                     <div class="${it.rarityCls} gear-cmp-name">${it.name}${slotLv > 0 ? ` +${slotLv}` : ''}</div>
-                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${equipmentSetInfo(it,equipmentRules(p))?' · '+equipmentSetInfo(it,equipmentRules(p)).name:''} · Phong Ấn ${it.seals || 0}/2${enhTier ? ` · <b style="color:${enhTier.color}">${enhTier.name}</b>` : ''}</small>
+                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${(()=>{const s=equipmentSetInfo(it,equipmentRules(p));return s?` · <b style="color:${s.color}">${s.elementLabel?`${s.elementLabel} · `:''}${s.name}</b>`:'';})()} · Phong Ấn ${it.seals || 0}/2${enhTier ? ` · <b style="color:${enhTier.color}">${enhTier.name}</b>` : ''}</small>
                   </div>
                 </div>
                 <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(eqScore)}</b>${isWep ? ` · <b style="color:${isHeldWep ? '#fbbf24' : '#7ee6ff'}">${isHeldWep ? 'Vũ khí chính: 100%' : 'Cộng hưởng Song Binh: +30%'}</b>` : ''}${it.locked ? ' · <span style="color:#ffd966">Đã khóa</span>' : ''}</div>
@@ -2649,15 +2649,18 @@ function renderRankModal({ world, bodyEl, titleEl, closeModal, onRefreshHud }) {
 function renderWorldChatV2Modal({ world, bodyEl, titleEl }) {
   titleEl.textContent = '💬 Kênh Trò Chuyện';
   let activeChannel = world._activeChatChannel || 'world';
-  let targetName = '';
+  let targetName = world._whisperTargetName || '';
+  world._whisperTargetName = '';
   let expanded = true;
 
   const draw = async (note = '') => {
     const chMeta = CHAT_CHANNELS.find((c) => c.id === activeChannel) || CHAT_CHANNELS[0];
-    const [pinned, msgs] = await Promise.all([
+    const blockedSet = new Set(Array.isArray(world.profile?.blockedPlayers) ? world.profile.blockedPlayers : []);
+    const [pinned, rawMsgs] = await Promise.all([
       activeChannel === 'world' ? fetchPinnedChat() : Promise.resolve(''),
       fetchWorldChatV2(50, activeChannel)
     ]);
+    const msgs = rawMsgs.filter((m) => !blockedSet.has(m.uid) && !blockedSet.has(m.name));
     bodyEl.innerHTML = `
       <div class="mk-chat-modal">
         ${pinned ? `<div class="ol-pin">📌 <b>GHIM:</b> ${escHtml(pinned)}</div>` : ''}

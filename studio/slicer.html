@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <base href="/">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mặc Kiếm Studio — Cắt Atlas &amp; Sprite</title>
+  <link rel="stylesheet" href="/studio/dashboard.css">
+  <link rel="stylesheet" href="/studio/slicer.css">
+  <link rel="stylesheet" href="/studio/shared.css">
+</head>
+<body>
+  <header class="top">
+    <a href="/studio/" class="brand">
+      <span class="seal">墨</span>
+      <span>MẶC KIẾM <b>STUDIO</b><small>Trình cắt Atlas &amp; Sprite · 4.3</small></span>
+    </a>
+    <div class="top-state"><i></i><span id="status-top">Sẵn sàng</span></div>
+    <button id="upload-btn" class="filled">＋ Nhập PNG/WebP</button>
+    <a class="button" href="/studio/index.html">Mở World Editor</a>
+    <a class="button" href="/studio/">← Tổng quan</a>
+  </header>
+
+  <nav class="slicer-nav">
+    <a href="/studio/">Tổng quan</a>
+    <a href="/studio/index.html">Bản đồ</a>
+    <a href="/studio/combat.html?view=monster">Yêu quái</a>
+    <a href="/studio/combat.html?view=animation">Hoạt ảnh</a>
+    <a href="/studio/combat.html?view=skill">Kỹ năng</a>
+    <a href="/studio/content.html">Nội dung &amp; kinh tế</a>
+    <a href="/studio/screen.html">Màn hình game</a>
+    <a class="active" href="/studio/slicer.html">Cắt Atlas</a>
+    <a href="/studio/lab.html">Phòng kiểm thử</a>
+  </nav>
+
+  <div class="slicer-workspace">
+    <aside class="slicer-side left">
+      <div class="side-head">
+        <h2>Chọn ảnh nguồn</h2>
+        <span id="asset-count" class="muted">0 ảnh</span>
+      </div>
+      <input id="asset-search" placeholder="Tìm tên, đường dẫn, thẻ…">
+      <select id="asset-cat">
+        <option value="all">Tất cả danh mục</option>
+        <option value="import">Ảnh đã nhập</option>
+        <option value="prop">Cây, đá, công trình</option>
+        <option value="monster">Yêu quái</option>
+        <option value="map">Bản đồ</option>
+        <option value="other">Sprite / Atlas khác</option>
+      </select>
+      <div id="asset-list" class="slicer-asset-list"></div>
+    </aside>
+
+    <main class="slicer-center">
+      <div class="slicer-toolbar">
+        <div class="seg" role="tablist" aria-label="Chế độ cắt">
+          <button id="mode-grid" class="active" type="button">▦ Lưới đều</button>
+          <button id="mode-manual" type="button">▭ Vùng tự do</button>
+        </div>
+        <div class="seg" role="group" aria-label="Nền hiển thị">
+          <button data-bg="checker" class="active" type="button">Bàn cờ</button>
+          <button data-bg="dark" type="button">Tối</button>
+          <button data-bg="light" type="button">Sáng</button>
+        </div>
+        <div class="zoom-bar">
+          <button id="zoom-out" type="button" title="Thu nhỏ">−</button>
+          <button id="zoom-fit" type="button">Vừa khung</button>
+          <button id="zoom-in" type="button" title="Phóng to">＋</button>
+          <span id="zoom-label">100%</span>
+        </div>
+        <label class="inline-check"><input id="show-index" type="checkbox" checked>Hiện số ô</label>
+      </div>
+
+      <div id="grid-controls" class="control-strip">
+        <label>Cột <input id="g-cols" type="number" min="1" max="32" value="4"></label>
+        <label>Hàng <input id="g-rows" type="number" min="1" max="32" value="4"></label>
+        <label>Lề trái <input id="g-ox" type="number" min="0" value="0"></label>
+        <label>Lề trên <input id="g-oy" type="number" min="0" value="0"></label>
+        <label>Khe X <input id="g-gx" type="number" min="0" value="0"></label>
+        <label>Khe Y <input id="g-gy" type="number" min="0" value="0"></label>
+        <label>Lề phải <input id="g-pr" type="number" min="0" value="0"></label>
+        <label>Lề dưới <input id="g-pb" type="number" min="0" value="0"></label>
+      </div>
+
+      <div id="manual-controls" class="control-strip" hidden>
+        <label>X <input id="m-x" type="number" min="0" value="0"></label>
+        <label>Y <input id="m-y" type="number" min="0" value="0"></label>
+        <label>Rộng <input id="m-w" type="number" min="1" value="64"></label>
+        <label>Cao <input id="m-h" type="number" min="1" value="64"></label>
+        <button id="m-add" type="button" class="primary">＋ Thêm vào danh sách lưu</button>
+      </div>
+
+      <div id="grid-actions" class="quick-actions">
+        <button id="sel-nonempty" type="button">✦ Chọn ô có hình</button>
+        <button id="sel-all" type="button">Chọn tất cả</button>
+        <button id="sel-none" type="button">Bỏ chọn</button>
+        <span id="grid-info" class="muted">Chọn một ảnh nguồn để bắt đầu cắt.</span>
+      </div>
+
+      <div id="canvas-wrap" class="slicer-canvas-wrap bg-checker">
+        <canvas id="stage" aria-label="Khung xem và cắt ảnh sprite"></canvas>
+        <div id="empty-hint" class="slicer-empty">Chọn một sprite sheet hoặc ảnh PNG/WebP ở cột trái để bắt đầu cắt.</div>
+      </div>
+
+      <div class="slicer-footline">
+        <span id="source-info">Chưa chọn ảnh</span>
+        <span id="cursor-info">X: — · Y: —</span>
+      </div>
+    </main>
+
+    <aside class="slicer-side right">
+      <h2>Xem trước &amp; xuất PNG</h2>
+      <div class="preview-box bg-checker">
+        <canvas id="preview-canvas" width="160" height="160"></canvas>
+      </div>
+      <div id="preview-meta" class="preview-meta">Chưa có ô nào được chọn.</div>
+      <div class="actions">
+        <button id="download-one" type="button" disabled>↓ Tải PNG ô này</button>
+      </div>
+
+      <hr class="sep">
+
+      <label class="field">Tiền tố tên ảnh mới
+        <input id="export-prefix" maxlength="64" placeholder="vd: linh_thao">
+      </label>
+      <label class="field">Thẻ (cách nhau bởi dấu phẩy)
+        <input id="export-tags" maxlength="360" value="atlas, sprite">
+      </label>
+      <label class="inline-check">
+        <input id="trim-alpha" type="checkbox" checked>
+        Cắt sát viền trong suốt (Trim alpha)
+      </label>
+      <label class="field">Ngưỡng alpha tối thiểu (1–255)
+        <input id="alpha-threshold" type="number" min="1" max="255" value="1">
+      </label>
+
+      <div class="actions">
+        <button id="save-slices" class="primary" type="button" disabled>Lưu 0 ảnh vào kho</button>
+        <button id="to-anim" type="button" disabled title="Chuyển ảnh nguồn + lưới + các ô đã chọn sang Biên tập hoạt ảnh">✦ Tạo hoạt ảnh (1-click)</button>
+      </div>
+      <div id="export-progress" class="note" hidden></div>
+
+      <hr class="sep">
+      <div class="pack-box">
+        <div class="pack-head">
+          <h3 style="margin:0">Gộp theo thứ tự &amp; xuất Sheet</h3>
+        </div>
+        <div class="pack-opts">
+          <label>Cột ghép <input id="pack-cols" type="number" min="0" max="32" value="4" title="0 = gộp thành 1 hàng ngang"></label>
+          <label>Khe (px) <input id="pack-pad" type="number" min="0" max="64" value="0"></label>
+        </div>
+        <label class="inline-check">
+          <input id="pack-uniform" type="checkbox" checked>
+          Căn đều kích thước ô (chuẩn sprite sheet)
+        </label>
+        <div class="pack-preview-box bg-checker">
+          <canvas id="pack-preview" width="240" height="110"></canvas>
+        </div>
+        <div id="pack-meta" class="preview-meta">Chọn từ 2 ô trở lên để gộp theo thứ tự #1, #2…</div>
+        <div class="actions">
+          <button id="pack-download" type="button" disabled>↓ Tải sheet gộp PNG</button>
+          <button id="pack-save" type="button" class="filled" disabled>＋ Lưu sheet gộp vào kho</button>
+          <button id="pack-to-anim" type="button" disabled>✦ Tạo hoạt ảnh từ sheet gộp</button>
+        </div>
+      </div>
+
+      <hr class="sep">
+      <div class="sel-head">
+        <h3>Danh sách ô đã chọn (<span id="selected-count">0</span>/64)</h3>
+        <div class="sel-order-tools">
+          <button id="order-sort" type="button" title="Xếp tăng dần theo số ô gốc">1→N</button>
+          <button id="order-rev" type="button" title="Đảo ngược thứ tự hiện tại">⇄</button>
+        </div>
+      </div>
+      <div id="selected-list" class="selected-list"></div>
+
+      <div id="saved-results" class="saved-results" hidden></div>
+    </aside>
+  </div>
+
+  <input id="upload-file" type="file" accept="image/png,image/webp" multiple hidden>
+  <div id="toast" role="status"></div>
+  <script type="module" src="/studio/slicer.js"></script>
+</body>
+</html>

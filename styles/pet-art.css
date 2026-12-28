@@ -1,0 +1,52 @@
+/* Linh sủng: ảnh pixel không khung, thẻ gọn cho màn dọc và ngang. */
+.ui-card.pet-art-card {
+  display: grid;
+  grid-template-columns: minmax(78px, 108px) minmax(0,1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+}
+.pet-art-portrait {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 9/8;
+  background: radial-gradient(ellipse at 50% 70%, color-mix(in srgb,var(--pet-color) 24%,transparent),transparent 74%);
+}
+.pet-art-portrait img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 2px 1px #0a1415b0);
+}
+.pet-art-details { min-width: 0; display: grid; gap: 3px; }
+.pet-art-name { color: var(--pet-color); font-size: 13px; line-height: 1.25; }
+.pet-art-progress { font-size: 11px; color: #e5d8b5; overflow-wrap: anywhere; }
+.pet-art-details small { color: #a5bcb2; font-size: 11px; }
+.pet-art-actions { display: flex; align-items: center; justify-content: flex-end; gap: 5px; flex-wrap: wrap; }
+.pet-art-actions .ui-btn-sm { flex: 0 0 auto; min-width: 68px; }
+.pet-art-status { color: var(--pet-color); font-size: 10px; margin-right: auto; }
+.pet-art-active { border-color: color-mix(in srgb,var(--pet-color) 52%,#79613c) !important; }
+.pet-life-row{display:grid;gap:2px;min-width:0;}
+.pet-life-track{height:5px;min-width:34px;background:#132220;border:1px solid #ad9b694b;overflow:hidden;border-radius:2px;}
+.pet-life-track i{height:100%;display:block;width:0;background:#70ce9b;transition:width .12s linear;}
+.pet-life-row small{color:#c9e6d4;font-size:10px;line-height:1.2;}
+.pet-life-dead small,.pet-life-dead [data-pet-hud-label]{color:#ffb58d;}
+.pet-combat-skills{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-top:5px;border-top:1px solid #b7a36b30;}
+.pet-combat-skill{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:center;padding:3px 2px;background:#142b2a88;font-size:10px;color:#e4d8b5;line-height:1.25;}
+.pet-combat-skill small{font-size:10px;color:#b8b5a0;}
+.pet-combat-skill .pet-cd-ready{color:#82d6a8;}
+.pet-battle-hud{display:flex;align-items:center;gap:4px;max-width:210px;width:65%;margin:3px 0 1px;padding:2px 5px 3px;background:linear-gradient(90deg,#142b29c0,#142b291a);border-bottom:1px solid #97b18c55;box-sizing:border-box;pointer-events:none;}
+.pet-battle-hud.hidden{display:none;}
+.pet-battle-hud img{width:28px;height:25px;object-fit:contain;image-rendering:pixelated;flex:none;}
+.pet-hud-details{flex:1;min-width:0;}
+.pet-hud-details>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10px;line-height:1.2;color:#d5e8cb;margin-bottom:3px;}
+.pet-hud-details b{font-size:10px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pet-hud-details span{white-space:nowrap;}
+@media (orientation:landscape){.pet-battle-hud{margin-inline:auto;width:min(210px,60%);}}
+@media(max-width: 350px) {
+ .ui-card.pet-art-card { grid-template-columns: 78px minmax(0,1fr); gap: 6px; padding: 7px; }
+ .pet-art-name { font-size: 12px; }
+ .pet-combat-skill{font-size:9px}
+}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#071826" />
   <title>Mặc Kiếm Lưu Vân · Tiên Hiệp Màn Dọc</title>
-  <link rel="stylesheet" href="styles/theme.css?v=20261228dialogs1" />
+  <link rel="stylesheet" href="styles/theme.css?v=20261228partyhud1" />
   <link rel="stylesheet" href="styles/hud-classic.css" />
   <link rel="stylesheet" href="styles/hud-ornate.css?v=20261226l" />
   <link rel="stylesheet" href="styles/arsenal-library.css?v=20261226s" />
@@ -22,6 +22,11 @@
   <link rel="stylesheet" href="styles/ling-gen.css" />
   <link rel="stylesheet" href="styles/mobile-landscape.css?v=20261228landscape1" />
   <link rel="stylesheet" href="styles/wardrobe-compact.css?v=20261228compact2" />
+  <link rel="stylesheet" href="styles/field-hud-compact.css?v=20261228utility2" />
+  <link rel="stylesheet" href="styles/landscape-hud-compact.css?v=20261228wide3" />
+  <link rel="stylesheet" href="styles/pet-art.css?v=20261228pets4" />
+  <link rel="stylesheet" href="styles/combat-feedback.css?v=20261228feedback2" />
+  <link rel="stylesheet" href="styles/gear-prompt.css?v=20261228gearcard2" />
 </head>
 <body>
   <div id="ambient-bg"></div>
@@ -226,7 +231,7 @@
           <div class="hud-top-right">
             <button id="btn-open-map" class="minimap-frame ornate-frame" title="Mở Đại Địa Đồ">
               <span id="hud-weather-icon" class="minimap-weather-icon" title="Ban Ngày · Thanh Minh" aria-label="Thời tiết">☀️</span>
-              <canvas id="mini-canvas" width="110" height="62"></canvas>
+              <canvas id="mini-canvas" width="112" height="112" data-shape="round"></canvas>
               <div id="hud-zone-badge" class="zone-strip">Làng Thê Hà</div>
             </button>
           </div>
@@ -249,6 +254,8 @@
           </div>
         </div>
 
+        <div id="field-nav-anchor"></div>
+        <div id="party-hud" class="party-hud" aria-label="Tổ đội"></div>
         <div id="travel-status-pill" class="travel-status-pill hidden" role="status" aria-live="polite">
           <span id="travel-status-text">🧭 Đang di chuyển...</span>
           <button id="travel-cancel-btn" type="button" class="travel-cancel-btn" title="Dừng tự di chuyển">× Hủy</button>
@@ -269,11 +276,12 @@
           <div class="boss-health"><i id="boss-hp-fill"></i><span id="boss-hp-text"></span></div>
         </div>
         <div id="dungeon-status" class="dungeon-status hidden"><div><b id="dungeon-wave"></b><span id="dungeon-timer"></span></div><div class="dungeon-progress"><i id="dungeon-progress-fill"></i></div></div>
+        <div id="pet-battle-hud" class="pet-battle-hud hidden" aria-label="Sinh lực linh sủng"><img alt="" width="30" height="26"><div class="pet-hud-details"><div><b data-pet-hud-name></b><span data-pet-hud-label></span></div><div class="pet-life-track"><i data-pet-hud-fill></i></div></div></div>
         <!-- Announcement / Tribulation Alert -->
         <div id="center-alert-banner" class="center-alert hidden"></div>
       </header>
 
-      <div id="combo-status" class="combo-status hidden" aria-live="polite"><div class="combo-value"><b id="combo-count">0</b> <span>COMBO</span></div><div id="combo-bonus"></div><div class="combo-track"><i id="combo-fill"></i></div></div>
+      <div id="combo-status" class="combo-status hidden" data-tier="normal" aria-live="polite"><div class="combo-value"><b id="combo-count">0</b><span>COMBO</span></div><div id="combo-bonus"></div><div id="combo-empowered" hidden>Tuyệt kỹ +35%</div><div class="combo-track"><i id="combo-fill"></i></div></div>
       <!-- Floating Loot & System Log -->
       <div id="loot-feed" class="loot-feed"></div>
 
@@ -318,11 +326,11 @@
               <div id="hud-chat-note" class="mk-chat-note hidden" role="status"></div>
             </div>
             <div class="dual-hud-tray" aria-label="Đổi nhanh Song Binh (Q / Tab)">
-              <button id="hud-dual-btn-0" class="dual-hud-btn active" title="Vũ Khí 1 (Phím Q/Tab)">
+              <button id="hud-dual-btn-0" class="dual-hud-btn active" aria-pressed="true" title="Vũ Khí 1 (Phím Q/Tab)">
                 <img id="hud-dual-img-0" alt="" />
                 <span id="hud-dual-name-0">Thanh Từ Kiếm</span>
               </button>
-              <button id="hud-dual-btn-1" class="dual-hud-btn" title="Vũ Khí 2 (Phím Q/Tab)">
+              <button id="hud-dual-btn-1" class="dual-hud-btn" aria-pressed="false" title="Vũ Khí 2 (Phím Q/Tab)">
                 <img id="hud-dual-img-1" alt="" />
                 <span id="hud-dual-name-1">Xích Sa Đao</span>
               </button>
@@ -389,7 +397,7 @@
         </div>
 
         <!-- Bottom Navigation Dock (Ornate Vạn Binh Pixel Icons) -->
-        <nav class="bottom-nav-dock ornate-frame" aria-label="Tính năng">
+        <nav id="field-feature-nav" class="bottom-nav-dock ornate-frame" aria-label="Tính năng">
           <button class="nav-tab-btn" data-modal="weapons">
             <img class="px-icon" data-px-icon="sword" alt="" />
             <b>Binh Khí</b>
@@ -428,7 +436,13 @@
 
       <!-- One gear recommendation at a time; power toast is independent. -->
       <aside id="equip-prompt" class="equip-prompt hidden" aria-label="Gợi ý mặc trang bị"></aside>
-      <div id="power-gain-toast" class="power-gain-toast hidden" role="status" aria-live="polite"></div>
+      <div id="power-gain-toast" class="power-gain-toast hidden" role="status" aria-live="polite">
+        <div class="power-gain-banner">
+          <div class="power-gain-heading"><i aria-hidden="true"></i><b>LỰC CHIẾN TĂNG</b><i aria-hidden="true"></i></div>
+          <strong data-power-gain>+0</strong>
+          <div class="power-gain-values"><span data-power-from>0</span><span class="power-gain-arrow" aria-hidden="true">→</span><span data-power-to>0</span></div>
+        </div>
+      </div>
       <!-- Drawer Modal Overlay -->
       <div id="modal-backdrop" class="modal-backdrop hidden">
         <div id="modal-sheet" class="modal-sheet ornate-frame">
@@ -442,6 +456,6 @@
     </main>
   </div>
 
-  <script type="module" src="src/main.js?v=20261228btn2"></script>
+  <script type="module" src="src/main.js?v=20261228partyhud1-wide3"></script>
 </body>
 </html>

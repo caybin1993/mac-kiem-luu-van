@@ -1,0 +1,190 @@
+/* Chiến báo tiên hiệp — chữ và kiếm khí thay cho các ô vuông HUD. */
+#phone-shell #game-screen #combo-status {
+  --combo-gold: #fff0bb;
+  --combo-edge: #d7b575;
+  --combo-glow: #c9954e70;
+  --combo-qi: #91dfbc;
+  position:absolute;
+  top:40%;
+  right:8px;
+  width:clamp(94px,31%,132px);
+  max-width:calc(100% - 16px);
+  min-width:0;
+  padding:5px 4px 4px 10px;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  background:transparent;
+  text-align:right;
+  pointer-events:none;
+  isolation:isolate;
+  color:var(--combo-gold);
+  text-shadow:0 1px 1px #101c19,1px 1px 0 #101c19,-1px 0 0 #101c19,0 2px 4px #000b;
+}
+#game-screen #combo-status.hidden,
+#game-screen #power-gain-toast.hidden {display:none!important}
+#game-screen #combo-status::before{
+  content:"";position:absolute;z-index:-1;inset:-7px -4px -5px -18px;
+  background:radial-gradient(ellipse at 76% 50%,#0c201cbe 0%,#11221f84 35%,transparent 73%);
+  pointer-events:none;
+}
+#game-screen #combo-status::after{
+  content:"";position:absolute;top:4px;right:3px;width:51px;height:1px;opacity:.76;
+  transform:rotate(-11deg);transform-origin:right;
+  background:linear-gradient(90deg,transparent,var(--combo-edge) 70%,#fff2be);
+  box-shadow:0 0 5px var(--combo-glow);
+}
+#game-screen #combo-status[data-tier="surge"]{
+  --combo-gold:#fff4c9;--combo-edge:#ecc47f;--combo-glow:#f1c575a0;--combo-qi:#bcefcf;
+}
+#game-screen #combo-status[data-tier="peak"]{
+  --combo-gold:#ffe6a4;--combo-edge:#f2a85a;--combo-glow:#ee8759a0;--combo-qi:#ffd28e;
+}
+#game-screen #combo-status .combo-value{
+  display:flex;align-items:baseline;justify-content:flex-end;gap:4px;
+  white-space:nowrap;line-height:1;
+  transform-origin:right bottom;
+}
+#phone-shell #game-screen #combo-status #combo-count{
+  font:italic 800 clamp(30px,8.6cqw,43px)/.95 Georgia,"Times New Roman",serif;
+  font-variant-numeric:lining-nums tabular-nums;
+  color:var(--combo-gold);letter-spacing:-1.6px;
+  text-shadow:0 1px 0 #9c643d,0 2px 0 #39271c,0 3px 3px #101713,0 0 10px var(--combo-glow);
+}
+#game-screen #combo-status .combo-value span{
+  font:800 9px/1.15 system-ui,sans-serif;letter-spacing:.35px;
+  color:#f4ddb0;text-shadow:0 1px 2px #07100d,0 0 4px #07100d;
+}
+#game-screen #combo-status #combo-bonus{
+  margin-top:3px;font-size:10px;line-height:1.25;font-weight:700;
+  color:var(--combo-qi);white-space:nowrap;
+}
+#game-screen #combo-status #combo-empowered{
+  margin-top:2px;font-size:9px;line-height:1.25;font-weight:700;
+  color:#ffdda0;white-space:nowrap;
+}
+#game-screen #combo-status #combo-empowered[hidden]{display:none}
+#game-screen #combo-status .combo-track {
+  height:2px;width:82%;margin:5px 0 0 auto;
+  background:linear-gradient(90deg,transparent,#86a7914f 20%,#8f997057);
+  border-radius:0;overflow:visible;
+}
+#game-screen #combo-status #combo-fill{
+  display:block;width:100%;height:100%;position:relative;
+  background:linear-gradient(90deg,#65b69500,#70d5ae 25%,var(--combo-edge) 87%,#fff2c8);
+  box-shadow:0 0 5px #98e0be70;
+  transform:scaleX(0);transform-origin:right center;
+}
+#game-screen #combo-status #combo-fill::after{
+  content:"";position:absolute;right:0;top:-1px;width:4px;height:4px;transform:rotate(45deg);
+  background:#fff2c8;box-shadow:0 0 4px var(--combo-edge);
+}
+#combo-status[data-pulse="a"] .combo-value{animation:combo-hit-a .30s cubic-bezier(.17,.73,.2,1) both}
+#combo-status[data-pulse="b"] .combo-value{animation:combo-hit-b .30s cubic-bezier(.17,.73,.2,1) both}
+@keyframes combo-hit-a{0%{transform:translate(-3px,2px) scale(.91);opacity:.75}38%{transform:translate(0,-1px) scale(1.15);opacity:1}100%{transform:none;opacity:1}}
+@keyframes combo-hit-b{0%{transform:translate(-3px,2px) scale(.91);opacity:.75}38%{transform:translate(0,-1px) scale(1.15);opacity:1}100%{transform:none;opacity:1}}
+
+/* Phù văn dải lụa: dải mở nằm dưới HUD, không dùng hộp bo tròn.
+   Nằm dưới lớp đề xuất trang bị và modal để không che nút thao tác. */
+#game-screen #power-gain-toast{
+  position:absolute;
+  top:max(var(--power-gain-top,12px),env(safe-area-inset-top,0px))!important;
+  left:50%;
+  bottom:auto!important;
+  z-index:35!important;
+  transform:translateX(-50%)!important;
+  width:min(264px,calc(100% - 28px));
+  max-width:none;min-width:0;
+  padding:0;
+  color:#ffe7af;
+  display:block;
+  border:0;border-radius:0;box-shadow:none;background:transparent;
+  pointer-events:none!important;
+  opacity:1;
+  animation:none;
+}
+#game-screen #power-gain-toast .power-gain-banner{
+  isolation:isolate;
+  position:relative;
+  width:100%;
+  min-height:68px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;
+  padding:7px 18px 8px;
+  text-align:center;
+  text-shadow:0 1px 2px #0b1916,0 2px 4px #0b1916;
+}
+#game-screen #power-gain-toast .power-gain-banner::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:
+    linear-gradient(90deg,transparent,#d3b1766e 18%,#fff0b8c0 50%,#d3b1766e 82%,transparent) top center/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,#b3cc9a70 18%,#d6dfacb0 50%,#b3cc9a70 82%,transparent) bottom center/100% 1px no-repeat,
+    radial-gradient(ellipse at 50% -15%,#bba4604d,transparent 64%),
+    linear-gradient(90deg,transparent 0%,#172e29eb 15%,#142722f5 50%,#172e29eb 85%,transparent 100%);
+  clip-path:polygon(7% 0,93% 0,100% 50%,93% 100%,7% 100%,0 50%);
+}
+#game-screen #power-gain-toast .power-gain-heading{
+  display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+}
+#game-screen #power-gain-toast .power-gain-heading b{
+  font:800 10px/1.2 system-ui,sans-serif;letter-spacing:.75px;color:#efdbab;
+  white-space:nowrap;
+}
+#game-screen #power-gain-toast .power-gain-heading i{
+  position:relative;display:block;flex:1;max-width:30px;height:1px;padding:0;
+  background:linear-gradient(90deg,transparent,#d0b079);color:inherit;
+}
+#game-screen #power-gain-toast .power-gain-heading i:last-child{transform:scaleX(-1)}
+#game-screen #power-gain-toast .power-gain-heading i::after{
+  content:"";position:absolute;right:0;top:-2px;width:4px;height:4px;
+  transform:rotate(45deg);background:#f9dda0;box-shadow:0 0 5px #f4d18a;
+}
+#game-screen #power-gain-toast [data-power-gain]{
+  display:block;font:800 clamp(24px,7cqw,32px)/1.05 Georgia,"Times New Roman",serif;
+  color:#fff3bd;letter-spacing:.2px;font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 0 #a67945,0 2px 0 #4b3626,0 0 13px #9ee8b995;
+  white-space:nowrap;
+}
+#game-screen #power-gain-toast .power-gain-values{
+  display:flex;align-items:center;justify-content:center;gap:7px;max-width:100%;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+#game-screen #power-gain-toast .power-gain-values span{font:600 11px/1.25 system-ui,sans-serif;color:#c9c5b1;white-space:nowrap}
+#game-screen #power-gain-toast .power-gain-values [data-power-to]{color:#b3f0cc;font-weight:750}
+#game-screen #power-gain-toast .power-gain-values .power-gain-arrow{color:#f4d38e;font-weight:800}
+#power-gain-toast[data-pulse="a"] .power-gain-banner{animation:power-gain-a 2.30s ease-out both}
+#power-gain-toast[data-pulse="b"] .power-gain-banner{animation:power-gain-b 2.30s ease-out both}
+@keyframes power-gain-a{0%{opacity:0;transform:translateY(-6px) scaleX(.83)}14%{opacity:1;transform:translateY(0) scaleX(1)}86%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}
+@keyframes power-gain-b{0%{opacity:0;transform:translateY(-6px) scaleX(.83)}14%{opacity:1;transform:translateY(0) scaleX(1)}86%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}
+@media(max-width:350px){
+  #phone-shell #game-screen #combo-status{right:6px;width:98px;padding-left:4px}
+  #game-screen #combo-status #combo-bonus{font-size:9px}
+  #phone-shell #game-screen #combo-status #combo-count{font-size:30px}
+  #game-screen #power-gain-toast{width:min(244px,calc(100% - 20px))}
+}
+#phone-shell[data-mobile-landscape="true"] #game-screen #combo-status{
+  left:auto!important;right:var(--ls-r)!important;top:calc(var(--ls-t) + var(--radar-size,70px) + 21px)!important;
+  width:110px;padding-block:2px;
+}
+#phone-shell[data-mobile-landscape="true"] #game-screen #combo-status #combo-count{font-size:31px}
+#phone-shell[data-display="landscape"] #game-screen #power-gain-toast{
+  left:var(--power-gain-x,50%);width:min(226px,var(--power-gain-lane,226px),calc(100% - 14px));
+}
+#phone-shell[data-display="landscape"] #game-screen #power-gain-toast .power-gain-banner{
+  min-height:58px;padding:5px 10px;gap:1px;
+}
+#phone-shell[data-display="landscape"] #game-screen #power-gain-toast [data-power-gain]{font-size:26px;}
+@media(max-height:290px) and (orientation:landscape){
+ #phone-shell[data-mobile-landscape="true"] #game-screen #combo-status{
+  top:auto!important;bottom:calc(var(--ls-b) + var(--hud-nav-h) + 5px)!important;
+  left:calc(var(--ls-l) + var(--ls-leftw) + 7px)!important;right:auto!important;
+  width:100px;max-width:var(--ls-center);
+ }
+ #phone-shell[data-mobile-landscape="true"] #game-screen #combo-status #combo-count{font-size:25px;}
+ #phone-shell[data-mobile-landscape="true"] #game-screen #combo-status #combo-bonus{font-size:9px;}
+ #phone-shell[data-mobile-landscape="true"] #game-screen #power-gain-toast .power-gain-banner{min-height:47px;padding:3px 6px;}
+ #phone-shell[data-mobile-landscape="true"] #game-screen #power-gain-toast [data-power-gain]{font-size:21px;}
+}
+@media(prefers-reduced-motion:reduce){
+  #combo-status .combo-value,#power-gain-toast .power-gain-banner{animation:none!important}
+}

@@ -1,3 +1,7 @@
+import {drawPetSprite} from './petSprites.js';
+import {petPose} from './petMotion.js';
+import {normalizePetLife,petIsDown} from './petCombatConfig.js';
+import {tickPetCombat,petCombatStatus} from './petCombat.js';
 // Additive progression; all legacy save IDs remain intact.
 export const PETS=[
  {id:'jadeFox',name:'Thanh Linh Hồ',realm:2,cost:120,color:'#66d6ab',shape:'fox',bonus:'Công kích',atk:.018,hp:0,crit:0},
@@ -32,6 +36,7 @@ export function normalizeDepth(p){
  for(const pet of PETS)if(d.pets[pet.id]){
   let entry=d.pets[pet.id]; if(typeof entry!=='object')entry=d.pets[pet.id]={level:1,xp:0};
   entry.level=Math.max(1,clamp(entry.level,10));entry.xp=clamp(entry.xp,999999);
+  normalizePetLife(entry,pet.id);
  }
  if(!PETS.some(x=>x.id===d.activePet&&d.pets[x.id]))d.activePet=null;
  d.bloodlines=d.bloodlines&&typeof d.bloodlines==='object'?d.bloodlines:{};
@@ -53,12 +58,12 @@ export function selectPet(p,id){
  if(!d.pets[id]){
   if(p.realmIdx<a.realm)return fail('Chưa đủ cảnh giới.');
   if(!spend(p,a.cost))return fail('Không đủ Linh Ngọc.');
-  d.pets[id]={level:1,xp:0};
+  d.pets[id]={level:1,xp:0,hpRatio:1,reviveAt:0};
  }
- d.activePet=id;return ok('Đã triệu hồi '+a.name);
+ d.activePet=id;return ok(petIsDown(p,id)?a.name+' đang chờ hồi sinh.':'Đã triệu hồi '+a.name);
 }
 export function petExperience(p,boss=false){
- const d=normalizeDepth(p),pet=d.pets[d.activePet];if(!pet||pet.level>=10)return false;
+ const d=normalizeDepth(p),pet=d.pets[d.activePet];if(!pet||pet.level>=10||petIsDown(p))return false;
  pet.xp+=boss?15:1;let leveled=false;
  while(pet.level<10&&pet.xp>=pet.level*25){pet.xp-=pet.level*25;pet.level++;leveled=true;}
  return leveled;
@@ -107,23 +112,28 @@ export function useDepthItem(p,id,world,st){
  if(id==='mendTalisman'||id==='mpPotBig')world.player.mp=Math.min(st.maxMp,world.player.mp+Math.round(st.maxMp*(id==='mpPotBig'?.85:.4)));
  p.items[id]--;return ok('Đã sử dụng '+(ADVANCED_RECIPES.find(x=>x.id===id)?.name||'Đan dược'));
 }
-export function tickPet(w,st,dt){
- const d=w.profile.depth,a=PETS.find(x=>x.id===d?.activePet);
- w._petCd=Math.max(0,(w._petCd||0)-dt);
- if(!a||w.zone.safe||w.arenaMatch||w.player.defeatTimer>0||w._petCd>0)return;
- const e=w.findTarget(135);if(!e||(!w.autoHunt&&w.targetEnemyId!==e.id&&w.player.atkTimer<=0))return;
- w._petCd=2.8;w.spawnRing(e.x,e.y,a.color,24);w.damageEnemy(e,st.atk*(.24+d.pets[a.id].level*.045),st,true);
+export function tickPet(w,st,dt,options){return tickPetCombat(w,st,dt,options);}
+function drawPetHealth(ctx,w,a,pose){
+ const info=petCombatStatus(w,a.id);if(!info||info.waiting)return;
+ const x=Math.round(pose.x),y=Math.round(pose.y-73),width=44,ratio=info.ratio;
+ ctx.save();ctx.fillStyle='#102320e6';ctx.fillRect(x-width/2-1,y-1,width+2,6);
+ ctx.fillStyle=ratio>.5?'#6ed7a1':ratio>.25?'#efc36a':'#ef7772';ctx.fillRect(x-width/2,y,width*ratio,4);
+ ctx.strokeStyle='#d5c59b88';ctx.lineWidth=.6;ctx.strokeRect(x-width/2-1,y-1,width+2,6);
+ ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.lineWidth=2;ctx.strokeStyle='#142423';ctx.strokeText('Lv.'+info.level,x,y-3);ctx.fillStyle=a.color;ctx.fillText('Lv.'+info.level,x,y-3);
+ ctx.restore();
 }
-// Small original pixel silhouette, intentionally uses no antialiasing, mirrored in X.
-export function drawPet(ctx,w){
+// Sprite pixel art; giữ hình dự phòng khi tài nguyên chưa tải xong.
+export function drawPet(ctx,w,pose=petPose(w)){
  const a=PETS.find(x=>x.id===w.profile.depth?.activePet);if(!a)return;
- const x=Math.round(w.player.x-30),y=Math.round(w.player.y+15+Math.sin(w.time*3)*2);
- ctx.save();ctx.translate(x,y);ctx.scale(w.player.facing===-1?-1:1,1);
+ if(!pose||petIsDown(w.profile,a.id))return;
+ if(drawPetSprite(ctx,w,a,pose)){drawPetHealth(ctx,w,a,pose);return;}
+ const x=Math.round(pose.x),y=Math.round(pose.y);
+ ctx.save();ctx.translate(x,y);ctx.scale(pose.direction==='left'?-1:1,1);
  const px=(x,y,ww,hh,c)=>{ctx.fillStyle=c;ctx.fillRect(x*2,y*2,ww*2,hh*2);};
  px(-6,-6,10,5,'#352d3c');px(-5,-5,8,3,a.color);px(2,-8,5,5,'#352d3c');px(3,-7,3,3,a.color);px(5,-6,1,1,'#fff4c8');
  if(a.shape==='crane'){px(-7,-9,5,3,'#352d3c');px(-6,-8,4,2,'#def6ff');px(-8,-4,3,2,a.color);px(7,-6,2,1,'#ecc77c');}
  else {px(2,-10,2,3,'#352d3c');px(5,-10,2,3,'#352d3c');px(3,-9,1,2,a.color);px(-9,-7,4,3,'#352d3c');px(-8,-6,3,1,a.color);if(a.shape==='kirin')px(4,-12,1,3,'#fbe0a1');}
- px(-4,-2,2,2,'#352d3c');px(1,-2,2,2,'#352d3c');ctx.restore();
+ px(-4,-2,2,2,'#352d3c');px(1,-2,2,2,'#352d3c');ctx.restore();drawPetHealth(ctx,w,a,pose);
 }
 export const DUNGEON_MODES={
  normal:{name:'Thường',realm:0,hp:1,atk:1,reward:1,timer:150},

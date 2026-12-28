@@ -4,7 +4,7 @@ import { FRONTIER, installFrontier } from './frontier.js';
 import { SPIRIT_REALM, installSpiritRealm } from './spiritRealm.js';
 import { installNextRealms, attachLegacyCatalog, scaledSpawnStats, NEXT_REALM_MAPS, NEXT_MONSTERS, WORLD_LOOT_TABLES, canonicalMapView, rollNextLoot } from './worldCatalog.js';
 import { rollGearAffixes, STAT_SCALE } from './gearStats.js';
-import {EQUIPMENT_SLOTS,SLOT_NAMES,rarityCap,rollEquipmentRarity,pickEquipmentTemplate} from './equipmentSystem.js';
+import {EQUIPMENT_SLOTS,SET_SLOTS,SLOT_NAMES,rarityCap,rollEquipmentRarity,pickEquipmentTemplate,pickStandardSetId} from './equipmentSystem.js';
 import { expandHuntingWorld3x } from './extraMonsters.js';
 import { installDemonRealm } from './demonRealm.js';
 // Game Data: 8 Weapons, Cultivation Realms, 4 Zones, Monsters, Alchemy, Quests & Gift Codes
@@ -1356,10 +1356,11 @@ export function rollGear(level = 1, forcedRarity = null, opts = {}) {
 
   const weaponIds = Object.keys(WEAPONS);
   const weaponType = archetype === 'weapon' ? template?.weaponType||opts.weaponType||weaponIds[Math.floor(rng()*weaponIds.length)] : null;
+  const rolledSetId = !template && SET_SLOTS.includes(slot.id) && !opts.noSet ? (opts.setId || pickStandardSetId(rarityIdx, !!ctx?.boss, rng)) : '';
   return {
     uid: `g_${Date.now()}_${Math.floor(Math.random() * 99999)}`,
     name: template?.name||`${pref} ${suf}`,
-    ...(template?{templateId:template.id,setId:template.setId,iconAsset:template.asset}:{}),
+    ...(template?{templateId:template.id,setId:template.setId,iconAsset:template.asset}:rolledSetId?{setId:rolledSetId}:{}),
     ...(rules&&ctx||template?{minRealm:Math.max(template?.minRealm||0,[0,0,2,5,8,10,11,13,14][rarityIdx]),gearVersion:2}:{}),
     slot: slot.id,
     slotName: slot.id === 'weapon' ? 'Binh Khí' : slot.name,

@@ -1,14 +1,45 @@
 // Original wide-area spell choreography. Pure Canvas rendering; no simulation or damage changes.
-import { drawRealisticFlame,drawRealisticIceCrystal,drawRealisticBloodSlash,drawRealisticSwordQi } from './elementalVfxArt.js';
 const TAU=Math.PI*2, clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const rand=(a,b)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n);};
+// Each school has a distinct motion grammar; these are original, cosmetic trajectories.
+export const SCHOOL_MOTION=Object.freeze({sword:'converge',blade:'flare',staff:'crystal',bow:'volley',spear:'lance',umbrella:'bloom',brush:'seal',scythe:'reap',fist:'fracture',fan:'gust',zither:'echo',banner:'wisp',claw:'rake'});
 export function grandVfxPlan(fx){
  const form=fx.form,r=Math.max(1,Number(fx.radius)||110),rank=fx.legend||0;
  const shape=form==='line'?'line':form==='fan'?'fan':form==='chain'?'chain':form==='proj'?'projectile':form==='heal'?'heal':'circle';
  const centered=['line','fan','chain','heal'].includes(shape);
  return {shape,radius:r,width:Math.max(1,fx.width||42),cx:centered?fx.sourceX:fx.x,cy:centered?fx.sourceY:fx.y,angle:fx.angle||0,school:fx.weapon,rank,
- count:fx.grandReduced?4:rank===4?20:rank?16:fx.slot>=5?12:7,
+ motion:SCHOOL_MOTION[fx.weapon]||'converge',count:fx.grandReduced?4:rank===4?18:rank?14:fx.slot>=5?10:fx.slot>=3?8:5,
  pulses:fx.phaseTimes|| (rank===4?[0,.85,1.55]:rank===2?[0,.70]:[0])};
+}
+// Sampling stays in cast-local coordinates; the footprint itself is unchanged.
+export function grandMotionSample(p,i,seed,q){
+ q=clamp(q);const n=rand(seed,i+1),m=rand(i+3,seed),r=p.radius;
+ const fan=p.shape==='fan',linear=p.shape==='line';
+ const a=fan?(n*2-1)*Math.acos(.42)*.88:i*TAU/p.count+(n-.5)*.28;
+ const distance=r*(.28+.60*m),x0=linear?r*(.12+.77*(i+.5)/p.count):Math.cos(a)*distance,y0=linear?(n-.5)*p.width*1.45:Math.sin(a)*distance;
+ const h=linear?0:a,travel=Math.min(64,r*.33),e=1-Math.pow(1-q,3);
+ let x=x0,y=y0,heading=h,lift=0;
+ switch(p.motion){
+ case 'converge': x*=1.09-.09*e;y*=1.09-.09*e;heading=h+Math.PI;lift=(1-e)*travel*.75;break;
+ case 'flare': x*=.48+.52*e;y*=.48+.52*e;lift=Math.sin(q*Math.PI)*travel;heading=-Math.PI/2;break;
+ case 'crystal': lift=(1-e)*travel*1.4;heading=0;break;
+ case 'volley': x-=Math.cos(h)*travel*(1-e);y-=Math.sin(h)*travel*(1-e);heading=h;lift=(1-e)*travel*.7;break;
+ case 'lance': x*=.22+.78*e;y*=.8+.2*e;heading=h;break;
+ case 'bloom': x*=.24+.76*e;y*=.24+.76*e;heading=h+q*1.6;lift=Math.sin(q*Math.PI)*travel*.45;break;
+ case 'seal': lift=(1-e)*travel*.7;heading=0;break;
+ case 'reap': heading=h+Math.PI*.5+q*.55;lift=travel*.12;break;
+ case 'fracture': x*=.35+.65*e;y*=.35+.65*e;lift=Math.sin(q*Math.PI)*travel*.4;heading=0;break;
+ case 'gust': heading=h+Math.PI*.5;lift=Math.sin(q*Math.PI)*travel*.6;break;
+ case 'echo': x*=.16+.84*e;y*=.16+.84*e;heading=h;break;
+ case 'wisp': lift=(1-e)*travel+Math.sin(q*Math.PI)*travel*.35;heading=0;break;
+ case 'rake': heading=h+(i%3-1)*.14;lift=(1-e)*travel*.35;break;
+ }
+ // Clamp the ground anchor even on narrow channels; lift is purely visual.
+ if(linear){x=clamp(x,0,r);y=clamp(y,-p.width*.85,p.width*.85);}else{
+ const len=Math.hypot(x,y),factor=Math.min(1,r*.92/Math.max(1,len));x*=factor;y*=factor;
+ if(fan){const angle=clamp(Math.atan2(y,x),-Math.acos(.42),Math.acos(.42)),d=Math.hypot(x,y);x=Math.cos(angle)*d;y=Math.sin(angle)*d;}
+ }
+ return {x,y,heading,lift,size:Math.min(1.35,Math.max(.43,r/165))*(.78+n*.3)*(p.rank?1.1:.83)};
 }
 function poly(g,p,color){g.fillStyle=color;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();}
 function line(g,p,color,w=2){g.strokeStyle=color;g.lineWidth=w;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();}
@@ -56,6 +87,7 @@ export function drawGrandSkillVfx(g,fx,t,layer){
  const fade=clamp(t*13)*clamp((1-t)*5),r=p.radius,full=p.shape==='circle'||p.shape==='line'||p.shape==='fan';
  if(!fade||!full&&p.shape!=='chain')return;
  const charge=clamp(t/.18),after=clamp((t-.68)/.32);
+ let since=age;for(const at of p.pulses)if(at<=age)since=age-at;
  let pulse=0;for(const time of p.pulses){const dt=age-time;if(dt>=0&&dt<.44)pulse=Math.max(pulse,1-dt/.44);}
  g.save();g.translate(p.cx,p.cy);g.rotate(p.angle);g.globalCompositeOperation='source-over';
  if(layer==='ground'){
@@ -63,8 +95,9 @@ export function drawGrandSkillVfx(g,fx,t,layer){
    g.globalAlpha=fade*(p.shape==='chain'?.12:.09+pulse*.05);contour(g,p);g.fillStyle=s.deep;if(full)g.fill();
    g.globalAlpha=fade*(p.rank?.46:.27);if(p.shape==='chain')g.setLineDash?.([5,9]);contour(g,p);g.strokeStyle=s.color;g.lineWidth=p.rank?2:1;g.stroke();g.setLineDash?.([]);
    if(full){
-    const k=.18+.82*((age+(p.rank?.09:0))% .8)/.8;
+    const k=.18+.82*(1-Math.pow(1-clamp(since/.42),2));
     g.globalAlpha=fade*(.14+pulse*.22);contour(g,p,k);g.strokeStyle=s.edge;g.lineWidth=1.5;g.stroke();
+    if(pulse>.05){g.globalAlpha=fade*pulse*.48;contour(g,p,Math.min(1,k+.08));g.strokeStyle=s.color;g.lineWidth=p.rank?3:2;g.stroke();}
    }
    g.restore();return;
  }
@@ -72,31 +105,23 @@ export function drawGrandSkillVfx(g,fx,t,layer){
    // Render at selected targets only.
    g.restore();g.save();for(const pt of (fx.points||[]).slice(0,p.count)){g.globalAlpha=fade*.56;circle(g,pt.x,pt.y+10,14+10*charge,s.color,2);}g.restore();return;
  }
+ // Re-trigger the burst on actual hit timings, not invented damage ticks. No frame RNG.
+ const span=p.rank?.65:.48;
  for(let i=0;i<p.count;i++){
-   const n=rand(fx.seed,i+1),m=rand(i+3,fx.seed),delay=.05+(i%5)*.045;
-   const q=clamp((t-delay)/(.72-delay)),a=fade*clamp(q*8)*(1-after*.75);
+   const delay=(i%4)*.026,q=clamp((since-delay)/span);
+   if(since<delay||q>=1)continue;
+   const a=fade*clamp(q*12)*(1-q)*(.92-after*.15);
    if(a<.025)continue;
-   let x,y,heading;
-   if(p.shape==='line'){x=r*(.14+.83*(i+.5)/p.count);y=(n-.5)*p.width*1.5;heading=0;}
-   else {const theta=p.shape==='fan'?(n*2-1)*Math.acos(.42):i*TAU/p.count+(n-.5)*.28;
-    const rr=r*(.30+.65*m)*(.70+.30*charge);
-    x=Math.cos(theta)*rr;y=Math.sin(theta)*rr;heading=theta;}
-   const size=(p.rank?1.14:0.84)*(0.76+n*.48)*Math.min(1.65,Math.max(.65,r/165));
-   // Distinct motion for each school: converging blades, falling flames/crystals, rotating petals etc.
-   const falling=['blade','staff','fist','brush','banner'].includes(p.school);
-   const rotating=['fan','umbrella','scythe','zither','claw'].includes(p.school);
-   const travel=(1-clamp(q*2.5))*(p.rank?55:28);
-   const mx=x-(falling?0:Math.cos(heading)*travel),my=y-(falling?travel:Math.sin(heading)*travel);
-   g.save();g.translate(mx,my);g.rotate(falling?0:heading+(rotating?q*1.65:0));g.scale(size,size);
-   g.globalAlpha=a*.77;
-   if(p.school==='blade')drawRealisticFlame(g,0,0,18,age+i*.17,a*.88);
-   else if(p.school==='staff')drawRealisticIceCrystal(g,0,0,19,age+i*.12,a*.85);
-   else if(p.school==='scythe')drawRealisticBloodSlash(g,0,0,0,24,age+i*.12,a*.75);
-   else {mark(g,p.school,s);if(p.school==='sword'&&i%4===0)drawRealisticSwordQi(g,0,0,0,23,age+i*.12,a*.4);}
-   g.globalAlpha=a*.28;line(g,[[-35,-1],[-17,-1]],s.color,2);
-   g.restore();
-   if(i%2===0){g.globalAlpha=a*.8;g.fillStyle=s.edge;g.fillRect(Math.round(x/2)*2,Math.round(y/2)*2,2,2);}
-   if(pulse>.1&&i%3===0){g.globalAlpha=pulse*fade*.34;circle(g,x,y,7+15*(1-pulse),s.color,2);}
+   const point=grandMotionSample(p,i,fx.seed||1,q),prev=grandMotionSample(p,i,fx.seed||1,Math.max(0,q-.19));
+   const {x,y,heading,lift,size}=point;
+   const lx=Math.sin(p.angle),ly=Math.cos(p.angle);
+   const mx=Math.round((x-lx*lift)/2)*2,my=Math.round((y-ly*lift)/2)*2;
+   const trail=[[prev.x-lx*prev.lift,prev.y-ly*prev.lift],[mx,my]];
+   g.globalAlpha=a*.45;line(g,trail,s.deep,Math.max(2,8*size));
+   g.globalAlpha=a*.86;line(g,trail,s.edge,Math.max(1,2*size));
+   g.save();g.translate(mx,my);g.rotate(heading);g.scale(size,size);g.globalAlpha=a;mark(g,p.school,s);g.restore();
+   // Small angular contact accent below the airborne art.
+   if(q>.32&&i%2===0){const k=4+q*12;g.globalAlpha=a*.85;line(g,[[x-k,y],[x-2,y-2],[x,y-k],[x+2,y+2],[x+k,y]],s.edge,2);}
  }
  g.restore();
 }

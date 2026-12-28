@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+<head>
+ <meta charset="utf-8">
+ <base href="/">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Chạy game cục bộ · Mặc Kiếm Studio</title>
+ <link rel="stylesheet" href="/studio/dashboard.css">
+ <link rel="stylesheet" href="/studio/run.css">
+</head>
+<body>
+ <header class="top"><a class="brand" href="/studio/"><span class="seal">墨</span><span>MẶC KIẾM <b>STUDIO</b><small>Kiểm thử toàn bộ game</small></span></a><div class="top-state"><i></i><span id="run-status">Đang đọc phiên bản…</span></div><a class="button" href="/studio/">← Tổng quan</a></header>
+ <main class="run-page">
+  <div class="heading"><div><h1>Chạy game cục bộ</h1><p>Chơi trên giao diện game thật bằng nhân vật thử nghiệm riêng, không đăng nhập và không ghi vào save.</p></div></div>
+  <div class="run-layout">
+   <section class="panel run-config" aria-label="Cấu hình phiên chạy">
+    <h2>Phiên bản game</h2>
+    <div id="source-options" class="run-sources">
+     <label><input type="radio" name="source" value="draft" checked><span><strong>Bản nháp Studio</strong><small id="run-draft-meta">Đang tải…</small></span></label>
+     <label><input type="radio" name="source" value="released"><span><strong>Bản xuất bản local</strong><small id="run-release-meta">Đang tải…</small></span></label>
+     <label><input type="radio" name="source" value="base"><span><strong>Game gốc</strong><small>Không áp dụng chỉnh sửa Studio</small></span></label>
+    </div>
+    <h2>Thiết lập nhân vật thử</h2>
+    <div class="run-fields">
+     <label class="run-field wide">Bản đồ xuất phát<select id="run-map"></select></label>
+     <label class="run-field">Cảnh giới<select id="run-realm"></select></label>
+     <label class="run-field">Binh khí<select id="run-weapon"></select></label>
+     <label class="run-field">Thuần thục<select id="run-mastery"></select></label>
+     <label class="run-field">Nhân vật<select id="run-character"></select></label>
+     <label class="run-field wide">Chế độ màn hình<select id="run-display"><option value="wide">Màn dọc · Toàn cảnh</option><option value="near">Màn dọc · Cận cảnh</option><option value="landscape">Màn ngang · Desktop</option></select></label>
+    </div>
+    <div id="run-errors" class="run-message" role="status" aria-live="polite"></div>
+   </section>
+   <section class="panel run-result">
+    <div class="run-map-art"><img id="run-art" src="/assets/lang-the-ha-map.png" alt="Bản đồ xuất phát"><div class="run-map-caption"><small id="run-chapter">Nhân Giới</small><h2 id="run-map-name">Làng Thê Hà</h2></div></div>
+    <div class="run-summary">
+     <div><small>Phiên bản</small><strong id="run-version">—</strong></div>
+     <div><small>Lực chiến đề xuất</small><strong id="run-cp">—</strong></div>
+     <div><small>Bản đồ trong phiên</small><strong id="run-map-count">—</strong></div>
+    </div>
+    <a class="button primary run-launch" id="run-play" target="_blank" rel="noopener" aria-disabled="true">▶ Mở game cục bộ</a>
+    <p class="run-help">Trong game: mở <b>Cài đặt → Bảng Test Admin</b> hoặc bấm <b>F8</b> để dịch chuyển, hồi phục, cấp vật phẩm và thử kỹ năng. Tải lại trang sẽ tạo phiên thử mới.</p>
+    <div class="run-divider"></div>
+    <a href="/studio/preview.html" class="button">Chạy thử bản đồ (khung nhẹ)</a>
+    <a href="/studio/lab.html" class="button">Phòng kiểm thử chiến đấu</a>
+   </section>
+  </div>
+ </main>
+ <script type="module" src="/studio/run.js"></script>
+</body>
+</html>

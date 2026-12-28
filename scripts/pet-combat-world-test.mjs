@@ -1,0 +1,36 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const ctx=new Proxy({}, {get(o,k){return k==='measureText'?s=>({width:String(s).length*6}):k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):k in o?o[k]:()=>{};},set(o,k,v){o[k]=v;return true;}});
+const canvas=()=>({width:450,height:800,getContext:()=>ctx,toDataURL:()=> 'data:image/png;base64,',parentElement:{getBoundingClientRect:()=>({width:420,height:800})}});
+const storage=new Map(),env=vm.createContext({console,Math,Date,JSON,Number,Array,Map,Set,window:{devicePixelRatio:1},document:{createElement:()=>canvas()},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},Image:class {},setTimeout,clearTimeout});
+const cache=new Map();function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file});cache.set(file,m);return m;}
+const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s)));await entry.evaluate();
+const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace,S=ns('state'),D=ns('cultivationDepth'),M=ns('petMotion'),C=ns('petCombat');
+const p=S.createDefaultProfile({name:'Pet combat test'});p.realmIdx=10;p.jade=20000;assert(D.selectPet(p,'jadeFox').ok);
+const w=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:p,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
+w.startDungeon('normal');const enemy=w.enemies[0],stats=S.computeStats(p);
+w.enemies=[enemy];w.player.invuln=100;w.autoHunt=false;w.targetEnemyId=null;enemy.atkCd=100;
+w.update(.05);
+const q=M.petPose(w);assert(q,'Linh sủng phải có vị trí hợp lệ trong bí cảnh');
+Object.assign(enemy,{x:q.x-1,y:q.y,homeX:q.x-1,homeY:q.y,hp:stats.atk*100,maxHp:stats.atk*100,atk:Math.max(100,stats.maxHp*.18),def:0,atkCd:0,cast:null});
+w.targetEnemyId=enemy.id;
+w.update(.05);
+assert(enemy.cast,'Quái phải thực sự tụ lực tấn công');
+assert(Math.hypot(enemy.cast.x-q.x,enemy.cast.y-q.y)<5,'Quái chọn linh sủng ở gần hơn chủ');
+const hp0=enemy.hp,combo0=w.combo,pet=p.depth.pets.jadeFox;
+for(let i=0;i<35;i++)w.update(.05);
+assert(enemy.hp<hp0,'Đòn linh sủng phải trừ máu quái thật');assert.equal(w.combo,combo0,'Không cộng combo của chủ');
+assert(pet.hpRatio<1&&pet.hpRatio>0,'Đòn quái phải trừ máu linh sủng thật');
+const pose=C.petThreatTarget(w);assert(pose);
+enemy.atk=stats.maxHp*100;enemy.cast={x:pose.x,y:pose.y,total:.05,left:.01,radius:50,power:1};
+w.update(.05);
+assert.equal(pet.hpRatio,0);assert(pet.reviveAt>Date.now()+28000);assert.equal(M.petPose(w),null);
+assert.equal(S.loadProfile().depth.pets.jadeFox.reviveAt,pet.reviveAt,'Tử trận phải lưu thật');
+w.render();w.update(.05);assert.equal(M.petPose(w),null);
+// Tiến đồng hồ lưu qua mốc hồi sinh, không ngủ 30 giây trong kiểm thử.
+pet.reviveAt=Date.now()-10;enemy.atkCd=100;enemy.cast=null;enemy.atk=0;w.update(.05);
+assert.equal(pet.hpRatio,1);assert.equal(pet.reviveAt,0);assert(M.petPose(w));w.render();
+assert.equal(S.loadProfile().depth.pets.jadeFox.reviveAt,0);
+console.log('PASS: GameWorld thực tế — quái chọn linh sủng, kỹ năng trừ máu, quái giết linh sủng, lưu trạng thái và hồi sinh, render.');

@@ -1,5 +1,6 @@
 // Lightweight 60 FPS Canvas 2D weapon evolution VFX module (zero external dependencies).
 // Only renders when weaponLevel >= 6. Supports both single-call and back/front layered rendering.
+export { FIST_VFX_ASSET_SPEC, createFistSkillVfx, drawFistSkillVfx, initFistVfxSprites } from './fistVfx.js';
 const TAU = Math.PI * 2;
 
 export const WEAPON_ELEMENT_PALETTES = Object.freeze({

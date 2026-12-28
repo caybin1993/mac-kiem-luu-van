@@ -208,9 +208,7 @@ service cloud.firestore {
     }
     match /giftcodes/{code} {
       allow get: if signed();
-      allow list, create, delete: if isAdmin();
-      allow update: if isAdmin() || (signed()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount', 'usedBy']));
+      allow list, create, update, delete: if isAdmin();
     }
     match /tickets/{ticketId} {
       allow create: if signed() && request.resource.data.uid == uid();

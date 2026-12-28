@@ -13,6 +13,15 @@ const seeds=[
  ['tho','Huyền Vũ Trấn Giáp','#d6ac76',{defPct:.05},{hpPct:.065},{defPct:.09}],
  ['di','Hỗn Nguyên Tiên Bảo','#d6a8ff',{atkPct:.035},{hpPct:.05},{defPct:.05,skillDmgAdd:.05}]
 ];
+export const ELEMENT_LABELS={kim:'Hệ Kim',moc:'Hệ Mộc',thuy:'Hệ Thủy',hoa:'Hệ Hỏa',tho:'Hệ Thổ',di:'Hệ Hỗn Nguyên'};
+export const STANDARD_ELEMENT_SETS=Object.fromEntries(seeds.map(([id,name,color,bonus2,bonus4,bonus6])=>[id,{id,name,elementLabel:ELEMENT_LABELS[id]||id,color,element:id,bonus2,bonus4,bonus6}]));
+const FIVE_ELEMENTS=['kim','moc','thuy','hoa','tho'];
+export function pickStandardSetId(rarityIdx,boss=false,rng=Math.random){
+ if(rarityIdx<1)return '';
+ if(rarityIdx===1&&!boss&&rng()>=0.45)return '';
+ if(rarityIdx>=3&&(boss||rng()<0.14))return 'di';
+ return FIVE_ELEMENTS[Math.floor(rng()*FIVE_ELEMENTS.length)];
+}
 export function defaultEquipmentRules(){
  const sets=Object.fromEntries(seeds.map(([id,name,color,bonus2,bonus4,bonus6])=>[id,{id,name,color,element:id,bonus2,bonus4,bonus6}]));
  const items={};
@@ -52,5 +61,5 @@ export function validateEquipmentRules(c,{maps=null,monsters=null,assets=null}={
  if(sum>100.00001)err('','Tổng tỷ lệ mẫu không được quá 100% (mỗi lượt rơi trang bị tối đa 1 mẫu).');
  return errors;
 }
-export function equipmentSetInfo(item,rules){return item?.setId&&rules?.sets?.[item.setId]||null;}
+export function equipmentSetInfo(item,rules){return item?.setId&&(rules?.sets?.[item.setId]||STANDARD_ELEMENT_SETS[item.setId])||null;}
 export function equipmentRequirement(item){return item?.minRealm??0;}

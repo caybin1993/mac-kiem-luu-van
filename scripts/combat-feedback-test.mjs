@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {comboFeedback,syncComboFeedback,powerFeedback,createPowerGainPresenter,positionPowerGain} from '../src/combatFeedbackUI.js';
+import {drawPowerGainAura} from '../src/combatFeedbackVfx.js';
+const makeElement=()=>{
+ const children=new Map(),classes=new Set(['hidden']),attrs={};
+ return {dataset:{},style:{},textContent:'',attrs,classes,hidden:false,
+  classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);},add(k){classes.add(k);},remove(k){classes.delete(k);}},
+  querySelector(k){if(!children.has(k))children.set(k,makeElement());return children.get(k);},
+  setAttribute(k,v){attrs[k]=v;}};
+};
+const combo=makeElement();
+assert.equal(comboFeedback(3,3).bonus,'+7,5% sát thương');
+assert.equal(comboFeedback(6,4).empowered,true);
+assert.equal(comboFeedback(99,3).bonus,'+25% sát thương');
+assert.equal(comboFeedback(99,3).tier,'peak');
+assert.equal(comboFeedback(3,-1).visible,false);
+assert.equal(comboFeedback(1,3.5).visible,false);
+syncComboFeedback(combo,3,3.5);
+assert(!combo.classes.has('hidden'));
+assert.equal(combo.querySelector('#combo-count').textContent,'3');
+assert.equal(combo.querySelector('#combo-fill').style.transform,'scaleX(1)');
+const pulse=combo.dataset.pulse;syncComboFeedback(combo,3,1.75);
+assert.equal(combo.dataset.pulse,pulse,'Không phát lại animation mỗi frame');
+assert.equal(combo.querySelector('#combo-fill').style.transform,'scaleX(0.5)');
+syncComboFeedback(combo,6,3.5);assert.notEqual(combo.dataset.pulse,pulse);
+assert.equal(combo.dataset.tier,'surge');assert(!combo.querySelector('#combo-empowered').hidden);
+syncComboFeedback(combo,0,0);assert(combo.classes.has('hidden'));
+syncComboFeedback(combo,2,3.5);assert(combo.querySelector('#combo-empowered').hidden);
+assert.equal(powerFeedback({from:20,to:10,delta:-10}),null);
+const pos={style:{setProperty(k,v){this[k]=v;}},closest:()=>({clientHeight:800,getBoundingClientRect:()=>({top:120,height:800}),querySelector:()=>({getBoundingClientRect:()=>({bottom:300})}),closest:()=>({dataset:{display:'wide'}})})};
+positionPowerGain(pos);assert.equal(pos.style['--power-gain-top'],'188px');
+const toast=makeElement(),pending=new Map();let id=0;
+const presenter=createPowerGainPresenter(toast,{schedule(fn,ms){assert.equal(ms,2300);pending.set(++id,fn);return id;},cancel(i){pending.delete(i);}});
+assert(presenter.show({from:1390400,to:1424980,delta:34580}));
+assert(!toast.classes.has('hidden'));
+assert.equal(toast.querySelector('[data-power-gain]').textContent,'+34.580');
+assert(toast.attrs['aria-label'].includes('1.424.980'));
+assert.equal(toast.querySelector('[data-power-to]').textContent,'1.42M');
+const a=toast.dataset.pulse;
+presenter.show({from:2000,to:3000,delta:1000});
+assert.notEqual(toast.dataset.pulse,a);assert.equal(pending.size,1);
+pending.get(id)();assert(toast.classes.has('hidden'));pending.delete(id);
+presenter.show({from:3000,to:4000,delta:1000});presenter.clear();assert(toast.classes.has('hidden'));assert.equal(pending.size,0);
+const shapes=[];const ctx=new Proxy({}, {get(o,k){if(k==='createRadialGradient')return ()=>({addColorStop(){}});if(k in o)return o[k];return (...args)=>{for(const v of args)if(typeof v==='number')assert(Number.isFinite(v));shapes.push(k);};},set(o,k,v){o[k]=v;return true;}});
+for(const life of [1.35,1,.5,.1,0])drawPowerGainAura(ctx,{life,maxLife:1.35},{x:250,y:200});
+assert(shapes.includes('ellipse')&&shapes.includes('fillRect'));
+const html=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('styles/combat-feedback.css','utf8');
+for(const k of ['combo-count','combo-bonus','combo-empowered','combo-fill','power-gain-toast'])assert.equal((html.match(new RegExp('id="'+k+'"','g'))||[]).length,1);
+assert(html.includes('styles/combat-feedback.css'));assert(css.includes('prefers-reduced-motion'));
+console.log('PASS: combo đúng tỷ lệ/thời gian, mốc tuyệt kỹ, animation chỉ khi đổi, toast tăng LC thật, thay sự kiện/ẩn, Canvas linh quang và markup.');

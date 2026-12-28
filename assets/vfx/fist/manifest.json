@@ -1,0 +1,12 @@
+﻿{
+    "sprites":  {
+                    "fist_spirit":  "fist_spirit.png",
+                    "rubble_shards":  "rubble_shards.png",
+                    "golden_bell":  "golden_bell.png",
+                    "palm_seal":  "palm_seal.png",
+                    "earth_cracks":  "earth_cracks.png",
+                    "earth_rune":  "earth_rune.png"
+                },
+    "basePath":  "assets/vfx/fist/",
+    "version":  2
+}

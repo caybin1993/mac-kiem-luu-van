@@ -9,7 +9,7 @@ const preview=source
   .replace('<title>Vạn Binh Vấn Đạo · Màn Dọc</title>','<title>Xem trước HUD · Không lưu hồ sơ</title>')
   .replace('id="title-screen" class="overlay-screen active"','id="title-screen" class="overlay-screen hidden"')
   .replace('id="game-screen" class="game-viewport hidden"','id="game-screen" class="game-viewport"')
-  .replace('<script type="module" src="src/main.js"></script>','<script type="module" src="scripts/hud-preview.js"></script>');
+  .replace(/<script type="module" src="src\/main\.js(?:\?[^\"]*)?"><\/script>/,'<script type="module" src="scripts/hud-preview.js"></script>');
 if(preview.includes('src/main.js')||!preview.includes('scripts/hud-preview.js'))throw new Error('Preview must not run gameplay.');
 fs.writeFileSync(path.join(root,'hud-preview.html'),preview,'utf8');
 console.log('hud-preview.html generated (storage-free).');

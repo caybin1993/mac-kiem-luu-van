@@ -1,6 +1,7 @@
 /* Original effects for the 13 weapon schools. Rendering only: the existing combat rules remain authoritative. */
 import { drawGrandSkillVfx } from './grandSkillVfx.js';
 import { drawMythicVfx, drawMythicImpacts } from './mythicVfx.js';
+import { drawCelestialVfx } from './celestialVfx.js';
 import { drawRealisticFlame, drawRealisticIceCrystal, drawRealisticFlameBurst, drawRealisticIceBurst, drawRealisticLightning, drawRealisticSwordQi, drawRealisticBloodSlash, drawRealisticWindVortex, drawRealisticSpiritBurst, drawRealisticInkSeal } from './elementalVfxArt.js';
 const TAU=Math.PI*2;
 const STYLE={
@@ -85,13 +86,13 @@ function sparkField(g,fx,x,y,r,t,count=18){
     else ellipse(g,xx,yy,s,s*.65,(i%3?st.color:st.edge),f*(.3+hash(i,3)*.65));
   }
 }
-export function makeSkillVfx({weapon,skill,slot=0,sourceX,sourceY,x,y,angle=0,points=[],seed=1,advanced=false}){
+export function makeSkillVfx({weapon,skill,slot=0,sourceX,sourceY,x,y,angle=0,facing=1,points=[],seed=1,advanced=false}){
   const style=STYLE[weapon]||STYLE.sword;
   const form=advanced?skill.form:skill.type;
   const big=slot>=3;
   const duration=skill.legend?[2.15,2.45,2.8,3.3][skill.legend-1]:big?1.47+Math.max(0,slot-3)*.16:form==='heal'?1.15:form==='proj'?.78:.92+slot*.07;
   return {type:advanced?'advancedSkill':'signatureSkill',weapon,skillId:skill.id,slot,legend:skill.legend||0,form,sourceX,sourceY,x,y,angle,
-    radius:skill.radius||110,width:skill.width||42,style,points,seed,life:duration,maxLife:duration};
+    radius:skill.radius||110,width:skill.width||42,style,points,seed,facing,life:duration,maxLife:duration};
 }
 export function enqueueSkillVfx(world,fx){
   // At most ten simultaneous full effects. This preserves auto-hunt frame rate on low-end devices.
@@ -118,7 +119,7 @@ export function skillVfxForCast(world,weapon,skill,slot,target,angle,aimed=null)
   const useSelf=skill.type==='heal'||(skill.type==='aoe'&&slot!==3&&!aimed);
   // A manually placed legacy slash strikes at the point shown by the reticle.
   const remoteSlash=aimed&&skill.type==='cone';
-  return makeSkillVfx({weapon:weapon.id,skill,slot,sourceX:remoteSlash?tx-Math.cos(angle)*Math.min(45,skill.radius*.45):sx,sourceY:remoteSlash?ty-Math.sin(angle)*Math.min(45,skill.radius*.45):sy,x:useSelf?sx:tx,y:useSelf?sy:ty,angle,seed:Math.floor(world.time*911)+slot*83+17});
+  return makeSkillVfx({weapon:weapon.id,skill,slot,sourceX:remoteSlash?tx-Math.cos(angle)*Math.min(45,skill.radius*.45):sx,sourceY:remoteSlash?ty-Math.sin(angle)*Math.min(45,skill.radius*.45):sy,x:useSelf?sx:tx,y:useSelf?sy:ty,angle,facing:world.player.facing,seed:Math.floor(world.time*911)+slot*83+17});
 }
 function sigil(g,fx,t){
   const {style:s,form,slot}=fx;
@@ -273,7 +274,7 @@ function guard(g,fx,t){
 export function drawSkillVfx(g,fx,layer='front'){
   if(!fx.style)return;const t=clamp(1-fx.life/fx.maxLife),f=fade(t);if(f<.01)return;
   g.save();g.lineCap='round';g.lineJoin='round';
-  if(layer==='ground'){drawGrandSkillVfx(g,fx,t,'ground');if(fx.legend)legendGround(g,fx,t);else sigil(g,fx,t);g.restore();return;}
+  if(layer==='ground'){drawGrandSkillVfx(g,fx,t,'ground');if(fx.legend)legendGround(g,fx,t);else sigil(g,fx,t);drawCelestialVfx(g,fx,t,'ground');g.restore();return;}
   // Restrained additive light on the bright spell layer; no full-screen flashing.
   g.globalCompositeOperation='lighter';
   const s=fx.style;
@@ -285,7 +286,7 @@ export function drawSkillVfx(g,fx,layer='front'){
     if(t>.35&&t<.93)sparkField(g,fx,fx.x,fx.y,fx.radius*.86,(t-.35)/.58,fx.legend===4?28:16);
     if(fx.form==='chain'&&t<.65)chain(g,fx,t);
     if(fx.legend===3)arc(g,fx.x,fx.y-22,fx.radius*.63,fx.radius*.46,Math.PI,TAU,s.color,2.6,f*.58);
-    drawMythicImpacts(g,fx,t);drawMythicVfx(g,fx,t);g.restore();return;
+    drawMythicImpacts(g,fx,t);const spiritHandled=drawMythicVfx(g,fx,t);drawCelestialVfx(g,fx,t,'front',spiritHandled);g.restore();return;
   }
   if(fx.form==='proj'||fx.form==='line'){beam(g,fx,t);if(t>.32){radial(g,fx.x,fx.y-8,35,s.color,f*.24);sparkField(g,fx,fx.x,fx.y-8,50,t,11);}}
   else if(fx.form==='cone'||fx.form==='fan'){slash(g,fx,t);sparkField(g,fx,fx.x,fx.y-8,Math.min(fx.radius,115),t,12);}
@@ -295,7 +296,8 @@ export function drawSkillVfx(g,fx,layer='front'){
   else {field(g,fx,t);}
   // A small crystalline opening flash near the caster, fading before the main animation.
   if(t<.33){const p=t/.33;radial(g,fx.sourceX,fx.sourceY-18,35+28*p,s.color,(1-p)*.3);spark(g,fx.sourceX,fx.sourceY-18,9*(1-p),s.edge,(1-p)*.8);}
-  drawMythicVfx(g,fx,t);
+  const spiritHandled=drawMythicVfx(g,fx,t);
+  drawCelestialVfx(g,fx,t,'front',spiritHandled);
   g.restore();
 }
 export function drawStyledProjectile(g,pr){

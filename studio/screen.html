@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <base href="/">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mặc Kiếm Studio · Chỉnh màn hình game</title>
+  <link rel="stylesheet" href="/studio/world.css">
+  <link rel="stylesheet" href="/studio/combat.css">
+  <link rel="stylesheet" href="/studio/shared.css">
+  <link rel="stylesheet" href="/studio/screen.css">
+  <link rel="stylesheet" href="/styles/pixel-frames.css?v=20261227e">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/studio/"><span class="seal">墨</span><span>MẶC KIẾM <b>STUDIO</b><small>Biên tập màn hình &amp; HUD 9:16</small></span></a>
+    <div id="save-state" class="project-state">Đang tải…</div>
+    <nav class="actions">
+      <button id="undo" title="Ctrl+Z">↶ Hoàn tác</button>
+      <button id="redo" title="Ctrl+Y">↷ Làm lại</button>
+      <button id="validate">Kiểm tra</button>
+      <button id="save" class="filled">Lưu bản nháp</button>
+      <a class="button primary" href="/studio/preview.html?content=1" target="_blank">▶ Chạy thử</a>
+      <button id="publish">Xuất bản local</button>
+      <button id="more" title="Thêm thao tác">⋯</button>
+      <input type="file" id="json-file" accept=".json" hidden>
+    </nav>
+  </header>
+
+  <nav class="studio-nav">
+    <a href="/studio/">Tổng quan</a>
+    <a href="/studio/index.html">Bản đồ</a>
+    <a href="/studio/combat.html?view=monster">Yêu quái</a>
+    <a href="/studio/combat.html?view=animation">Hoạt ảnh</a>
+    <a href="/studio/combat.html?view=skill">Kỹ năng</a>
+    <a href="/studio/content.html">Nội dung &amp; kinh tế</a>
+    <a class="active" href="/studio/screen.html">Màn hình game</a>
+    <a href="/studio/slicer.html">Cắt Atlas</a>
+    <a href="/studio/lab.html">Phòng kiểm thử</a>
+  <a href="/studio/elements.html">Ngũ Hành &amp; Linh Căn</a></nav>
+
+  <div class="screen-workspace">
+    <aside class="screen-sidebar">
+      <div class="section-title">
+        <h2>Khung giao diện</h2>
+      </div>
+      <div class="mode-switch" id="mode-switch">
+        <button type="button" data-mode="hud" class="active">⚔ Màn hình chơi</button>
+        <button type="button" data-mode="title">✦ Đăng nhập</button>
+      </div>
+      <p class="compact" id="sidebar-hint">Bấm chọn hoặc kéo thả trực tiếp từng cụm HUD trên khung điện thoại 9:16 để bố trí lại.</p>
+      <div id="block-list" class="block-list"></div>
+      <div class="sidebar-tools">
+        <label class="check"><input id="snap-grid" type="checkbox" checked> Bắt lưới 8px khi kéo</label>
+        <button id="reset-layout" type="button" class="small">↺ Đặt lại toàn bộ vị trí</button>
+      </div>
+    </aside>
+
+    <main class="screen-center">
+      <div class="screen-toolbar">
+        <div>
+          <div class="crumb" id="stage-crumb">MÀN HÌNH CHƠI · DỌC 9:16</div>
+          <h1 id="stage-title">Bố cục HUD &amp; điều khiển</h1>
+        </div>
+        <div class="inline-form">
+          <span id="drag-readout" class="drag-readout">Đang chọn: Chưa chọn khung</span>
+          <a class="button small" href="/?admin=1&amp;studio=released" target="_blank">↗ Xem bản xuất bản</a>
+        </div>
+      </div>
+
+      <div class="phone-stage-wrap">
+        <div id="phone-frame" class="phone-frame" aria-label="Khung xem trước màn hình game 9:16">
+          <div id="hud-preview" class="hud-preview"></div>
+          <div id="title-preview" class="title-preview" hidden></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="screen-inspector">
+      <div class="section-title">
+        <h2>Thuộc tính</h2>
+        <button id="reset-all" type="button" class="small danger">Mặc định</button>
+      </div>
+      <div id="props" class="inspector"></div>
+    </aside>
+  </div>
+
+  <footer class="status">
+    <span><i class="local-dot"></i> Lưu trong bản nháp Studio · Áp dụng khi Chạy thử &amp; Game test local</span>
+    <span id="info">Kéo thả để dời vị trí cụm HUD</span>
+    <a href="/studio/preview.html?content=1" target="_blank">Phòng chạy thử</a>
+  </footer>
+
+  <div id="toast" role="status"></div>
+  <dialog id="dialog"><form method="dialog"><div class="dialog-heading"><h2 id="dialog-title"></h2><button value="cancel">×</button></div><div id="dialog-body"></div><div class="dialog-actions"><button value="cancel">Đóng</button></div></form></dialog>
+  <input type="file" id="asset-file" accept="image/png,image/webp" hidden>
+  <script type="module" src="/studio/screen.js"></script>
+</body>
+</html>

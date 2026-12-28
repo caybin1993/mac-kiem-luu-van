@@ -1,6 +1,5 @@
 @echo off
-cd /d "%~dp0"
-echo === Cap nhat mac-kiem-luu-van.web.app (Hosting + Firestore Rules + RTDB Rules) ===
-call npx --yes firebase-tools login
-call npx --yes firebase-tools deploy --only hosting,firestore:rules,database
+echo Deployment disabled for the isolated MKLV 5 development project.
+echo Do not deploy to the legacy Firebase project.
 pause
+exit /b 1

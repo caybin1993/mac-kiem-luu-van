@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi"><head><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Xem thử linh sủng</title>
+<link rel="stylesheet" href="styles/theme.css"><link rel="stylesheet" href="styles/hud-classic.css"><link rel="stylesheet" href="styles/hud-ornate.css"><link rel="stylesheet" href="styles/pet-art.css">
+<style>
+html,body{margin:0;background:#101918;color:#e1dabe;overflow:auto;height:auto}
+main{box-sizing:border-box;width:min(100%,420px);margin:0 auto;padding:12px}
+h1{font-size:16px;color:#e9d19a;margin:0 0 6px}
+.preview-note{font-size:11px;color:#acb8ad;margin:0 0 12px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#3a4a39;border-radius:3px;margin-bottom:12px}
+.preview-controls{display:flex;gap:6px;justify-content:center;margin:0 0 12px;flex-wrap:wrap}
+.preview-controls button{padding:5px 9px;border:1px solid #8b7850;color:#eee1b7;background:#26382e;border-radius:3px;font:inherit;font-size:12px}
+.preview-controls button[aria-pressed="true"]{color:#9be6bd;border-color:#75b48a}
+#pet-preview{padding:5px;background:#182523}
+</style></head>
+<body><main><h1>Linh sủng — xem hoạt ảnh</h1><p class="preview-note">Mô phỏng đúng bộ điều khiển linh sủng; không đọc, ghi hoặc thay đổi hồ sơ game.</p>
+<div class="preview-controls"><button data-id="jadeFox" aria-pressed="true">Thanh Linh Hồ</button><button data-id="frostCrane" aria-pressed="false">Hàn Nguyệt Hạc</button><button data-id="emberKirin" aria-pressed="false">Xích Ngọc Kỳ Lân</button></div>
+<canvas id="field" width="300" height="244" aria-label="Linh sủng chạy quanh dấu vàng đại diện chủ nhân"></canvas>
+<div class="preview-controls"><button data-mode="idle" aria-pressed="true">Tự đi quanh</button><button data-mode="walk" aria-pressed="false">Theo chủ</button><button data-mode="attack" aria-pressed="false">Thi triển</button></div>
+<canvas id="directions" width="300" height="100" aria-label="Bốn hướng: trái, phải, lên, xuống"></canvas>
+<div id="pet-preview"></div></main>
+<script type="module">
+import {PETS,drawPet} from '/src/cultivationDepth.js';
+import {renderDepthPanel} from '/src/cultivationDepthUI.js';
+import {updatePetMotion,petPose} from '/src/petMotion.js';
+import {CollisionField,WALK} from '/src/collision.js';
+const p={realmIdx:10,depth:{activePet:'jadeFox',pets:{jadeFox:{level:3,xp:14},frostCrane:{level:1,xp:0}}}};
+const body={innerHTML:'',querySelectorAll:()=>[]};
+renderDepthPanel(body,p,'pets',{},()=>{},()=>{});
+const panel=document.querySelector('#pet-preview');
+panel.innerHTML=body.innerHTML;
+panel.querySelectorAll('button').forEach(b=>{b.disabled=true;b.title='Chỉ xem trước; thao tác trong game thật.';});
+const canvas=document.querySelector('#field'),ctx=canvas.getContext('2d'),angles=document.querySelector('#directions'),g=angles.getContext('2d');
+// Bản đồ thử rộng hơn canvas một chút để dùng cùng CollisionField thật, có vật cản giả lập.
+const zone={id:'pet-preview',w:400,h:280,spawn:{x:200,y:140},safe:false};
+const obstacles=[{x1:113,y1:165,x2:132,y2:189},{x:264,y:101,r:13}];
+const field=new CollisionField(zone,obstacles,WALK);
+let mode='idle',petId='jadeFox',previous=0,elapsed=0;
+const world={profile:{depth:{activePet:petId}},zone,player:{x:200,y:140,facing:1,isMoving:false},time:0,terrainField:()=>field};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;elapsed=0;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{petId=b.dataset.id;world.profile.depth.activePet=petId;document.querySelectorAll('[data-id]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+function loop(ms){
+ const dt=previous?Math.min(.05,(ms-previous)/1000):1/60;previous=ms;elapsed+=dt;world.time+=dt;
+ if(mode==='walk'){
+  const t=elapsed*1.1,tx=200+Math.sin(t)*37,ty=140+Math.sin(t*.75)*26;
+  const pos=field.move(world.player,(tx-world.player.x)*Math.min(1,dt*5),(ty-world.player.y)*Math.min(1,dt*5));
+  world.player.isMoving=Math.hypot(pos.x-world.player.x,pos.y-world.player.y)>dt*8;
+  if(Math.abs(pos.x-world.player.x)>.1)world.player.facing=pos.x>world.player.x?1:-1;
+  world.player.x=pos.x;world.player.y=pos.y;
+ }else world.player.isMoving=false;
+ world._petCd=mode==='attack'&&elapsed%1.2<.3?2.8:0;
+ updatePetMotion(world,dt);
+ ctx.fillStyle='#4c6149';ctx.fillRect(0,0,canvas.width,canvas.height);
+ for(let i=0;i<116;i++){const x=(i*53)%canvas.width,y=(i*79)%canvas.height;ctx.fillStyle=i%2?'#576b4e':'#41543e';ctx.fillRect(x,y,3,1);}
+ ctx.save();ctx.translate(-50,0);
+ ctx.fillStyle='#3b493a';ctx.fillRect(113,165,19,24);ctx.fillStyle='#8d9880';ctx.fillRect(115,164,15,17);ctx.fillStyle='#34473a';ctx.beginPath();ctx.arc(264,101,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#66825a';ctx.beginPath();ctx.arc(264,96,10,0,Math.PI*2);ctx.fill();
+ const pose=petPose(world);
+ if(pose&&pose.y<world.player.y)drawPet(ctx,world,pose);
+ // Dấu vàng mô phỏng chủ nhân, không phải nhân vật chơi thật.
+ ctx.fillStyle='#192a25';ctx.beginPath();ctx.ellipse(world.player.x,world.player.y,10,7,0,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#ebd59a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(world.player.x,world.player.y-2,9,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle='#ebd59a';ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillText('Chủ nhân',world.player.x,world.player.y+16);
+ if(pose&&pose.y>=world.player.y)drawPet(ctx,world,pose);
+ ctx.restore();
+ g.fillStyle='#243a32';g.fillRect(0,0,angles.width,angles.height);
+ ['left','right','up','down'].forEach((direction,i)=>{
+   const pose={x:37+i*75,y:76,direction,moving:true,phase:elapsed*6.8};
+   drawPet(g,{profile:{depth:{activePet:petId}},player:{},time:world.time},pose);
+   g.fillStyle='#d7d8ad';g.font='10px sans-serif';g.textAlign='center';g.fillText(['Trái','Phải','Lên','Xuống'][i],pose.x,92);
+ });
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+const width=Number(new URLSearchParams(location.search).get('w'));
+if(width>=280&&width<=600)document.querySelector('main').style.width=width+'px';
+</script></body></html>

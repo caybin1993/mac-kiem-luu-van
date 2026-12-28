@@ -225,10 +225,10 @@ function frameFor(kind,index,style){
 export function drawMythicSprite(g,kind,x,y,angle,size,phase,style,opacity){
  const f=frameFor(kind,mythicFrameIndex(phase),style);if(!f)return false;
  const width=(kind==='dragon'?271:244)*size,height=width*f.image.height/f.image.width;
- let direction=Math.atan2(Math.sin(angle),Math.cos(angle));const flip=direction>Math.PI/2||direction<-Math.PI/2;
- if(flip)direction+=direction>0?-Math.PI:Math.PI;
+ // Side-view artwork is never rotated to follow a vertical or diagonal trajectory.
+ const flip=Math.cos(angle)<0;
  g.save();g.globalAlpha=Math.max(0,Math.min(1,opacity));g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
- g.translate(x,y);g.rotate(direction);if(flip)g.scale(-1,1);
+ g.translate(x,y);if(flip)g.scale(-1,1);
  // A soft halo underneath the illustrated body, never replacing the image details.
  const gx=-width*.43,gr=g.createRadialGradient(gx,0,0,gx,0,width*.61);gr.addColorStop(0,style.light+'32');gr.addColorStop(1,style.light+'00');
  g.fillStyle=gr;g.fillRect(gx-width*.65,-width*.65,width*1.3,width*1.3);

@@ -1,3 +1,4 @@
+import { selectPlayerAction } from './playerActions.js';
 // Procedural + Gemini Pixel-Art Sprite & Scene Renderer
 import { gameAssets } from './assets.js';
 import { getArchetypeSprite, tryGetCustomMonsterImage } from './archetypeSprites.js';
@@ -249,7 +250,8 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     const isUp = !isDefeated && dirMode === 'up';
     const useDownSprite = isDown && Boolean(sidePack.idleDown);
     const useUpSprite = isUp && Boolean(sidePack.idleUp);
-    const flipX = (useDownSprite || useUpSprite) ? 1 : (facing < 0 ? -1 : 1);
+    const action=selectPlayerAction(sidePack.actions,{defeatProgress,hitFlash,attacking,meditating,walkPhase,facing});
+    const flipX = action?.flip ?? ((useDownSprite || useUpSprite) ? 1 : (facing < 0 ? -1 : 1));
     const activeMount = isDefeated ? null : mountId;
     const activeWing = isDefeated ? null : wingId;
 
@@ -258,7 +260,10 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     let soulLiftY = 0;
     let frameAlpha = alpha;
 
-    if (isDefeated) {
+    if (action) {
+      spriteImg=action.frame;
+      frameAlpha=alpha*action.opacity;
+    } else if (isDefeated) {
       if (defeatProgress >= 0.56) {
         spriteImg = sidePack.defeat[5];
         const soulT = Math.min(1, (defeatProgress - 0.56) / 0.44);
@@ -283,14 +288,14 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
       spriteImg = seq[idx];
     }
 
-    const hTarget = isDefeated ? 39 * scale : 33 * scale;
+    const hTarget = (action?.size || (isDefeated ? 39 : 33)) * scale;
     const wTarget = hTarget * (spriteImg.width / spriteImg.height);
     const mountDir = useUpSprite ? 'up' : (useDownSprite ? 'down' : (flipX < 0 ? 'left' : 'right'));
     const mountMetrics = activeMount ? getMountMetrics(activeMount, mountDir, walkPhase, isMoving) : null;
     const bob = isDefeated
       ? 0
       : meditating
-        ? Math.sin(walkPhase * 0.5) * 2.5
+        ? Math.sin(walkPhase * 0.5) * (action?.pose==='meditate'?0.65:2.5)
         : mountMetrics
           ? mountMetrics.bob
           : isMoving
@@ -316,7 +321,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
         ctx.fill();
       }
 
-      if (!isDefeated) {
+      if (!isDefeated && !meditating) {
         const wColor = (WEAPONS[weapon] && WEAPONS[weapon].color) || '#7ef9ff';
         ctx.save();
         ctx.translate(0, activeMount ? 20 : 13);
@@ -343,6 +348,11 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
         ctx.beginPath();
         ctx.ellipse(0, 12, 23, 9, 0, 0, Math.PI * 2);
         ctx.stroke();
+        if(action?.pose==='meditate'){
+          ctx.save(); ctx.fillStyle=WEAPONS[weapon]?.color||'#85f1dc';
+          for(let i=0;i<6;i++){const a=walkPhase*.4+i*Math.PI/3; const lift=(walkPhase*2+i*7)%22;ctx.globalAlpha=.3+.25*Math.sin(a);ctx.fillRect(Math.round(Math.cos(a)*22),Math.round(11+Math.sin(a)*7-lift),2,2);}
+          ctx.restore();
+        }
       }
 
       if (activeWing) {

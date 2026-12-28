@@ -1,5 +1,5 @@
 import {formatNumber} from './progressionFeedback.js';
-import {invokeOnlineGame,invokeMarket} from './firebaseService.js?v=20261227a';
+import {invokeOnlineGame,invokeMarket} from './firebaseService.js?v=20261227guest1';
 import {WEAPONS} from './data.js';
 
 const MARKET_MATERIALS=[
@@ -65,6 +65,7 @@ export function renderOnlineHub({world,bodyEl,titleEl,onRefreshHud}){
     onRefreshHud?.();
    }else{
     state=await invokeOnlineGame(world.profile,action,args);
+    world.refreshPartyHud?.(state);
    }
   }catch(e){error=e?.message||'Máy chủ chưa sẵn sàng.';}
   finally{busy=false;if(mounted())render();}
