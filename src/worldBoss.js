@@ -1,7 +1,7 @@
 // Hệ thống Boss Thế Giới (mở 12:00 & 20:00 mỗi ngày, kéo dài 30 phút)
 // Hỗ trợ công tắc mở thử nghiệm từ trang Admin (server_config/runtime.bossTestOpen)
 // và tự động phát thưởng theo Top Sát Thương về Hòm Thư.
-import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js';
+import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js?v=20261228fb2';
 import { computeStats } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 

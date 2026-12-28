@@ -9,11 +9,11 @@ import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, changeAccountPassword, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile, invokeOnlineGame } from './firebaseService.js?v=20261228fb1';
-import { isRtdbConfigured, enterLocalOfflineMode, enterGuestOfflineMode, isLocalOfflineMode } from './firebaseConfig.js?v=20261228fb1';
+import { registerAccount, loginAccount, changeAccountPassword, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile, invokeOnlineGame } from './firebaseService.js?v=20261228fb2';
+import { isRtdbConfigured, enterLocalOfflineMode, enterGuestOfflineMode, isLocalOfflineMode } from './firebaseConfig.js?v=20261228fb2';
 import { withConnectionTimeout, CLOUD_PRESENCE_MS, CLOUD_AUTOSAVE_MS, CLOUD_HUD_POLL_MS } from './connectionGuard.js?v=20261227a';
-import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
-import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
+import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js?v=20261228fb2';
+import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js?v=20261228fb2';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20261226p';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
@@ -29,7 +29,7 @@ import { openPlayerContextMenu, renderPartyHud } from './social.js?v=20261228par
 import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js?v=20261227guest1';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261228fb2';
 import { applyProject as applyStudioProject } from './studioWorldModel.js';
 import { resolveLegacySkill } from './studioCombatModel.js';
 import { balancedSkill } from './weaponBalance.js';
@@ -1183,7 +1183,7 @@ function startGame(profile,studioRun=null) {
     if(now>=nextPartyPollAt){nextPartyPollAt=now+12000;refreshPartyHud();}
     if(now>=nextCloudAt){nextCloudAt=now+CLOUD_AUTOSAVE_MS;flushCloud();}
     // 1. Khi đã bật RTDB (asia-southeast1): tách riêng đồng bộ vị trí sang Realtime Database
-    if (isAdminPanelAllowed()||isLocalOfflineMode()) {
+    if (isAdminTestMode()||isLocalOfflineMode()) {
       if (isAdminTestMode() && location.search.includes('mockPeer=1')) {
         if (!world.otherPlayers?.length) {
           world.otherPlayers = [{ uid: 'mock_nlong1211', name: 'nlong1211', realmName: '???', cp: 12450, weaponId: 'sword', x: world.player.x + 58, y: world.player.y + 8, _rx: world.player.x + 58, _ry: world.player.y + 8, eqSummary: {} }];

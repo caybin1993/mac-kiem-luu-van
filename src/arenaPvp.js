@@ -2,7 +2,7 @@
 // Hỗ trợ Tạo phòng (mã 4 ký tự), Nhập mã vào phòng, Danh sách phòng mở,
 // đánh realtime (Đánh Thường / Tuyệt Kỹ / Hộ Thể), đồng hồ 90s và phát thưởng tự động.
 // Có chế độ Mock Mode an toàn khi chưa kết nối Firebase.
-import { FIREBASE_CONFIG, isRtdbConfigured } from './firebaseConfig.js';
+import { FIREBASE_CONFIG, isRtdbConfigured } from './firebaseConfig.js?v=20261228fb2';
 import { computeStats, saveProfile } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 

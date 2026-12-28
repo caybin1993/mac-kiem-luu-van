@@ -2,7 +2,7 @@
 //   - Nhánh quái vật:  rooms/{roomId}/enemies/{enemyId}
 //   - Nhánh chia Boss: rooms/{roomId}/bossDrops/{dropId}
 // Tách riêng hoàn toàn khỏi rtdbPositions.js để gói vị trí người chơi luôn siêu nhẹ.
-import { FIREBASE_CONFIG, isRtdbConfigured } from './firebaseConfig.js';
+import { FIREBASE_CONFIG, isRtdbConfigured } from './firebaseConfig.js?v=20261228fb2';
 
 const FB_VER = '10.12.5';
 const ENEMY_SYNC_INTERVAL_MS = 120; // Throttle 120ms khi quái còn sống; gửi tức thì khi chết/hồi sinh

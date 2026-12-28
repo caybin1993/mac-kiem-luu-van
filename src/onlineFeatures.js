@@ -4,7 +4,7 @@
 //   - World Chat thời gian thực (world_chat, cooldown 5s, [Thiên Đạo], [GM], ghim tin, mute)
 //   - Phúc Lợi: Điểm danh 7 ngày & Quà Online (15 / 30 / 60 phút)
 // Tự động chạy Mock Mode mượt ở local khi chưa cấu hình/đăng nhập Firebase.
-import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js';
+import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js?v=20261228fb2';
 import { computeStats, saveProfile } from './state.js';
 import { REALMS } from './data.js';
 import { formatNumber } from './progressionFeedback.js';

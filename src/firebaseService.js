@@ -1,7 +1,7 @@
 // Firebase Auth + Firestore Cloud Save + Friends Service
 // Uses dynamic CDN ES module imports so local/offline play & Node smoke tests stay zero-dependency.
 import { sparkOnlineGame } from './sparkOnline.js';
-import { FIREBASE_CONFIG, isFirebaseConfigured, enterGuestOfflineMode, exitGuestOfflineMode } from './firebaseConfig.js?v=20261228fb1';
+import { FIREBASE_CONFIG, isFirebaseConfigured, enterGuestOfflineMode, exitGuestOfflineMode } from './firebaseConfig.js?v=20261228fb2';
 import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, listCharacterSlots, hydrateAccountRoster, isAdminTestMode, isAdminPanelAllowed } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { WEAPONS, REALMS } from './data.js';
@@ -33,7 +33,7 @@ function getOrCreateSessionId() {
 
 export async function claimActiveSession() {
   _sessionError = null;
-  if (!isFirebaseConfigured() || isAdminPanelAllowed()) return null;
+  if (!isFirebaseConfigured() || isAdminTestMode()) return null;
   const sdk = await initFirebase();
   const u = sdk?.auth?.currentUser;
   if (!sdk || !u) return null;
@@ -485,7 +485,7 @@ export async function removeFriendByUid(friendUid) {
 
 // ===== Live Online Presence (see other players in the same map!) =====
 export async function syncOnlinePresence(world) {
-  if (isAdminPanelAllowed() || !isFirebaseConfigured() || !world?.profile || !world?.zone || world.zone.instance) return false;
+  if (isAdminTestMode() || !isFirebaseConfigured() || !world?.profile || !world?.zone || world.zone.instance) return false;
   const sdk = await initFirebase();
   const u = sdk?.auth?.currentUser;
   if (!sdk || !u) return false;

@@ -3,7 +3,7 @@
 //   - RTDB chỉ gửi gói tin siêu nhẹ { x, y, dir, anim } qua nhánh rooms/{roomId}/positions/{playerId}
 //   - Firestore giữ lại dữ liệu ít thay đổi (túi đồ, trang bị, Vạn Binh Các, chỉ số, chat, đăng nhập 1 máy)
 //   - Dùng dynamic import CDN Firebase Web SDK v10.12.5 để giữ zero-dependency và tương thích smoke-test Node.
-import { FIREBASE_CONFIG, isRtdbConfigured } from './firebaseConfig.js';
+import { FIREBASE_CONFIG, isRtdbConfigured } from './firebaseConfig.js?v=20261228fb2';
 
 const FB_VER = '10.12.5';
 const SEND_INTERVAL_MS = 66; // Throttle 66ms (~15 lần/giây, đầu dải 66–100ms cho chuyển động mượt nhất)
