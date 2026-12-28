@@ -1,7 +1,9 @@
+import {renderSetBonusMarkup} from './gameplayDepth.js';
 import { GEAR_SLOTS, WEAPONS } from './data.js';
 import { getGearIconUrl, getWeaponArtUrl, getUiIconUrl } from './itemArt.js';
 import { getEnhanceVisualTier } from './enhanceSystem.js';
 import { drawCharacterSprite } from './sprites.js';
+import {equippedWeaponAppearance} from './weaponAppearance.js';
 import { getActiveWeaponLevel } from './weaponLevels.js';
 import { formatNumber, formatCompactNumber } from './progressionFeedback.js';
 
@@ -9,14 +11,14 @@ export const escapeMarkup = value => String(value ?? '').replace(/[&<>"']/g, ch 
 const number = n => formatNumber(n || 0);
 const percent = n => `${Math.round(n*1000)/10}%`;
 
-export function wardrobePanel(p,st,selectedKey,slotFilter){
+export function wardrobePanel(p,st,selectedKey,slotFilter,expanded=false){
  const slot = id => {
   const def = GEAR_SLOTS.find(s=>s.id===id),it=p.equipment[id];
   const active=selectedKey===`eq:${id}`||slotFilter===id;
   const slotLv = Math.max(0, Math.floor(Number(p.slotEnhance?.[id]) || 0));
   const tierCls = getEnhanceVisualTier(slotLv)?.cls || '';
   return `<button class="wardrobe-gear ${it?'filled rar-'+it.rarityIdx:'vacant'} ${tierCls} ${active?'is-selected':''}" ${it?`data-bkey="eq:${id}"`:`data-empty-slot="${id}"`} title="${escapeMarkup(it?it.name:def.name+' · Chưa mặc')}" aria-label="${escapeMarkup(it?def.name+': '+it.name:def.name+': Chưa mặc')}">
-  <span class="wardrobe-gear-icon"><img src="${getGearIconUrl(id,it?it.rarityIdx:0)}" alt="" />${slotLv>0?`<b class="wardrobe-plus">+${slotLv}</b>`:''}${it?.locked?'<span class="wardrobe-lock" aria-label="Đã khóa">◆</span>':''}</span>
+  <span class="wardrobe-gear-icon"><img src="${getGearIconUrl(id,it?it.rarityIdx:0,it)}" alt="" />${slotLv>0?`<b class="wardrobe-plus">+${slotLv}</b>`:''}${it?.locked?'<span class="wardrobe-lock" aria-label="Đã khóa">◆</span>':''}</span>
   <span class="wardrobe-gear-label">${def.name}</span></button>`;
  };
  const dual = Array.isArray(p.dualWeapons) && p.dualWeapons.length === 2 ? p.dualWeapons : [p.weaponId, p.weaponId === 'blade' ? 'sword' : 'blade'];
@@ -29,12 +31,12 @@ export function wardrobePanel(p,st,selectedKey,slotFilter){
   const isHeld = activeWepSlot === slotId;
   const isSel = selectedKey === `eq:${slotId}`;
   return `<button class="dual-wep-slot ${it?'filled rar-'+it.rarityIdx:'vacant'} ${tierCls} ${isHeld?'is-held':''} ${isSel?'is-selected':''}" data-bkey="${it?`eq:${slotId}`:''}" ${!it?`data-empty-slot="${slotId}"`:''} title="${escapeMarkup(wInfo.name + (it?' · '+it.name:' · Chưa đeo'))}">
-    <span class="dual-wep-icon"><img src="${getWeaponArtUrl(wId)}" alt="" />${slotLv>0?`<b class="wardrobe-plus">+${slotLv}</b>`:''}</span>
+    <span class="dual-wep-icon"><img src="${(it?.iconAsset?getGearIconUrl("weapon",it.rarityIdx,it):getWeaponArtUrl(wId))}" alt="" />${slotLv>0?`<b class="wardrobe-plus">+${slotLv}</b>`:''}</span>
     <span class="dual-wep-meta">
-      <strong>${escapeMarkup(wInfo.name)}</strong>
-      <small>${isHeld ? 'Đang cầm · 100%' : 'Phụ · +30% CH'}</small>
+      <strong>${escapeMarkup(/^hunt_[a-z]+_[0-8]$/.test(it?.templateId||'')?it.name:wInfo.name)}</strong>
+      <small>${/^hunt_[a-z]+_[0-8]$/.test(it?.templateId||'')?escapeMarkup(it.rarityName)+' · ':''}${isHeld ? 'Chính · 100%' : 'Phụ · 30%'}</small>
     </span>
-    ${isHeld?'<em class="dual-held-pill">Đang cầm</em>':''}
+    
   </button>`;
  };
  const stats=[
@@ -47,23 +49,29 @@ export function wardrobePanel(p,st,selectedKey,slotFilter){
   ['Tốc chạy',number(st.moveSpd)],['Hồi HP',`+${number(st.hpRegen||0)}`]
  ];
  return `<section class="wardrobe-character" aria-label="Trang bị đang mặc">
-   <div class="wardrobe-name"><strong>${escapeMarkup(p.name)}</strong><span>${st.realm.name}</span></div>
+   <div class="wardrobe-name"><strong>${escapeMarkup(p.name)}</strong><span>${escapeMarkup(st.realm.name)}</span></div>
    <div class="wardrobe-doll">
-    <div class="wardrobe-rail">${['head','body','boots'].map(slot).join('')}</div>
+    <div class="wardrobe-rail">${['head','body','bracer','boots'].map(slot).join('')}</div>
     <div class="wardrobe-portrait">
-      <div class="wardrobe-array" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="wardrobe-array" aria-hidden="true">
+        <img src="assets/ui/wardrobe-bagua-array.png?v=20261228wardrobe3" alt="" class="wardrobe-array-img" />
+      </div>
       <canvas width="160" height="206" class="wardrobe-avatar" aria-label="Nhân vật hiện tại"></canvas>
       <span class="wardrobe-ground" aria-hidden="true"></span>
     </div>
-    <div class="wardrobe-rail">${['treasure','back'].map(slot).join('')}</div>
+    <div class="wardrobe-rail">${['treasure','back','belt','ring'].map(slot).join('')}</div>
    </div>
    <div class="dual-weapon-tray" aria-label="Khay Song Binh">
      ${dualCard('weapon', dual[0], 0)}
      ${dualCard('weapon2', dual[1], 1)}
    </div>
    <div class="wardrobe-cp"><span>Lực chiến</span><strong>${number(st.cp)}</strong></div>
-   <dl class="wardrobe-stats">${stats.map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>
-   <div class="wardrobe-links"><button data-bag-jump="cultivation">Tu hành</button><button data-bag-jump="mounts">Phi kiếm</button></div>
+   <details class="wardrobe-stats-more" ${expanded?'open':''}>
+     <summary>Chỉ số &amp; hiệu ứng bộ</summary>
+     <dl class="wardrobe-stats">${stats.map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>
+     ${renderSetBonusMarkup(p)}
+     <div class="wardrobe-links"><button data-bag-jump="cultivation">Tu hành</button><button data-bag-jump="mounts">Phi kiếm</button></div>
+   </details>
  </section>`;
 }
 
@@ -72,28 +80,28 @@ export function drawWardrobeAvatar(canvas,p){
  const g=canvas.getContext('2d'); if(!g)return;
  g.clearRect(0,0,canvas.width,canvas.height);
  g.imageSmoothingEnabled=false;
- drawCharacterSprite(g,80,159,{characterId:p.characterId||'',gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
+ drawCharacterSprite(g,80,159,{characterId:p.characterId||'',gender:p.gender,hat:p.hat,robe:p.robe,weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),weaponAppearance:equippedWeaponAppearance(p),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
 }
 
-export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,search,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf}){
+export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded=false,pickupExpanded=false,inlineDetail=true}){
  return `<div class="wardrobe-status">
    <span class="curr-chip is-jade" title="Linh Ngọc: ${number(p.jade)}"><img class="curr-img-icon" src="assets/ui/linh-ngoc.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.jade)}</b> Ngọc</span>
    <span class="curr-chip is-gold" title="Nguyên Bảo: ${number(p.nguyenBao || 0)}"><img class="curr-img-icon" src="assets/ui/nguyen-bao.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.nguyenBao || 0)}</b> Nguyên</span>
    <span><b>${GEAR_SLOTS.filter(s=>p.equipment[s.id]).length}/${GEAR_SLOTS.length}</b> mặc</span>
  </div>
  <div class="wardrobe-layout">
-   ${wardrobePanel(p,st,sel?.key,slotFilter)}
+   ${wardrobePanel(p,st,sel?.key,slotFilter,statsExpanded)}
    <section class="wardrobe-inventory" aria-label="Túi đồ">
      <div class="wardrobe-inventory-head"><strong>Hành trang</strong><span>${totalUsed}/${cap} trang bị</span></div>
      <div class="bag-cat-tabs">
        ${[['all','tab_all','Tất cả'],['equip','tab_equip','Trang bị'],['pill','hpPot','Đan'],['mat','herb1','Vật liệu'],['misc','chest','Khác']].map(([id,icon,label])=>`<button class="bag-cat-btn ${cat===id?'active':''}" data-bcat="${id}" aria-label="${label}"><img src="${getUiIconUrl(icon)}" alt="" /><span>${label}</span></button>`).join('')}
      </div>
      <div class="bag-toolbar">
-       <input id="bag-search" class="bag-search-input" type="search" value="${escapeMarkup(search)}" placeholder="Tìm vật phẩm..." aria-label="Tìm vật phẩm" />
+
        <select id="bag-sort" class="bag-sort-select" aria-label="Sắp xếp"><option value="rarity" ${sortBy==='rarity'?'selected':''}>Phẩm chất</option><option value="level" ${sortBy==='level'?'selected':''}>Bậc cao</option></select>
      </div>
      ${slotFilter?`<button class="wardrobe-filter" id="b-clear-slot">${GEAR_SLOTS.find(s=>s.id===slotFilter)?.name || 'Trang bị'} <b>×</b></button>`:''}
-     <div class="bag-grid-frame"><div class="bag-grid">
+     <div class="bag-grid-frame">${!filtered.length&&(slotFilter||cat!=='all')?'<div class="wardrobe-empty-note">Không có vật phẩm phù hợp.</div>':''}<div class="bag-grid">
        ${filtered.map(e=>`<button class="bag-slot rar-${e.rar} ${sel?.key===e.key?'selected':''}" data-bkey="${e.key}" title="${escapeMarkup(e.name)}" aria-label="${escapeMarkup(e.name)}${e.kind==='stack'?', số lượng '+e.qty:''}">
         ${e.item?.locked?'<span class="bag-badge-lock">◆</span>':''}
         ${e.cmpDir==='up'?'<span class="bag-badge-cmp up" aria-label="Mạnh hơn">▲</span>':e.cmpDir==='down'?'<span class="bag-badge-cmp down" aria-label="Yếu hơn">▼</span>':''}
@@ -105,6 +113,6 @@ export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,search,filtered,c
      <div class="wardrobe-bag-footer"><span>${stackCount} chồng vật phẩm</span><div><button id="b-expand-bag" class="ui-btn-sm" title="Mở rộng 10 ô với 100 Linh Ngọc" ${cap>=120?'disabled':''}>+10 ô · 100 ngọc</button><button id="m-salvage-low" class="ui-btn-sm">Rã nhanh</button></div></div>
    </section>
  </div>
- <div class="wardrobe-detail ${sel?'has-selection':''}" id="wardrobe-detail">${sel?'<button id="b-close-detail" class="wardrobe-close-detail" aria-label="Đóng chi tiết">×</button>':''}${detailHtml}</div>
- <div class="bag-pickup-bar"><span>Nhặt đồ:</span><div class="bag-pickup-pills">${[['all','Tất cả'],['fine','Tinh lương+'],['rare','Hiếm+'],['none','Không nhặt']].map(([id,label])=>`<button class="bag-pickup-btn ${pf===id?'active':''}" data-pf="${id}">${label}</button>`).join('')}</div></div>`;
+ ${inlineDetail&&sel?`<div class="wardrobe-detail ${sel?'has-selection':''}" id="wardrobe-detail">${sel?'<button id="b-close-detail" class="wardrobe-close-detail" aria-label="Đóng chi tiết">×</button>':''}${detailHtml}</div>`:''}
+ <details class="wardrobe-pickup-more" ${pickupExpanded?'open':''}><summary>Thiết lập nhặt đồ</summary><div class="bag-pickup-bar"><span>Nhặt đồ:</span><div class="bag-pickup-pills">${[['all','Tất cả'],['fine','Tinh lương+'],['rare','Hiếm+'],['none','Không nhặt']].map(([id,label])=>`<button class="bag-pickup-btn ${pf===id?'active':''}" data-pf="${id}">${label}</button>`).join('')}</div></div></details>`;
 }

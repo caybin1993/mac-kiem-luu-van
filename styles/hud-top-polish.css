@@ -1,0 +1,214 @@
+/* Top HUD — original antique-jade/bronze pixel treatment, scoped to the two top cards. */
+#phone-shell #game-screen .hud-top-row.hud-top-v4 {
+  --top-gold: #e8c68a;
+  --top-ink: #0d2022;
+  --top-jade: #8ed1b7;
+  border-radius: 2px;
+  border-color: #8e6942;
+  background: #101b1c;
+  box-shadow: inset 0 0 0 1px #302b22, 0 2px 0 #080d10;
+  gap: 5px;
+}
+#phone-shell #game-screen .hud-top-v4 :is(.char-hud-card, .minimap-frame) {
+  position: relative;
+  border: 5px solid transparent !important;
+  border-image: url('../assets/ui/frames/frame-panel.png') 10 stretch !important;
+  border-radius: 0 !important;
+  background: linear-gradient(180deg, #203a38 0%, #172c2b 42%, #102022 100%) !important;
+  background-clip: padding-box !important;
+  box-shadow: 0 2px 0 #090f11, inset 0 0 0 1px #38524a !important;
+}
+#phone-shell #game-screen .hud-top-v4 .char-hud-card {
+  padding: 3px 4px !important;
+  gap: 3px 5px !important;
+  min-width: 0;
+}
+#phone-shell #game-screen .hud-top-v4 .profile-mini {
+  position: relative;
+  align-self: center;
+  width: 100%;
+  padding: 2px;
+  background: #122423;
+  border: 1px solid #a17d48;
+  box-shadow: inset 0 0 0 1px #36271c, 0 1px 0 #0c1516;
+}
+#phone-shell #game-screen .hud-top-v4 .profile-mini::before,
+#phone-shell #game-screen .hud-top-v4 .profile-mini::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 6px;
+  height: 6px;
+  background: #9ae3bd;
+  border: 1px solid #d3af6a;
+  box-shadow: inset 0 0 0 1px #326f5d;
+  pointer-events: none;
+}
+#phone-shell #game-screen .hud-top-v4 .profile-mini::before { top: -2px; left: -2px; }
+#phone-shell #game-screen .hud-top-v4 .profile-mini::after { bottom: -2px; right: -2px; }
+#phone-shell #game-screen .hud-top-v4 #hud-avatar-canvas {
+  border: 1px solid #c6a76c !important;
+  box-shadow: none !important;
+  background: #203f3d;
+  image-rendering: pixelated;
+}
+#phone-shell #game-screen .hud-top-v4 #hud-player-name {
+  color: #fff0c9;
+  font-weight: 800;
+  text-shadow: 0 1px #0c1718;
+  line-height: 1.22;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-name-row {
+  padding-bottom: 2px;
+  border-bottom: 1px solid #6c7350;
+}
+#phone-shell #game-screen .hud-top-v4 .char-auto-pot-btn {
+  border-radius: 2px !important;
+  border: 1px solid #7c7360 !important;
+  border-image: none !important;
+  background: #243333 !important;
+  box-shadow: inset 0 1px #50605b, inset 0 -1px #111c1d;
+  padding: 2px 4px !important;
+  gap: 2px;
+  line-height: 1.1;
+}
+#phone-shell #game-screen .hud-top-v4 .char-auto-pot-btn.active {
+  border-color: #80aa79 !important;
+  background: linear-gradient(#3c7561, #2d594a 50%, #24463b 50%) !important;
+  color: #f1ffe4 !important;
+}
+#phone-shell #game-screen .hud-top-v4 .auto-pot-dot {
+  width: 5px; height: 5px; border-radius: 0;
+  box-shadow: none;
+}
+#phone-shell #game-screen .hud-top-v4 .char-auto-pot-btn img {
+  width: 11px; height: 11px;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-cp-row {
+  gap: 3px !important;
+  font-variant-numeric: tabular-nums;
+}
+#phone-shell #game-screen .hud-top-v4 .cp-badge {
+  color: #ffd99a;
+  min-width: 0;
+  overflow: hidden;
+  text-shadow: 0 1px #151911;
+}
+#phone-shell #game-screen .hud-top-v4 #hud-cp-val {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-curr-group {
+  gap: 2px;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-cp-row :is(#hud-jade-pill, #hud-nguyenbao-pill) {
+  border-radius: 2px !important;
+  border: 1px solid #527d68 !important;
+  padding: 1px 3px !important;
+  background: #15392f !important;
+  box-shadow: inset 0 1px #42705b, inset 0 -1px #0d241e;
+  color: #b7f3d5;
+  font-variant-numeric: tabular-nums;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-cp-row #hud-nguyenbao-pill {
+  border-color: #a48649 !important;
+  color: #ffe1a1;
+  background: #47371e !important;
+  box-shadow: inset 0 1px #795d32, inset 0 -1px #282016;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-vitals .bar-wrap {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  border: 1px solid #887154 !important;
+  border-radius: 1px !important;
+  background: #0a1719 !important;
+  box-shadow: inset 0 0 0 1px #0c1115 !important;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-vitals .hp-bar .bar-fill {
+  background: linear-gradient(#f6ae8b 0 16%, #ce6152 16% 54%, #ac423d 54% 86%, #77302f 86%) !important;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-vitals .mp-bar .bar-fill {
+  background: linear-gradient(#a0ddf2 0 16%, #5aa2ce 16% 54%, #3575ae 54% 86%, #224a78 86%) !important;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-vitals .xp-bar .bar-fill {
+  background: linear-gradient(#b9efb7 0 16%, #68ba89 16% 54%, #39876c 54% 86%, #255448 86%) !important;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-vitals .bar-kind,
+#phone-shell #game-screen .hud-top-v4 .hud-vitals .bar-label {
+  position: absolute;
+  top: 0; bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #fff9e9 !important;
+  font-size: clamp(8px, 2.05cqw, 12px);
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px #091519, 1px 0 #091519, -1px 0 #091519, 0 -1px #091519 !important;
+  pointer-events: none;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-vitals .bar-kind {
+  left: 3px; width: 27px;
+  background: linear-gradient(90deg, #122021bd, transparent);
+  letter-spacing: 0;
+}
+#phone-shell #game-screen .hud-top-v4 .hud-vitals .bar-label {
+  left: 31px; right: 3px; width: auto;
+  transform: none;
+  justify-content: flex-end;
+  text-align: right;
+}
+#phone-shell #game-screen .hud-top-v4 .char-hud-card .realm-badge,
+#phone-shell #game-screen .hud-top-v4 .minimap-frame .zone-strip {
+  background: linear-gradient(90deg, #162b2a, #304538 50%, #162b2a) !important;
+  color: #fce3aa !important;
+  border: 1px solid #8a7147 !important;
+  border-radius: 0 !important;
+  box-shadow: inset 0 1px #54654a;
+  padding: 2px 4px !important;
+  text-shadow: 0 1px #101a19;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+#phone-shell #game-screen .hud-top-v4 .minimap-frame {
+  clip-path: none !important;
+  overflow: hidden;
+  padding: 2px !important;
+  gap: 3px;
+}
+#phone-shell #game-screen .hud-top-v4 #mini-canvas {
+  background: #142524;
+  border: 1px solid #64583c;
+  image-rendering: pixelated;
+}
+#phone-shell #game-screen .hud-top-v4 .minimap-weather-icon {
+  top: 4px; left: 4px;
+  width: 20px; height: 20px;
+  border-radius: 2px;
+  border: 1px solid #c9a567;
+  background: #142623e8;
+  box-shadow: inset 0 0 0 1px #4d614b, 0 1px #101612;
+}
+#phone-shell #game-screen .hud-top-v4 :is(.char-hud-card, .minimap-frame, .char-auto-pot-btn):focus-visible {
+  outline: 2px solid #ffe3a4;
+  outline-offset: -3px;
+}
+@container (max-width: 380px) {
+  #phone-shell #game-screen .hud-top-v4 .char-hud-card { gap: 2px 3px !important; padding: 2px 3px !important; }
+  #phone-shell #game-screen .hud-top-v4 .hud-cp-row :is(#hud-jade-pill, #hud-nguyenbao-pill) { padding: 1px 2px !important; gap: 1px; }
+  #phone-shell #game-screen .hud-top-v4 .char-auto-pot-btn .auto-pot-dot { display: none; }
+  #phone-shell #game-screen .hud-top-v4 .hud-vitals .bar-kind { width: 23px; left: 2px; }
+  #phone-shell #game-screen .hud-top-v4 .hud-vitals .bar-label { left: 26px; right: 2px; }
+}
+@media (min-width: 720px) {
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .char-hud-card { padding: 4px 6px !important; }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 .minimap-frame { grid-template-rows: minmax(0,1fr) auto; }
+  #phone-shell[data-display="landscape"] #game-screen .hud-top-v4 #mini-canvas { height: 100% !important; min-height: 0; }
+}

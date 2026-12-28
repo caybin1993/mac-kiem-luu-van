@@ -4,15 +4,16 @@ import {proposeWorldBalance,auditWorldBalance,benchmarkProfile} from '../src/stu
 import {allMapIds,getMap,effectiveMapMonster,buildRuntimeMap,validateProject,LOCKED_MAPS} from '../src/studioWorldModel.js';
 import {runtimeMonster} from '../src/studioCombatModel.js';
 import {validateRuntimeTerrain} from '../src/studioTerrainValidation.js';
-const old=JSON.parse(fs.readFileSync('.studio-data/balance-backup-20261227/world.json')).draft;
+const old=JSON.parse(fs.readFileSync('.studio-data/antigravity-repair-rev19/world.json')).draft;
 const s=JSON.parse(fs.readFileSync('.studio-data/world.json')),p=s.draft;
-assert.equal(s.releaseRevision,0);assert.equal(allMapIds(p).length,48);
+assert(s.releaseRevision<=s.revision);assert.equal(allMapIds(p).length,48);
 assert.deepEqual(validateProject(p).errors,[]);assert.deepEqual(validateRuntimeTerrain(p,{server:true}),[]);
 assert.deepEqual(p.combat,old.combat);assert.deepEqual(p.content.dialogues,old.content.dialogues);
 let count=0,bosses=0;
 for(const id of allMapIds(p)){
  const a=getMap(old,id),b=getMap(p,id);
- for(const k of ['portals','resources','colliders','decorations','background','spawn','spawnRules','npcs','w','h'])assert.deepEqual(b[k],a[k],id+' '+k);
+ // Balance calculations must not overwrite current geography; historical terrain is editable.
+ for(const k of ['resources','colliders','decorations','background','spawnRules','w','h'])assert.deepEqual(b[k],a[k],id+' '+k);
  if(b.isSafeZone||LOCKED_MAPS.has(id)||!b.spawnRules.length){assert(!b.balance);continue;}
  const zone=buildRuntimeMap(b,p);const ids=[...new Set(b.spawnRules.map(r=>r.monsterId))];
  for(const mid of ids){

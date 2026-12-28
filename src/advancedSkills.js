@@ -1,3 +1,4 @@
+import {studyVfxSlot} from './skillProgression.js';
 import { makeSkillVfx, enqueueSkillVfx } from './skillVfx.js';
 import { emitEditedVfx } from './studioVfxRuntime.js';
 import { editedCastGeometry } from './studioVfxModel.js';
@@ -29,11 +30,12 @@ export function castAdvanced(world, st, skill, target, angle, aimed=null) {
     hits=candidates.filter(e=>Math.hypot(e.x-tx,e.y-ty)<=r);
     if(validTarget&&hits.includes(validTarget))hits=[validTarget,...hits.filter(e=>e!==validTarget)];
   }
+  if(skill.weaponId&&Number.isInteger(skill.maxTargets))hits=hits.slice(0,skill.maxTargets);
   const points=hits.map(e=>({x:e.x,y:e.y-10}));
   const primary=hits.includes(validTarget)?validTarget:hits.reduce((best,e)=>!best||dist(e)<dist(best)?e:best,null);
   const phases=skill.legend===4?[[0,.52],[.85,.26],[1.55,.22]]:skill.legend===2?[[0,.67],[.70,.33]]:[[0,1]];
   const customVisual=world.profile?._studioSandbox&&(skill.vfxAsset||skill.vfxAnimationId||skill.vfxEditor&&(skill.vfxScale!==undefined||skill.vfxDuration!==undefined));
-  const slot=st.weapon.skills.findIndex(s=>s.id===skill.id);
+  const slot=studyVfxSlot(world.profile,skill,st.weapon.id);
   const visual=customVisual?{cast:editedCastGeometry({...skill,schoolId:st.weapon.id},p,{x:tx,y:ty},angle,slot,aimed),weapon:st.weapon.id,slot}:null;
   const pending=[];
   let drain=0;
@@ -54,7 +56,7 @@ export function castAdvanced(world, st, skill, target, angle, aimed=null) {
   const heal=Math.min(st.maxHp-p.hp,Math.round(st.maxHp*(skill.healPct||0)+Math.min(st.maxHp*.28,drain)));
   if(heal>0){p.hp+=heal;world.spawnText(cx,cy-35,'+'+heal,'#79ffd3');}
   if(visual)emitEditedVfx(world,visual.cast,visual.weapon,visual.slot);
-  else enqueueSkillVfx(world,makeSkillVfx({weapon:st.weapon.id,skill,slot:st.weapon.skills.findIndex(s=>s.id===skill.id),sourceX:cx,sourceY:cy,x:tx,y:ty,angle,points,seed:Math.floor(world.time*911)+53,advanced:true}));
+  else enqueueSkillVfx(world,makeSkillVfx({weapon:st.weapon.id,skill,slot,sourceX:cx,sourceY:cy,x:tx,y:ty,angle,points,seed:Math.floor(world.time*911)+53,advanced:true}));
   world.spawnText(cx,cy-54,skill.manualName?`${skill.name} · ${skill.manualName}`:skill.name,skill.color,true);
   world.shake=Math.max(world.shake,skill.legend?Math.min(10,5+skill.legend):form==='guard'?2:5);
   return hits.length;

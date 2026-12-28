@@ -1,3 +1,5 @@
+import {equipmentRules,balancedEnhance,rarityCap,RARITY_REALMS} from './equipmentSystem.js';
+import {rollGearAffixes} from './gearStats.js';
 import {freshDaily,ensureDailyProgress,trackDailyProgress} from './dailyProgress.js';
 import { normalizeDepth, depthBonuses, ADVANCED_RECIPES, useDepthItem } from './cultivationDepth.js';
 import { createChronicleState, normalizeChronicle } from './chronicle.js';
@@ -8,7 +10,7 @@ import {
   WEAPONS,
   REALMS,
   WUXING_ORBS,
-  GEAR_SLOTS,
+  GEAR_SLOTS, RARITIES,
   rollGear,
   QUEST_CHAIN,
   ALCHEMY_RECIPES,
@@ -26,9 +28,26 @@ import { normalizeWeaponEvolution } from './weaponLevels.js';
 import { normalizeSect, getSectStatBonus } from './sect.js';
 import { createEmptySlotMap, normalizeSlotEnhance, getEnhanceStatMult, getEnhanceMilestoneBonus, attemptEnhanceGear } from './enhanceSystem.js';
 
-export const MAX_CHARACTER_SLOTS = 4;
+import {normalizeRoot,normalizeAdvancedRoot,rootBonus} from './elementSystem.js';
+export const MAX_CHARACTER_SLOTS = 1;
 const SAVE_KEY = 'vbvd_portrait_save_v1';
 const TEST_KEY = 'vbvd_portrait_admin_test_v1';
+const guestSaveKey=()=>isAdminTestMode()?TEST_KEY+'/guest':SAVE_KEY+'/guest';
+
+// Guest saves must never use an authenticated account's active save or roster.
+export function loadGuestProfile(){
+  try {
+    const raw=localStorage.getItem(guestSaveKey());
+    if(raw){const p=JSON.parse(raw);return !p?.cloudOwnerUid&&!p?._studioSandbox?normalizeLoadedProfile({...p,_guestLocal:true}):null;}
+    // Preserve older ownerless guest saves, without mutating the original.
+    if(!isAdminTestMode()){const legacy=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(legacy?.name&&!legacy.cloudOwnerUid&&!legacy._studioSandbox)return normalizeLoadedProfile({...legacy,_guestLocal:true});}
+  }catch{}
+  return null;
+}
+export function saveGuestProfile(profile){
+  if(!profile||profile.cloudOwnerUid||profile._studioSandbox)return false;
+  try{profile._guestLocal=true;profile.lastSeenAt=Date.now();localStorage.setItem(guestSaveKey(),JSON.stringify(profile));return true;}catch{return false;}
+}
 
 function rosterStorageKey(uid = null) {
   if (isAdminPanelAllowed()) return `${TEST_KEY}/roster`;
@@ -92,6 +111,7 @@ export function getActiveCharacterSlot(uid = null) {
 }
 export function saveCharacterToSlot(profile, slotIdx, uid = null) {
   if (!profile || profile._studioSandbox === true) return profile;
+  if(profile._guestLocal===true){saveGuestProfile(profile);return profile;}
   const idx = Math.max(0, Math.min(MAX_CHARACTER_SLOTS - 1, Number(slotIdx) || 0));
   const owner = uid || profile.cloudOwnerUid || null;
   const roster = listCharacterSlots(owner);
@@ -195,6 +215,7 @@ export function normalizeDualWeapons(profile) {
   profile.weaponId = profile.activeWeaponSlot === 'weapon2' ? w2 : w1;
 
   profile.equipment ??= {};
+  for(const s of GEAR_SLOTS)if(!Object.hasOwn(profile.equipment,s.id))profile.equipment[s.id]=null;
   if (!Object.hasOwn(profile.equipment, 'weapon2')) profile.equipment.weapon2 = null;
   if (profile.equipment.weapon && !profile.equipment.weapon.weaponType) {
     profile.equipment.weapon.weaponType = w1;
@@ -203,7 +224,7 @@ export function normalizeDualWeapons(profile) {
     profile.equipment.weapon2.weaponType = w2;
   }
   if (!profile.equipment.weapon2) {
-    const offGear = rollGear(1, 0);
+    const offGear = rollGear(1, 0,{slot:'weapon2',weaponType:w2});
     offGear.slot = 'weapon2';
     offGear.slotName = 'Vũ Khí 2';
     offGear.weaponType = w2;
@@ -236,6 +257,9 @@ export function switchActiveWeaponSlot(profile, targetSlot = null) {
     ? targetSlot
     : (profile.activeWeaponSlot === 'weapon' ? 'weapon2' : 'weapon');
   profile.activeWeaponSlot = next;
+  if (profile.dualSkillConfig && typeof profile.dualSkillConfig === 'object') {
+    profile.dualSkillConfig.activeSlot = next === 'weapon2' ? 2 : 1;
+  }
   profile.weaponId = next === 'weapon2' ? profile.dualWeapons[1] : profile.dualWeapons[0];
   return profile.weaponId;
 }
@@ -246,13 +270,13 @@ export function createDefaultProfile(custom = {}) {
     ? custom.weapon2
     : (starterWeapon === 'blade' ? 'sword' : 'blade');
 
-  const starterGear = rollGear(1, 1);
+  const starterGear = rollGear(1, 1,{slot:'weapon',weaponType:starterWeapon});
   starterGear.slot = 'weapon';
   starterGear.slotName = 'Vũ Khí 1';
   starterGear.weaponType = starterWeapon;
   starterGear.name = 'Thanh Ngọc Kiếm Ấn';
 
-  const starterGear2 = rollGear(1, 0);
+  const starterGear2 = rollGear(1, 0,{slot:'weapon2',weaponType:secondaryWeapon});
   starterGear2.slot = 'weapon2';
   starterGear2.slotName = 'Vũ Khí 2';
   starterGear2.weaponType = secondaryWeapon;
@@ -275,6 +299,8 @@ export function createDefaultProfile(custom = {}) {
     weaponId: starterWeapon,
     dualWeapons: [starterWeapon, secondaryWeapon],
     activeWeaponSlot: 'weapon',
+    lingGen: normalizeRoot(custom.lingGen),
+    lingGenSecondary:'none',lingGenVariant:'none',lingGenWashAt:0,
     zoneId: 'village',
     realmIdx: 0,
     xp: 0,
@@ -298,7 +324,7 @@ export function createDefaultProfile(custom = {}) {
       back: null,
       weapon: starterGear,
       weapon2: starterGear2,
-      treasure: null
+      treasure: null,bracer:null,belt:null,ring:null
     },
     slotEnhance: createEmptySlotMap(),
     slotEnhanceLuck: createEmptySlotMap(),
@@ -372,6 +398,7 @@ export function normalizeLoadedProfile(p) {
     p.sect = normalizeSect(p.sect);
     normalizeDepth(p);
     normalizeDualWeapons(p);
+    normalizeAdvancedRoot(p);
     normalizeSlotEnhance(p);
     if (!p.checkin || typeof p.checkin !== 'object') {
       p.checkin = { count: 0, streak: 0, lastDay: '', claimedDays: [] };
@@ -461,6 +488,7 @@ export function loadAccountLocalProfile(uid) {
 
 export function saveProfile(profile) {
   if (profile?._studioSandbox === true) return;
+  if(profile?._guestLocal===true){saveGuestProfile(profile);return;}
   try {
     profile.lastSeenAt = Date.now();
     const owner = !isAdminPanelAllowed() ? (profile.cloudOwnerUid || null) : null;
@@ -507,8 +535,10 @@ export function computeStats(profile) {
     // Active weapon grants 100%; offhand dual weapon grants 30% resonance.
     const resMult = isWeaponSlot(slotKey) && slotKey !== activeWepSlot ? 0.3 : 1.0;
     const slotLv = Math.max(0, Math.floor(Number(profile.slotEnhance?.[slotKey]) || 0));
-    const enhMult = getEnhanceStatMult(slotLv) * resMult;
+    const rules=equipmentRules(profile);
+    const enhMult = (rules?balancedEnhance(slotLv,rules):getEnhanceStatMult(slotLv)) * resMult;
     const msBonus = getEnhanceMilestoneBonus(slotLv);
+    if(rules){msBonus.crit*=.25;msBonus.skillDmg*=.25;}
     crit += msBonus.crit * resMult;
     gearSkillDmg += msBonus.skillDmg * resMult;
     if (item.stats.hp) maxHp += Math.round(item.stats.hp * enhMult);
@@ -648,6 +678,9 @@ export function computeStats(profile) {
 
   // Apply unified STAT_SCALE (10x) to flat combat stats so existing saves stay 100% compatible without double-scaling.
   const depth = depthBonuses(profile);
+  const root=rootBonus(profile);
+  maxHp=Math.round(maxHp*(1+(root.hpPct||0)));maxMp=Math.round(maxMp*(1+(root.mpPct||0)));
+  def=Math.round(def*(1+(root.defPct||0)));armorPen+=root.armorPen||0;crit+=root.crit||0;
   atk=Math.round(atk*(1+depth.atk));maxHp=Math.round(maxHp*(1+depth.hp));def=Math.round(def*(1+depth.def));crit+=depth.crit;skillDmgMult+=depth.skill;moveSpd+=depth.spd;
   maxHp = Math.round(maxHp * STAT_SCALE);
   maxMp = Math.round(maxMp * STAT_SCALE);
@@ -840,7 +873,7 @@ export function enhanceEquipped(profile, slotId, opts = {}) {
   return res;
 }
 
-export const SALVAGE_SILVER_TABLE = [5, 15, 40, 100, 250, 600]; // Trắng, Lục, Lam, Tím, Cam, Đỏ
+export const SALVAGE_SILVER_TABLE = [5, 15, 40, 100, 250, 600, 900, 1400, 2000]; // Trắng, Lục, Lam, Tím, Cam, Đỏ
 export function calcSalvageSilver(item) {
   if (!item) return 0;
   const r = Math.max(0, Math.min(SALVAGE_SILVER_TABLE.length - 1, Math.floor(item.rarityIdx || 0)));
@@ -926,6 +959,7 @@ export function calcGearCompare(profile, candidate) {
     ...profile,
     equipment: { ...profile.equipment, [targetSlot]: candidate }
   };
+  if(equipmentRules(profile)){simProfile._studioSandbox=true;simProfile._equipmentRules=equipmentRules(profile);}
   const nextSt = computeStats(simProfile);
   const curItem = profile.equipment[targetSlot];
   const curStats = (curItem && curItem.stats) || {};
@@ -1103,22 +1137,66 @@ export function claimOfflineCultivation(profile) {
   return { ok: true, msg: `Thu hoạch Bế Quan: +${xp} Tu Vi!` };
 }
 
-export function reforgeGear(profile, slotId) {
+export function reforgeGear(profile, slotId, lockedKeys = null) {
   const item = profile.equipment[slotId];
   if (!item) return { ok: false, msg: 'Chưa mặc trang bị ô này' };
+  const statKeys = Object.keys(item.stats || {}).filter((k) => Number(item.stats[k] || 0) > 0);
+  const rawLocked = Array.isArray(lockedKeys) ? lockedKeys : (Array.isArray(item.lockedAffixes) ? item.lockedAffixes : []);
+  const locked = new Set(rawLocked.filter((k) => statKeys.includes(k)));
+  if (statKeys.length > 0 && locked.size >= statKeys.length) {
+    return { ok: false, msg: 'Cần mở khóa ít nhất 1 dòng chỉ số để tẩy!' };
+  }
+  const lockCost = locked.size * 15;
   const useIron = (profile.items.iron || 0) >= 1;
   profile.nguyenBao = profile.nguyenBao || 0;
-  if (!useIron && profile.nguyenBao < 25) return { ok: false, msg: 'Cần 1 Huyền Thiết hoặc 25 Nguyên Bảo' };
+  const needNb = (useIron ? 0 : 25) + lockCost;
+  if (profile.nguyenBao < needNb || (!useIron && profile.nguyenBao < 25 + lockCost)) {
+    return { ok: false, msg: lockCost > 0 ? `Cần ${useIron ? '1 Huyền Thiết + ' : ''}${needNb} Nguyên Bảo (khóa ${locked.size} dòng)` : 'Cần 1 Huyền Thiết hoặc 25 Nguyên Bảo' };
+  }
   if (useIron) profile.items.iron -= 1;
-  else profile.nguyenBao -= 25;
+  if (needNb > 0) profile.nguyenBao -= needNb;
 
-  const nextRarity = Math.min(4, Math.max(item.rarityIdx, Math.random() < 0.32 ? item.rarityIdx + 1 : item.rarityIdx));
-  const fresh = rollGear(Math.max(item.level || 1, profile.realmIdx + 1), nextRarity);
-  item.rarityIdx = fresh.rarityIdx;
-  item.rarityName = fresh.rarityName;
-  item.rarityCls = fresh.rarityCls;
-  item.stats = fresh.stats;
-  return { ok: true, msg: `Tẩy luyện ${item.name} -> [${item.rarityName}]!` };
+  const rarity=RARITIES[item.rarityIdx]||RARITIES[0];
+  const rules=equipmentRules(profile),template=rules?.weaponLoot?.templates[item.templateId]||rules?.items[item.templateId];
+  const fresh=rollGearAffixes(isWeaponSlot(slotId)?'weapon':slotId,item.level||1,item.rarityIdx||0,rarity.mult);
+  if(template){for(const k of Object.keys(fresh))fresh[k]=Math.round(fresh[k]*template.statMult*10)/10;Object.assign(fresh,template.stats);}
+  if (locked.size > 0) {
+    const unlockedNew = Object.entries(fresh).filter(([k]) => !locked.has(k));
+    const merged = {};
+    for (const lk of locked) merged[lk] = item.stats[lk];
+    const targetCount = Math.max(statKeys.length, Object.keys(fresh).length);
+    for (const [k, v] of unlockedNew) {
+      if (Object.keys(merged).length >= targetCount && !Object.hasOwn(fresh, k)) break;
+      if (Object.keys(merged).length < targetCount) merged[k] = v;
+    }
+    item.stats = merged;
+    item.lockedAffixes = [...locked];
+  } else {
+    item.stats=fresh;
+    item.lockedAffixes = [];
+  }
+  return { ok: true, msg: locked.size ? `Tẩy luyện ${item.name} (giữ ${locked.size} dòng)!` : `Tẩy luyện ${item.name} -> [${item.rarityName}]!` };
+}
+
+export function craftEquipment(profile,id){
+ const rules=equipmentRules(profile),t=rules?.items[id];
+ if(!t||!(t.craftIron>0)||profile.realmIdx<t.minRealm)return {ok:false,msg:'Chưa đủ điều kiện chế tạo.'};
+ if(profile.bag.length>=(profile.bagCapacity||60))return {ok:false,msg:'Túi đồ đầy.'};
+ if((profile.items.iron||0)<t.craftIron||(profile.nguyenBao||0)<(t.craftCost||0))return {ok:false,msg:'Thiếu nguyên liệu hoặc Nguyên Bảo.'};
+ const gear=rollGear(t.level||profile.realmIdx+1,t.rarity,{template:t,weaponType:profile.weaponId});
+ profile.items.iron-=t.craftIron;profile.nguyenBao-=t.craftCost||0;profile.bag.push(gear);return {ok:true,gear,msg:'Chế tạo '+gear.name+' thành công!'};
+}
+export function promoteGear(profile,slotId){
+ const item=profile.equipment[slotId],next=(item?.rarityIdx??-1)+1;
+ if(/^hunt_[a-z]+_[0-8]$/.test(item?.templateId||''))return {ok:false,msg:'Binh khí săn được: hãy săn phẩm cao hơn. Cường hóa ô được giữ nguyên.'};
+ if(!item||!equipmentRules(profile)||next>8||next>rarityCap(profile.realmIdx))return {ok:false,msg:'Chưa đủ cảnh giới hoặc đã tối đa.'};
+ const iron=next*2, cost=100*next*next;
+ if((profile.items.iron||0)<iron||(profile.nguyenBao||0)<cost)return {ok:false,msg:'Cần '+iron+' Huyền Thiết và '+cost+' Nguyên Bảo.'};
+ profile.items.iron-=iron;profile.nguyenBao-=cost;const r=RARITIES[next];
+ item.rarityIdx=next;item.rarityName=r.name;item.rarityCls=r.cls;item.minRealm=Math.max(item.minRealm||0,RARITY_REALMS[next]);
+ const template=equipmentRules(profile).items[item.templateId];item.stats=rollGearAffixes(isWeaponSlot(slotId)?'weapon':slotId,item.level||1,next,r.mult);
+ if(template){for(const k of Object.keys(item.stats))item.stats[k]=Math.round(item.stats[k]*template.statMult*10)/10;Object.assign(item.stats,template.stats);}
+ return {ok:true,msg:'Tiến phẩm '+r.name+'!'};
 }
 
 export function inscribeGear(profile, slotId) {

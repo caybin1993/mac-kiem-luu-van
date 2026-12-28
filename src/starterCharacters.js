@@ -1,5 +1,6 @@
-// Starter character roster (2 original + 4 new matching 1152x864 4x3 pixel-art sheets).
-// Existing saves without characterId seamlessly fall back to gender ('female' -> 'nu', 'male' -> 'nam').
+// Starter character roster: 6 selectable characters (3 female, 3 male).
+// nam, thanh_nu, and loi_tu use the upgraded 3-direction (front/side/back) sheets;
+// nu, bang_nu, and hoa_tu retain their original sheets.
 export const STARTER_CHARACTERS = [
   {
     id: 'nu',
@@ -10,6 +11,7 @@ export const STARTER_CHARACTERS = [
     portrait: 'assets/ui/chibi-female.png',
     front: 'assets/player_nu_front_4x3.png',
     side: 'assets/player_nu_side_4x3.png',
+    back: 'assets/player_nu_back_4x3.png',
     accent: '#c8a2e8',
     suggestedWeapons: ['sword', 'umbrella']
   },
@@ -19,10 +21,11 @@ export const STARTER_CHARACTERS = [
     defaultDaoName: 'Mặc Vân Tiêu',
     gender: 'male',
     tag: 'Mặc Lam',
-    portrait: 'assets/ui/chibi-male.png',
-    front: 'assets/player_nam_front_4x3.png',
-    side: 'assets/player_nam_side_4x3.png',
-    accent: '#8ab4e8',
+    portrait: 'assets/ui/chibi-thanh-van.png',
+    front: 'assets/player_thanh_van_front_4x3.png',
+    side: 'assets/player_thanh_van_side_4x3.png',
+    back: 'assets/player_thanh_van_back_4x3.png',
+    accent: '#58b4d1',
     suggestedWeapons: ['sword', 'blade']
   },
   {
@@ -31,10 +34,11 @@ export const STARTER_CHARACTERS = [
     defaultDaoName: 'Thanh Liên Nhi',
     gender: 'female',
     tag: 'Mộc Ngọc',
-    portrait: 'assets/ui/chibi-thanh-nu.png',
-    front: 'assets/player_thanh_nu_front_4x3.png',
-    side: 'assets/player_thanh_nu_side_4x3.png',
-    accent: '#76e0b8',
+    portrait: 'assets/ui/chibi-bich-lac.png',
+    front: 'assets/player_bich_lac_front_4x3.png',
+    side: 'assets/player_bich_lac_side_4x3.png',
+    back: 'assets/player_bich_lac_back_4x3.png',
+    accent: '#6cc98d',
     suggestedWeapons: ['umbrella', 'fan']
   },
   {
@@ -58,26 +62,43 @@ export const STARTER_CHARACTERS = [
     portrait: 'assets/ui/chibi-hoa-tu.png',
     front: 'assets/player_hoa_tu_front_4x3.png',
     side: 'assets/player_hoa_tu_side_4x3.png',
+    back: 'assets/player_hoa_tu_back_4x3.png',
     accent: '#ff8a70',
     suggestedWeapons: ['blade', 'spear']
   },
   {
     id: 'loi_tu',
-    name: 'Tử Tiêu Đạo Tôn',
+    name: 'Tử Tiêu Lôi Tu',
     defaultDaoName: 'Tử Tiêu Quân',
     gender: 'male',
-    tag: 'Tử Lôi',
-    portrait: 'assets/ui/chibi-loi-tu.png',
-    front: 'assets/player_loi_tu_front_4x3.png',
-    side: 'assets/player_loi_tu_side_4x3.png',
-    accent: '#c59cff',
-    suggestedWeapons: ['brush', 'scythe']
+    tag: 'Lôi Đình',
+    portrait: 'assets/ui/chibi-huyen-mac.png',
+    front: 'assets/player_huyen_mac_front_4x3.png',
+    side: 'assets/player_huyen_mac_side_4x3.png',
+    back: 'assets/player_huyen_mac_back_4x3.png',
+    accent: '#9ca8c4',
+    suggestedWeapons: ['spear', 'fist']
   }
 ];
 
-export const STARTER_CHARACTER_MAP = Object.fromEntries(STARTER_CHARACTERS.map(c => [c.id, c]));
+export const STARTER_CHARACTER_MAP = Object.fromEntries(
+  STARTER_CHARACTERS.map((char) => [char.id, char])
+);
+
+const LEGACY_CHAR_ALIAS = {
+  female: 'nu',
+  male: 'nam',
+  thanh_van: 'nam',
+  bich_lac: 'thanh_nu',
+  huyen_mac: 'loi_tu'
+};
 
 export function resolveStarterCharacter(characterId, gender = 'female') {
-  if (characterId && STARTER_CHARACTER_MAP[characterId]) return STARTER_CHARACTER_MAP[characterId];
-  return gender === 'male' ? STARTER_CHARACTER_MAP.nam : STARTER_CHARACTER_MAP.nu;
+  if (characterId && STARTER_CHARACTER_MAP[characterId]) {
+    return STARTER_CHARACTER_MAP[characterId];
+  }
+  if (characterId && LEGACY_CHAR_ALIAS[characterId]) {
+    return STARTER_CHARACTER_MAP[LEGACY_CHAR_ALIAS[characterId]];
+  }
+  return gender === 'female' ? STARTER_CHARACTER_MAP.nu : STARTER_CHARACTER_MAP.nam;
 }

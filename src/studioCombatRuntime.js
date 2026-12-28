@@ -1,11 +1,12 @@
 import {animationFrame,frameRect,makeCast,castHits,makeSkill,timelineHits,castForHit} from './studioCombatModel.js';
 import {studioImage} from './studioWorldRender.js';
 import {computeStats} from './state.js';
+import {rulesFor,skillElement} from './elementSystem.js';
 import {drawRealisticFlameBurst,drawRealisticIceBurst,drawRealisticLightning,drawRealisticSwordQi,drawRealisticBloodSlash,drawRealisticWindVortex,drawRealisticSpiritBurst,drawRealisticInkSeal} from './elementalVfxArt.js';
-export function drawAnimation(ctx,a,clip,t,x,y,height,facing=1){
+export function drawAnimation(ctx,a,clip,t,x,y,height,facing=1,layers=null){
  const i=studioImage(a?.asset);if(!i||!a.clips[clip])return false;
  const [sx,sy,sw,sh]=frameRect(a,i,animationFrame(a.clips[clip],t));if(!sw||!sh)return false;
- const w=height*sw/sh;ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x),Math.round(y));ctx.scale((a.facing==='left'?-1:1)*facing,1);ctx.drawImage(i,sx,sy,sw,sh,-w*a.anchorX,-height*a.anchorY,w,height);ctx.restore();return true;
+ const w=height*sw/sh;layers?.before?.();ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x),Math.round(y));ctx.scale((a.facing==='left'?-1:1)*facing,1);ctx.drawImage(i,sx,sy,sw,sh,-w*a.anchorX,-height*a.anchorY,w,height);ctx.restore();layers?.after?.();return true;
 }
 export function drawStudioMonster(ctx,e){const a=e.studioMonster?.animation;if(!a)return false;const k=e.dead?'death':e.hitFlash>0?'hurt':e.cast?'cast':e.attackAnim>0?'attack':e.moving?'move':(e._studioAge||0)<a.clips.spawn.frames.length/a.clips.spawn.fps?'spawn':'idle';return drawAnimation(ctx,a,k,e.dead?Math.max(0,a.clips.death.frames.length/a.clips.death.fps-e.deathAnim):e._studioAnimTime||0,0,0,e.studioMonster.size,e.facing||1);}
 export function drawStudioCast(ctx,c,impact=false,progress=0,animations=null,showArea=true){
@@ -82,10 +83,10 @@ export function tickStudioMonster(w,e,dt,st){
    while(e.cast.fired<tl.length&&e.cast.elapsed>=e.cast.total+tl[e.cast.fired].at){
     const hit=tl[e.cast.fired++],hc=castForHit(e.cast,hit);
     emit(w,hc);
-    if(castHits(hc,p.x,p.y))w.playerDamage(e.atk*hit.power*(e.phase===2?m.phase2Power:1),st,e.cast.skill.name+' ');
+    if(castHits(hc,p.x,p.y))w.playerDamage(e.atk*hit.power*(e.phase===2?m.phase2Power:1),st,e.cast.skill.name+' ',e);
    }
    if(e.cast.fired>=tl.length){const rec=e.cast.skill.recovery;e.cast=null;e.attackAnim=rec;e.atkCd=rec;}
-  }else if(e.cast.left<=0){const c=e.cast;e.cast=null;e.attackAnim=c.skill.recovery;e.atkCd=c.skill.recovery;emit(w,c);if(castHits(c,p.x,p.y))w.playerDamage(e.atk*c.skill.power*(e.phase===2?m.phase2Power:1),st,c.skill.name+' ');}
+  }else if(e.cast.left<=0){const c=e.cast;e.cast=null;e.attackAnim=c.skill.recovery;e.atkCd=c.skill.recovery;emit(w,c);if(castHits(c,p.x,p.y))w.playerDamage(e.atk*c.skill.power*(e.phase===2?m.phase2Power:1),st,c.skill.name+' ',e);}
  }
  else {
   const d=Math.hypot(p.x-e.x,p.y-e.y),home=Math.hypot(e.homeX-e.x,e.homeY-e.y),skills=e.phase===2&&m.phase2Skills.length?m.phase2Skills:m.skills.length?m.skills:[defaultAttack[m.role]||basic],inRange=home<=m.leash&&d<=m.aggro&&!(p.defeatTimer>0);
@@ -97,11 +98,12 @@ export function tickStudioMonster(w,e,dt,st){
  }
  const k=e.hitFlash>0?'hurt':e.cast?'cast':e.attackAnim>0?'attack':e.moving?'move':e._studioAge<(m.animation?.clips.spawn.frames.length||1)/(m.animation?.clips.spawn.fps||8)?'spawn':'idle';e._studioAnimTime=e._studioAnimState===k?(e._studioAnimTime||0)+dt:0;e._studioAnimState=k;e.walkAnim=(e.walkAnim||0)+dt*(e.moving?2.5:.8);
 }
-export function castStudioPlayerSkill(w,id){if(!w.profile._studioSandbox||w.zone.safe||w._studioPlayerCast||w.player.defeatTimer>0||(w._studioPlayerRecoveryUntil||0)>w.time)return false;const s=w.studioCombat?.skills[id];if(!s||!w.studioCombat.playerSkillIds.includes(id)||w.player.mp<s.mp)return false;w._studioPlayerCd||={};if((w._studioPlayerCd[id]||0)>w.time)return false;const p=w.player,e=w.enemies.filter(e=>!e.dead&&Math.hypot(e.x-p.x,e.y-p.y)<=s.range).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];const angle=p.aimAngle||0,t=e||{x:p.x+Math.cos(angle)*s.range,y:p.y+Math.sin(angle)*s.range},tl=timelineHits(s),tail=tl?tl[tl.length-1].at:0;w._studioPlayerCast=makeCast(s,p,t);w._studioPlayerCast.elapsed=0;w._studioPlayerCast.fired=0;w._studioPlayerCd[id]=w.time+Math.max(s.cooldown,s.windup+tail+s.recovery);w._studioPlayerRecoveryUntil=w.time+s.windup+tail+s.recovery;w.player.mp-=s.mp;return true;}
-export function castReplacedStudioSkill(w,studioSkill,target,angle){
+export function castStudioPlayerSkill(w,id){if(!w.profile._studioSandbox||w.zone.safe||w._studioPlayerCast||w.player.defeatTimer>0||(w._studioPlayerRecoveryUntil||0)>w.time)return false;const s=w.studioCombat?.skills[id];if(!s||!w.studioCombat.playerSkillIds.includes(id)||w.player.mp<s.mp)return false;w._studioPlayerCd||={};if((w._studioPlayerCd[id]||0)>w.time)return false;const p=w.player,e=w.enemies.filter(e=>!e.dead&&Math.hypot(e.x-p.x,e.y-p.y)<=s.range).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];const angle=p.aimAngle||0,t=e||{x:p.x+Math.cos(angle)*s.range,y:p.y+Math.sin(angle)*s.range},tl=timelineHits(s),tail=tl?tl[tl.length-1].at:0;w._studioPlayerCast=makeCast(s,p,t);const st=computeStats(w.profile);st.attackElement=skillElement(st.weapon.id,id,rulesFor(w.profile));st.elementCastSerial=w._elementCastSerial=(w._elementCastSerial||0)+1;w._studioPlayerCast.attackStats=st;w._studioPlayerCast.elapsed=0;w._studioPlayerCast.fired=0;w._studioPlayerCd[id]=w.time+Math.max(s.cooldown,s.windup+tail+s.recovery);w._studioPlayerRecoveryUntil=w.time+s.windup+tail+s.recovery;w.player.mp-=s.mp;return true;}
+export function castReplacedStudioSkill(w,studioSkill,target,angle,attackStats=null){
  const p=w.player,s=studioSkill;if(!s)return false;
  const pt=target||{x:p.x+Math.cos(angle)*Math.min(s.range||140,180),y:p.y+Math.sin(angle)*Math.min(s.range||140,180)};
  w._studioPlayerCast=makeCast(s,p,pt);
+ w._studioPlayerCast.attackStats=attackStats;
  w._studioPlayerCast.elapsed=0;
  w._studioPlayerCast.fired=0;
  return true;
@@ -112,18 +114,20 @@ export function emitLegacySkillVfx(w,skill,target,angle){
  const syn={...skill,shape,target:shape==='cone'?'self':'target',range:Math.max(80,skill.radius||120),radius:Math.max(10,skill.radius||100),innerRadius:0,length:Math.max(40,skill.radius||120),width:Math.max(20,skill.width||70),angle:90,windup:0.05,recovery:0.2,cooldown:skill.cd||1,maxTargets:skill.maxTargets||12,effect:skill.effect||'sword',color:skill.color||'#77ead5'};
  emit(w,makeCast(syn,p,pt));
 }
-export function castLegacySkillTimeline(w,skill,target,angle){
+export function castLegacySkillTimeline(w,skill,target,angle,attackStats=null){
  const tl=timelineHits(skill);if(!tl)return false;
  const p=w.player,pt=target||{x:p.x+Math.cos(angle)*Math.min(120,skill.radius||100),y:p.y+Math.sin(angle)*Math.min(120,skill.radius||100)};
  const shape=skill.type==='cone'?'cone':'circle';
  const syn={...skill,shape,target:shape==='cone'?'self':'target',range:Math.max(80,skill.radius||120),radius:Math.max(10,skill.radius||100),innerRadius:0,length:Math.max(40,skill.radius||120),width:Math.max(20,skill.width||70),angle:90,windup:0.05,recovery:0.2,cooldown:skill.cd||1,maxTargets:skill.maxTargets||12,effect:skill.effect||'sword',color:skill.color||'#77ead5',timeline:tl};
  w._studioPlayerCast=makeCast(syn,p,pt);
+ w._studioPlayerCast.attackStats=attackStats;
  w._studioPlayerCast.elapsed=0;
  w._studioPlayerCast.fired=0;
  return true;
 }
 export function tickStudioPlayer(w,dt,st){
  const c=w._studioPlayerCast;if(!c)return;
+ st=c.attackStats||st;
  if(w.player.defeatTimer>0){w._studioPlayerCast=null;return;}
  c.elapsed=(c.elapsed||0)+dt;
  c.left-=dt;

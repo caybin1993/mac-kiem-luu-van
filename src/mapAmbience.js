@@ -3,7 +3,7 @@ const TAU = Math.PI * 2;
 const fract = (x) => x - Math.floor(x);
 
 const BIOME_THEME = {
-  tea:     { motif: 'leaf',    color: '#9ee69a', accent: '#ffe79c', ray: 'rgba(255, 244, 196, 0.06)', mist: 'rgba(182, 232, 194, 0.07)' },
+  tea:     { motif: 'teaBlossom', color: '#fff9ec', accent: '#ffd966', pink: '#ffd2dc', ray: 'rgba(255, 248, 214, 0.065)', mist: 'rgba(218, 244, 224, 0.08)' },
   pine:    { motif: 'leaf',    color: '#b6df8a', accent: '#ffd58f', ray: 'rgba(255, 212, 148, 0.065)', mist: 'rgba(218, 196, 148, 0.06)' },
   marsh:   { motif: 'wisp',    color: '#7ef7d6', accent: '#99c9ff', ray: 'rgba(116, 224, 212, 0.045)', mist: 'rgba(72, 150, 140, 0.09)' },
   sakura:  { motif: 'petal',   color: '#ffb7d5', accent: '#ffe1ef', ray: 'rgba(255, 196, 218, 0.06)', mist: 'rgba(255, 170, 206, 0.065)' },
@@ -26,6 +26,24 @@ function drawPetal(ctx, x, y, r, angle, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.ellipse(0, 0, r, r * 0.45, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTeaBlossom(ctx, x, y, r, angle, petalColor, coreColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = petalColor;
+  for (let k = 0; k < 5; k++) {
+    const a = (k * TAU) / 5;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52, r * 0.48, r * 0.34, a, 0, TAU);
+    ctx.fill();
+  }
+  ctx.fillStyle = coreColor;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.28, 0, TAU);
   ctx.fill();
   ctx.restore();
 }
@@ -84,8 +102,8 @@ export function drawZoneAmbience(ctx, zone, t, camera, vw, vh, isNight) {
     const total = Math.min(120, Math.max(72, Math.round((zone.w * zone.h) / 115000)));
     const m = theme.motif;
     for (let i = 0; i < total; i++) {
-      const speedX = m === 'snow' ? 0.014 : m === 'ember' ? 0.008 : 0.012;
-      const speedY = m === 'ember' ? -0.032 : m === 'snow' ? 0.028 : m === 'petal' || m === 'leaf' ? 0.022 : 0.009;
+      const speedX = m === 'snow' ? 0.014 : m === 'ember' ? 0.008 : m === 'teaBlossom' ? 0.024 : 0.012;
+      const speedY = m === 'ember' ? -0.032 : m === 'snow' ? 0.028 : m === 'teaBlossom' ? 0.022 : m === 'petal' || m === 'leaf' ? 0.022 : 0.009;
       const px = fract(i * 0.381966 + t * speedX * (0.7 + (i % 4) * 0.2)) * zone.w;
       const py = fract(i * 0.618034 + t * speedY * (0.75 + (i % 3) * 0.22)) * zone.h;
       if (px < camera.x - 24 || px > camera.x + vw + 24 || py < camera.y - 24 || py > camera.y + vh + 24) continue;
@@ -95,7 +113,21 @@ export function drawZoneAmbience(ctx, zone, t, camera, vw, vh, isNight) {
       const sz = 2.4 + (i % 4) * 0.95;
       ctx.globalAlpha = Math.min(0.88, alpha);
 
-      if (m === 'petal' || m === 'leaf') {
+      if (m === 'teaBlossom') {
+        const swayX = px + Math.sin(t * 1.65 + i * 0.9) * 20;
+        const swayY = py + Math.cos(t * 1.15 + i * 0.65) * 9;
+        if (i % 3 === 0) {
+          // Full blooming 5-petal white/blush tea flower with golden stamen center
+          ctx.globalAlpha = Math.min(0.95, alpha + 0.12);
+          drawTeaBlossom(ctx, swayX, swayY, sz * 1.45, t * 0.9 + i, i % 6 === 0 ? theme.pink : theme.color, theme.accent);
+        } else if (i % 5 === 0) {
+          // Fresh tender emerald tea leaf carried on the wind
+          drawPetal(ctx, swayX, swayY, sz * 1.25, t * 1.4 + i, '#82d886');
+        } else {
+          // Soft drifting white-cream or blush-pink tea flower petal
+          drawPetal(ctx, swayX, swayY, sz * 1.15, t * 1.55 + i, i % 4 === 0 ? theme.pink : theme.color);
+        }
+      } else if (m === 'petal' || m === 'leaf') {
         const swayX = px + Math.sin(t * 1.4 + i) * 14;
         const swayY = py + Math.cos(t * 1.1 + i * 0.7) * 6;
         drawPetal(ctx, swayX, swayY, sz * 1.2, t * 1.2 + i, i % 3 === 0 ? theme.accent : theme.color);

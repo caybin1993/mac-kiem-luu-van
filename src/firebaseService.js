@@ -1,7 +1,7 @@
 // Firebase Auth + Firestore Cloud Save + Friends Service
 // Uses dynamic CDN ES module imports so local/offline play & Node smoke tests stay zero-dependency.
 import { sparkOnlineGame } from './sparkOnline.js';
-import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig.js';
+import { FIREBASE_CONFIG, isFirebaseConfigured, enterGuestOfflineMode, exitGuestOfflineMode } from './firebaseConfig.js';
 import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, listCharacterSlots, hydrateAccountRoster, isAdminTestMode, isAdminPanelAllowed } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { WEAPONS, REALMS } from './data.js';
@@ -188,6 +188,41 @@ export async function registerAccount(email, password, profile) {
   return { ok: true, msg: 'Đã tạo tài khoản cục bộ (dán config Firebase để đồng bộ Cloud thật).', user: acc };
 }
 
+export async function upgradeGuestToAccount(email, password, profile) {
+  const normalized = normalizeAuthEmail(email);
+  if (!normalized || !password || password.length < 6) {
+    return { ok: false, msg: 'Nhập tài khoản (≥ 3 ký tự) hoặc email hợp lệ và mật khẩu ≥ 6 ký tự.' };
+  }
+  if (!profile) return { ok: false, msg: 'Không tìm thấy dữ liệu nhân vật hiện tại.' };
+  const wasGuest = profile._guestLocal === true;
+  exitGuestOfflineMode();
+  const sdk = await initFirebase();
+  if (!sdk) {
+    if (wasGuest) enterGuestOfflineMode();
+    return { ok: false, msg: 'Máy chủ Cloud chưa sẵn sàng. Bạn vẫn đang chơi ở chế độ Khách.' };
+  }
+  try {
+    const cred = await withConnectionTimeout(
+      sdk.authMod.createUserWithEmailAndPassword(sdk.auth, normalized, password),
+      15000,
+      'Tạo tài khoản Firebase'
+    );
+    _currentUser = cred.user;
+    _claimedUid = null;
+    delete profile._guestLocal;
+    profile.cloudOwnerUid = cred.user.uid;
+    profile.friendCode = profile.friendCode || makeFriendCode(cred.user.uid);
+    profile.createdAt = profile.createdAt || Date.now();
+    saveProfile(profile);
+    await saveCloudProfile(profile);
+    await claimActiveSession();
+    return { ok: true, msg: `Tạo tài khoản thành công! Đã lưu nhân vật lên Cloud (Mã: ${profile.friendCode}).`, user: cred.user };
+  } catch (err) {
+    if (wasGuest) enterGuestOfflineMode();
+    return { ok: false, msg: friendlyAuthError(err) };
+  }
+}
+
 // Xác thực quyền Admin trực tiếp từ Firestore (admins/{uid} hoặc gameAdmins/{uid} có enabled: true)
 export async function checkFirebaseAdminStatus(uid) {
   if (!isFirebaseConfigured() || !uid) return { ok: false, reason: 'not-configured' };
@@ -243,6 +278,39 @@ export async function loginAccount(email, password) {
   return { ok: false, msg: "Firebase chưa kết nối. Hãy dùng chế độ khách để chơi cục bộ." };
 }
 
+export async function changeAccountPassword(email, currentPassword, newPassword) {
+  const normalized = normalizeAuthEmail(email);
+  if (!normalized || !currentPassword) {
+    return { ok: false, msg: 'Vui lòng nhập đầy đủ tài khoản/email và mật khẩu hiện tại.' };
+  }
+  if (!newPassword || newPassword.length < 6) {
+    return { ok: false, msg: 'Mật khẩu mới cần tối thiểu 6 ký tự.' };
+  }
+  if (newPassword === currentPassword) {
+    return { ok: false, msg: 'Mật khẩu mới phải khác mật khẩu hiện tại.' };
+  }
+  const sdk = await initFirebase();
+  if (!sdk) {
+    return { ok: false, msg: 'Firebase chưa kết nối. Không thể đổi mật khẩu trực tuyến.' };
+  }
+  try {
+    const cred = await withConnectionTimeout(
+      sdk.authMod.signInWithEmailAndPassword(sdk.auth, normalized, currentPassword),
+      12000,
+      'Xác thực tài khoản'
+    );
+    await withConnectionTimeout(
+      sdk.authMod.updatePassword(cred.user, newPassword),
+      12000,
+      'Đổi mật khẩu Firebase'
+    );
+    _currentUser = cred.user;
+    return { ok: true, msg: 'Đổi mật khẩu thành công! Mời đăng nhập bằng mật khẩu mới.' };
+  } catch (err) {
+    return { ok: false, msg: friendlyAuthError(err) };
+  }
+}
+
 export async function logoutAccount() {
   const sdk = await initFirebase();
   if (sdk) {
@@ -266,6 +334,7 @@ export async function logoutAccount() {
 // Revision-checked saves prevent stale devices from overwriting newer progress.
 let cloudBusy = false;
 export async function saveCloudProfile(profile, { auto = false } = {}) {
+  if(profile?._guestLocal===true)return {ok:false,msg:'Nhân vật khách chỉ lưu trên máy.'};
   if (!profile || isAdminPanelAllowed()) return { ok: false, msg: 'Bản thử nghiệm Admin không được ghi Cloud.' };
   if (cloudBusy) return { ok: false, msg: 'Đang đồng bộ, vui lòng chờ.' };
   if (auto && !autosaveGate.begin()) return {ok:true,skipped:true,msg:'Đã lưu cục bộ, chờ chu kỳ đồng bộ Cloud.'};
@@ -757,6 +826,83 @@ export function renderFriendsModal({ world, bodyEl, titleEl, closeModal, onRefre
 
   };
   draw();
+}
+
+function applyServerPatch(profile, patch) {
+  if (!profile || !patch || typeof patch !== 'object') return;
+  if (patch.jade !== undefined) profile.jade = Number(patch.jade) || 0;
+  if (patch.nguyenBao !== undefined) profile.nguyenBao = Number(patch.nguyenBao) || 0;
+  if (patch.xp !== undefined) profile.xp = Number(patch.xp) || 0;
+  if (patch.offlinePendingSec !== undefined) profile.offlinePendingSec = Number(patch.offlinePendingSec) || 0;
+  if (patch.lastSeenAt !== undefined) profile.lastSeenAt = Number(patch.lastSeenAt) || profile.lastSeenAt;
+  if (patch.lastServerSeenAt !== undefined) profile.lastServerSeenAt = Number(patch.lastServerSeenAt) || profile.lastServerSeenAt;
+  if (patch.items && typeof patch.items === 'object') profile.items = { ...(profile.items || {}), ...patch.items };
+  if (Array.isArray(patch.bag)) profile.bag = patch.bag;
+  if (patch.inheritance && typeof patch.inheritance === 'object') profile.inheritance = patch.inheritance;
+  if (Array.isArray(patch.claimedMails)) profile.claimedMails = patch.claimedMails;
+  if (Array.isArray(patch.redeemedCodes)) profile.redeemedCodes = patch.redeemedCodes;
+  if (patch.checkin && typeof patch.checkin === 'object') profile.checkin = patch.checkin;
+  if (patch.dailies && typeof patch.dailies === 'object') profile.dailies = patch.dailies;
+  if (patch.questTotals && typeof patch.questTotals === 'object') profile.questTotals = { ...(profile.questTotals || {}), ...patch.questTotals };
+  saveProfile(profile);
+}
+
+async function getCallable(name) {
+  const sdk = await initFirebase();
+  if (!sdk || !sdk.auth?.currentUser) return null;
+  if (!sdk.fnMod) {
+    const fnMod = await withConnectionTimeout(
+      import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-functions.js`),
+      10000,
+      'Firebase Functions SDK'
+    );
+    sdk.fnMod = fnMod;
+    sdk.functions = fnMod.getFunctions(sdk.app, 'asia-southeast1');
+  }
+  return sdk.fnMod.httpsCallable(sdk.functions, name);
+}
+
+function isFnUnavailableError(err) {
+  const c = String(err?.code || '').toLowerCase();
+  const m = String(err?.message || '').toLowerCase();
+  return c.includes('not-found') || c.includes('unimplemented') || c.includes('unavailable') || m.includes('cors') || m.includes('failed to fetch');
+}
+
+// Server-authoritative Cloud Function calls for Mail, Giftcode, Check-in, Daily, Offline XP & Leaderboard
+export async function invokeWelfare(profile, action, args = {}) {
+  if (isAdminTestMode() || !isFirebaseConfigured()) return { mode: 'local', unavailable: true };
+  try {
+    const fn = await getCallable('welfareAction');
+    if (!fn) return { mode: 'local', unavailable: true };
+    const resp = await withConnectionTimeout(fn({ action, ...args }), 10000, 'Máy chủ phúc lợi');
+    const data = resp?.data || {};
+    if (data.patch) applyServerPatch(profile, data.patch);
+    return { mode: 'cloud', ...data };
+  } catch (err) {
+    if (isFnUnavailableError(err)) return { mode: 'fallback', unavailable: true };
+    return { mode: 'cloud', ok: false, msg: err?.message || 'Thao tác máy chủ thất bại.' };
+  }
+}
+
+// Cloud Functions Escrow Market (Tiên Thị) + fallback to Spark mode for Party/Duel/Guild
+export async function invokeMarket(profile, action, args = {}) {
+  if (isAdminTestMode()) throw Error('Chế độ Admin cục bộ không kết nối Tiên Thị.');
+  const sdk = await initFirebase();
+  if (!sdk?.auth?.currentUser) throw Error('Đăng nhập tài khoản Firebase trước khi vào Tiên Thị.');
+  if (profile?.cloudOwnerUid && profile.cloudOwnerUid !== sdk.auth.currentUser.uid) throw Error('Nhân vật thuộc tài khoản khác.');
+  try {
+    const fn = await getCallable('onlineGame');
+    if (!fn) throw Error('Chưa kết nối được Cloud Functions.');
+    const resp = await withConnectionTimeout(fn({ action, name: profile?.name || 'Đạo Hữu', ...args }), 12000, 'Tiên Thị');
+    const data = resp?.data || {};
+    if (data.profilePatch) applyServerPatch(profile, data.profilePatch);
+    return data;
+  } catch (err) {
+    if (isFnUnavailableError(err)) {
+      throw Error('Tiên Thị cần triển khai Cloud Functions (`firebase deploy --only functions`) trên dự án Firebase.');
+    }
+    throw err;
+  }
 }
 
 // Spark mode: Firestore transactions with explicit security rules. No billing upgrade.

@@ -1,6 +1,6 @@
 // Full-game local playtest. This module deliberately never loads a saved profile.
-import {REALMS,WEAPONS} from './data.js';
-import {createDefaultProfile,canUseAdminTest,isAdminTestMode} from './state.js';
+import {REALMS,WEAPONS,rollGear} from './data.js';
+import {createDefaultProfile,canUseAdminTest,isAdminTestMode,equipFromBag} from './state.js';
 import {BASE,emptyProject,getMap,allMapIds,validateProject,assetValid,upgradeLegacyDraftScale} from './studioWorldModel.js';
 import {getCombat} from './studioCombatModel.js';
 import {getContent} from './studioContentModel.js';
@@ -22,7 +22,8 @@ export function parseLocalRun(loc=globalThis.location){
  if(!/^[A-Za-z][A-Za-z0-9_]{1,63}$/.test(map))throw Error('ID bản đồ thử không hợp lệ.');
  const weapon=q.get('weapon')||'sword',display=q.get('display')||'wide';
  if(!Object.hasOwn(WEAPONS,weapon)||!LOCAL_RUN_DISPLAYS.includes(display))throw Error('Binh khí hoặc chế độ màn hình không hợp lệ.');
- return {source,map,weapon,display,character:q.get('character')||'',
+ const hunt=q.get('hunt')||'';if(hunt&&!/^hunt_[a-z]+_[0-8]$/.test(hunt))throw Error('ID binh khí thử không hợp lệ.');
+ return {source,map,weapon,display,character:q.get('character')||'',...(hunt?{hunt}:{}),
   realm:!q.has('realm')||q.get('realm')==='auto'?'auto':intParam(q.get('realm'),0,REALMS.length-1,'Cảnh giới'),
   mastery:q.has('mastery')?intParam(q.get('mastery'),1,12,'Thuần thục'):1,
   revision:q.has('rev')?intParam(q.get('rev'),0,Number.MAX_SAFE_INTEGER,'Phiên bản'):null};
@@ -42,6 +43,7 @@ export function localRunMaps(project){
 export function localRunUrl(config,revision=null){
  const q=new URLSearchParams({admin:'1',studio:config.source,map:config.map,realm:String(config.realm),weapon:config.weapon,mastery:String(config.mastery),display:config.display});
  if(config.character)q.set('character',config.character);
+ if(config.hunt)q.set('hunt',config.hunt);
  if(revision!==null)q.set('rev',String(revision));
  return '/?'+q.toString();
 }
@@ -61,6 +63,9 @@ export function createLocalRunSession(state,config){
  profile.mastery[config.weapon]={level:config.mastery,hits:0};
  profile.zoneId=map.id;
  Object.defineProperties(profile,{_studioSandbox:{value:true},_studioLocalRun:{value:true}});
+ if(run.project.equipment?.enabled)Object.defineProperty(profile,'_equipmentRules',{value:run.project.equipment,configurable:true});
+ if(config.hunt){const loot=run.project.equipment?.weaponLoot,t=loot?.templates?.[config.hunt];if(!run.project.equipment?.enabled||!loot?.enabled||!t||t.weaponType!==config.weapon)throw Error('Binh khí thử không tồn tại hoặc sai hệ.');const g=rollGear(Math.max(1,profile.realmIdx+1),t.rarity,{template:t});profile.bag.push(g);if(!equipFromBag(profile,g.uid))throw Error('Chưa đủ cảnh giới trang bị binh khí thử.');}
+ if(run.project.skillProgression?.enabled)Object.defineProperty(profile,'_skillProgression',{value:run.project.skillProgression,configurable:true});
  return {...run,config,map,profile,content,combat,character,warnings:v.warnings};
 }
 export function localRunAssets(session){
@@ -70,6 +75,9 @@ export function localRunAssets(session){
   ...Object.values(combat.animations||{}).map(a=>a.asset),
   ...Object.values(combat.skills||{}).flatMap(s=>[s.iconAsset,s.vfxAsset]),
   ...Object.values(combat.skillOverrides||{}).flatMap(s=>[s.iconAsset,s.vfxAsset]),
+  ...Object.values(project.equipment?.items||{}).map(i=>i.asset),
+  ...Object.values(project.equipment?.weaponLoot?.templates||{}).flatMap(i=>[i.asset,i.worldAsset]),
+  ...Object.values(project.skillProgression?.extras||{}).flatMap(s=>[s.iconAsset,s.vfxAsset]),
   ...Object.values(combat.vfxOverrides||{}).map(s=>typeof s==='string'?s:s?.asset),
   ...Object.values(content.items||{}).map(i=>i.asset),
   p.titleBgAsset,p.titleLogoAsset

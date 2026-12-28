@@ -1,9 +1,14 @@
+import {validateWeaponLoot} from './weaponLoot.js';
+import {validateEquipmentRules} from './equipmentSystem.js';
 // World Studio schema v1. Values are WORLD PIXELS; existing spawn stats are already scaled.
-import {ZONES, REALMS, WORLD_MONSTERS, WEATHER_CYCLE} from './data.js';
+import {ZONES, REALMS, WEAPONS, WORLD_MONSTERS, WEATHER_CYCLE} from './data.js';
 import {runtimeMonster,validateCombat,getCombat,baseMonsterEditId,baseAnimEditId} from './studioCombatModel.js';
 import {validateContent,lootItems,getContent,STOCK_ITEMS} from './studioContentModel.js';
 import {CollisionField} from './collision.js';
 import {refreshChronicleCatalog} from './chronicle.js';
+import {validateElementRules} from './elementSystem.js';
+import {validateWeaponBalance} from './weaponBalance.js';
+import {validateSkillProgression} from './skillProgression.js';
 export const VERSION=1;
 export const copy=v=>JSON.parse(JSON.stringify(v));
 export const BASE=copy(ZONES);
@@ -167,8 +172,27 @@ export function upgradeLegacyDraftScale(project){
 export function validateProject(project,assetIds=null){
  const errors=[],warnings=[];const err=(id,t)=>errors.push(id+': '+t);const warn=(id,t)=>warnings.push(id+': '+t);
  if(!plain(project)||project.schemaVersion!==VERSION||!plain(project.maps)){return {errors:['Phiên bản cấu hình không hợp lệ.'],warnings};}
+ errors.push(...validateElementRules(project.elements));
+ errors.push(...validateWeaponBalance(project.weaponBalance));
+ errors.push(...validateSkillProgression(project.skillProgression,project));
+ if(project.skillProgression&&!errors.length){
+   const c=project.skillProgression,validMaps=new Set(allMapIds(project)),validMonsters=new Set([...MONSTERS.keys(),...Object.keys(getCombat(project).monsters||{})]);
+   for(const [id,r] of [...Object.entries(c.stockRules),...Object.entries(c.extras).map(([id,s])=>[id,s.rule])]){
+     if(r.mapId&&!validMaps.has(r.mapId))errors.push(id+': bản đồ rơi bí tịch không tồn tại.');
+     if(r.monsterId&&!validMonsters.has(r.monsterId))errors.push(id+': quái/boss rơi bí tịch không tồn tại.');
+   }
+   if(assetIds)for(const s of Object.values(c.extras))for(const a of [s.iconAsset,s.vfxAsset])if(a&&!assetIds.has(a))errors.push(s.id+': tài nguyên ảnh không tồn tại.');
+ }
+ errors.push(...validateEquipmentRules(project.equipment,{maps:new Set(allMapIds(project).filter(id=>!getMap(project,id)?.isSafeZone)),monsters:new Set([...MONSTERS.keys(),...Object.keys(getCombat(project).monsters||{})]),assets:assetIds}));
+ errors.push(...validateWeaponLoot(project.equipment?.weaponLoot,{maps:new Set(allMapIds(project).filter(id=>!getMap(project,id)?.isSafeZone)),monsters:new Set([...MONSTERS.keys(),...Object.keys(getCombat(project).monsters||{})]),assets:assetIds}));
  const combat=validateCombat(project,assetIds);errors.push(...combat.errors);warnings.push(...combat.warnings);
  if(combat.errors.length)return {errors,warnings};
+ if(project.elements&&!errors.length){
+  const validSkills=new Set([...Object.values(WEAPONS).flatMap(w=>w.skills.map(s=>s.id)),...Object.keys(getCombat(project).skills||{})]);
+  const validMonsters=new Set([...WORLD_MONSTERS.map(m=>m.id),...Object.keys(getCombat(project).monsters||{})]);
+  for(const id of Object.keys(project.elements.skillElements))if(!validSkills.has(id))err('Ngũ Hành','Chiêu không tồn tại: '+id);
+  for(const id of Object.keys(project.elements.monsterElements))if(!validMonsters.has(id))err('Ngũ Hành','Quái không tồn tại: '+id);
+ }
  const content=validateContent(project,assetIds);errors.push(...content.errors);warnings.push(...content.warnings);if(content.errors.length)return {errors,warnings};
  const ids=Object.keys(project.maps);
  if(ids.length>150){return {errors:['Tối đa 150 bản đồ chỉnh sửa.'],warnings};}

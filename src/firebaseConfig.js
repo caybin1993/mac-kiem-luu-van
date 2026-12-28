@@ -1,19 +1,16 @@
 // Cấu hình Firebase Project: mac-kiem-luu-van
-export const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDSV1kf0nlkuvUpeZRqt-LfYCmi-98MupE",
-  authDomain: "mac-kiem-luu-van.firebaseapp.com",
-  projectId: "mac-kiem-luu-van",
-  // Dán URL Realtime Database vùng Singapore (asia-southeast1) tại đây sau khi bật trong Firebase Console.
-  // Ví dụ: "https://mac-kiem-luu-van-default-rtdb.asia-southeast1.firebasedatabase.app"
-  databaseURL: "https://mac-kiem-luu-van-default-rtdb.asia-southeast1.firebasedatabase.app",
-  storageBucket: "mac-kiem-luu-van.firebasestorage.app",
-  messagingSenderId: "978347901130",
-  appId: "1:978347901130:web:93088b9cb2d75faaa1f433",
-  measurementId: "G-6C02J2FZ1M"
-};
+// MKLV 5: legacy adapter retained for reference; no production endpoints.
+export const FIREBASE_CONFIG = Object.freeze({
+  apiKey: '', authDomain: '', projectId: '', databaseURL: '',
+  storageBucket: '', messagingSenderId: '', appId: '', measurementId: ''
+});
 
 let localOfflineMode=false;
-export function isLocalOfflineMode(){return localOfflineMode;}
+let guestOfflineMode=false;
+export function isLocalOfflineMode(){return localOfflineMode||guestOfflineMode;}
+// Guest is explicitly offline, even on a hosted frontend. This never grants admin rights.
+export function enterGuestOfflineMode(){guestOfflineMode=true;}
+export function exitGuestOfflineMode(){guestOfflineMode=false;}
 // In-memory only; refresh returns to normal online mode. Never enable on production.
 export function enterLocalOfflineMode(loc=globalThis.location){
   if(!loc||!['localhost','127.0.0.1','[::1]','::1'].includes(loc.hostname))return false;
@@ -21,7 +18,7 @@ export function enterLocalOfflineMode(loc=globalThis.location){
 }
 
 export function isFirebaseConfigured() {
-  if(localOfflineMode)return false;
+  if(isLocalOfflineMode())return false;
   return Boolean(
     FIREBASE_CONFIG.apiKey &&
     FIREBASE_CONFIG.projectId &&
@@ -32,7 +29,7 @@ export function isFirebaseConfigured() {
 
 // Kiểm tra đã cấu hình URL Firebase Realtime Database (RTDB) hay chưa
 export function isRtdbConfigured() {
-  if(localOfflineMode)return false;
+  if(isLocalOfflineMode())return false;
   const url = String(FIREBASE_CONFIG.databaseURL || '').trim();
   return /^https:\/\/.+\.(firebaseio\.com|firebasedatabase\.app)\/?$/i.test(url);
 }

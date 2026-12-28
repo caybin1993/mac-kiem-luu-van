@@ -80,7 +80,8 @@ export function preloadWeaponLevelSprites() {
       const entry = { img, ready: false };
       img.onload = () => { entry.ready = true; };
       img.onerror = () => { entry.ready = false; };
-      img.src = getWeaponLevelIconUrl(weaponId, lv);
+      const asset = getWeaponLevelIconUrl(weaponId, lv);
+      img.src = typeof URL === 'function' && import.meta.url ? new URL('../'+asset, import.meta.url).href : asset;
       spriteCache.set(key, entry);
     }
   }

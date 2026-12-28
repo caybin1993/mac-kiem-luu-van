@@ -1,4 +1,5 @@
-import { computeStats,gearEligible,equipFromBag } from './state.js';
+import {equipmentRules} from './equipmentSystem.js';
+import { computeStats,gearEligible,equipFromBag,resolveWeaponSlotForItem,isWeaponSlot } from './state.js';
 export const GEAR_PROMPT_SECONDS=5;
 export function formatNumber(n){
  const v=Number(n)||0;
@@ -18,15 +19,15 @@ export function formatCompactNumber(n){
 export const signed=n=>`${n>=0?'+':''}${Math.round(n*10)/10}`;
 export function evaluateGear(profile,item){
  if(!gearEligible(profile,item))return null;
- const old=profile.equipment[item.slot];if(old?.uid===item.uid)return null;
- const before=computeStats(profile),after=computeStats({...profile,equipment:{...profile.equipment,[item.slot]:item}});
+ const slot=isWeaponSlot(item.slot)?resolveWeaponSlotForItem(profile,item):item.slot;const old=profile.equipment[slot];if(old?.uid===item.uid)return null;
+ const before=computeStats(profile),after=computeStats({...profile,...(equipmentRules(profile)?{_studioSandbox:true,_equipmentRules:equipmentRules(profile)}:{}),equipment:{...profile.equipment,[slot]:item}});
  const cpDiff=after.cp-before.cp;
  // A complete stat replacement simulation includes enhancement, seals and percent bonuses.
  const stats=[['Công',before.atk,after.atk],['Sinh lực',before.maxHp,after.maxHp],['Thủ',before.def,after.def],['Bạo kích',before.crit,after.crit],['Tốc độ',before.moveSpd,after.moveSpd]].map(([label,from,to])=>({label,from,to,delta:Math.round((to-from)*10)/10})).filter(v=>v.delta!==0);
  // Prefer total power. Equal-power gear can still be an upgrade if a stat improves without any stat losing value.
  const statUpgrade=cpDiff===0&&stats.some(s=>s.delta>0)&&stats.every(s=>s.delta>=0);
  if(old&&cpDiff<=0&&!statUpgrade)return null;
- return {item,old,cpDiff,beforeCp:before.cp,afterCp:after.cp,stats,rank:cpDiff,slot:item.slot,uid:item.uid};
+ return {item,old,cpDiff,beforeCp:before.cp,afterCp:after.cp,stats,rank:cpDiff,slot,uid:item.uid};
 }
 
 export class GearPromptQueue {

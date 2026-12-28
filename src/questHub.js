@@ -265,6 +265,8 @@ export function renderDemonQuestsPanel(profile) {
       const prog = getDemonQuestProgress(profile, q);
       const claimed = qh.claimedDemon.includes(q.id);
       const ready = prog >= q.goal && !claimed;
+      return { q, prog, claimed, ready, rank: ready ? 0 : claimed ? 2 : 1 };
+    }).sort((a, b) => a.rank - b.rank).map(({ q, prog, claimed, ready }) => {
       const zName = ZONES[q.zoneId]?.name || q.zoneId;
       return `
         <div class="ui-card qh-quest-row ${claimed ? 'is-done' : ready ? 'is-ready' : ''}">
@@ -299,6 +301,8 @@ export function renderChallengesPanel(profile) {
       const prog = Math.min(ch.goal, Math.floor(ch.progress(profile) || 0));
       const claimed = qh.claimedChallenges.includes(ch.id);
       const ready = prog >= ch.goal && !claimed;
+      return { ch, prog, claimed, ready, rank: ready ? 0 : claimed ? 2 : 1 };
+    }).sort((a, b) => a.rank - b.rank).map(({ ch, prog, claimed, ready }) => {
       return `
         <div class="ui-card qh-quest-row ${claimed ? 'is-done' : ready ? 'is-ready' : ''}">
           <div class="qh-q-info">

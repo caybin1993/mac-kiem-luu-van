@@ -1,0 +1,32 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {WEAPONS,skillUnlocked} from '../src/data.js';
+import {createDefaultProfile,computeStats} from '../src/state.js';
+import {defaultSkillProgression,validateSkillProgression,studySkills,studyStatus,studyState,recordStudyKill,learnStudy,practiceStudy,upgradeStudy,studyDamageFactor} from '../src/skillProgression.js';
+import {normalizeDualSkillConfig,skillAtSlot,assignDualSkill} from '../src/skillLoadout.js';
+import {validateProject} from '../src/studioWorldModel.js';
+import {runBalanceSuite,inspectBalanceSkills} from '../src/weaponBalanceLab.js';
+const cfg=defaultSkillProgression(),draft=JSON.parse(fs.readFileSync('.studio-data/world.json')).draft,project={...draft,skillProgression:cfg};
+assert.equal(Object.keys(cfg.extras).length,26);assert.equal(Object.keys(cfg.archivedExtras).length,104);assert.deepEqual(validateSkillProgression(cfg),[]);assert.deepEqual(validateProject(project).errors,[]);
+assert(validateSkillProgression({...cfg,extras:{...cfg.extras,bad:{id:'bad'}}}).length);
+const old=createDefaultProfile({weapon:'sword'});assert.equal(studySkills(old,'sword').length,10);assert.equal(WEAPONS.sword.skills.filter(s=>skillUnlocked(old,s)).length,4);
+const before=JSON.stringify(computeStats(old));Object.defineProperties(old,{_studioSandbox:{value:true},_skillProgression:{value:cfg}});assert.equal(JSON.stringify(computeStats(old)),before);
+for(const wid of Object.keys(WEAPONS)){
+ const p=createDefaultProfile({weapon:wid});p._studioSandbox=true;p._skillProgression=cfg;
+ const all=studySkills(p,wid);assert.equal(all.length,12);assert.equal(all.filter(s=>skillUnlocked(p,s,wid)).length,3);
+ normalizeDualSkillConfig(p);assert.equal([0,1,2,3,4].map(i=>skillAtSlot(p,i)).filter(Boolean).length,3);
+ assert.equal([5,6,7,8,9].map(i=>skillAtSlot(p,i)).filter(Boolean).length,3);
+ assert(!assignDualSkill(p,1,all[10].id,3));p.realmIdx=1;p.mastery[wid].level=2;
+ assert(skillUnlocked(p,all[3],wid));assert(assignDualSkill(p,1,all[3].id,3));
+ p.realmIdx=14;p.mastery[wid].level=12;p.lingGen='kim';
+ const target=all[10],t=studyStatus(p,target,wid);assert(t.eligible&&!t.unlocked);
+ assert(!learnStudy(p,wid,target.id).ok);
+ const state=studyState(p);state.pages[target.id]=t.r.pages;
+ assert(learnStudy(p,wid,target.id).ok);assert(skillUnlocked(p,target,wid));assert(!learnStudy(p,wid,target.id).ok);assert(assignDualSkill(p,1,target.id,4));assert.equal(skillAtSlot(p,4).id,target.id);
+ for(let i=0;i<30;i++)practiceStudy(p,target.id);p.nguyenBao=1000;assert(upgradeStudy(p,wid,target.id).ok);assert.equal(studyDamageFactor(p,target.id),1.05);
+ const drops=recordStudyKill(p,{id:'test',realmTier:14,safe:false},{boss:true},wid,()=>0);assert(drops.length<=2&&drops.length>0);
+ assert.equal(recordStudyKill(p,{id:'test',realmTier:14,safe:true},{boss:true},wid,()=>0).length,0);
+}
+const r=runBalanceSuite(project,{realm:8,mastery:12,rootKind:'dual',root:'kim',secondary:'thuy',seconds:30});
+assert.equal(r.skills.length,156);assert.equal(r.pve.length*4,52);assert.equal(r.duels.length,182);assert.equal(inspectBalanceSkills(project,{realm:0,mastery:1}).filter(s=>s.unlocked).length,39);
+console.log('PASS: 156 skills, exactly 3 per school at creation, legacy stats, real assignment, manual/upgrade/drop gates, 52 PvE and 182 PvP. Balance warnings:',r.warnings.join('; ')||'none');

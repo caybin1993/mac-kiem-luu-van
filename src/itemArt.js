@@ -39,7 +39,10 @@ function drawSlotBackdrop(g, th) {
   p(g, 30, 1, 1, 30, th.dark);
 }
 
-export function getGearIconUrl(slotId, rarityIdx = 0) {
+export function getGearIconUrl(slotId, rarityIdx = 0, item=null) {
+  if(item?.iconAsset&&/^assets\/[a-z0-9_./-]+\.(png|webp)$/i.test(item.iconAsset)&&!item.iconAsset.includes('..'))return item.iconAsset;
+  if(slotId==='weapon2')slotId='weapon';
+  if(['bracer','belt','ring'].includes(slotId))return 'assets/gear/'+slotId+'_'+Math.max(0,Math.min(8,rarityIdx)) + '.png';
   const r = Math.max(0, Math.min(4, rarityIdx));
   if (gameAssets.ready && gameAssets.gearIcons && gameAssets.gearIcons[`${slotId}_${r}`]) {
     return gameAssets.gearIcons[`${slotId}_${r}`];

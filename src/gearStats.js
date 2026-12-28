@@ -27,7 +27,8 @@ const SLOT_PRIMARY_POOLS = {
   head:     [['hp', 'def'], ['hp', 'mp'], ['hp', 'cdr'], ['def', 'dodge']],
   body:     [['hp', 'def'], ['hp', 'dmgRed'], ['def', 'dmgRed'], ['hp', 'hpRegen']],
   boots:    [['spd', 'dodge'], ['spd', 'hp'], ['spd', 'atk'], ['dodge', 'hp']],
-  back:     [['hp', 'atk'], ['atk', 'lifesteal'], ['hp', 'skillDmg'], ['def', 'cdr']]
+  back:     [['hp', 'atk'], ['atk', 'lifesteal'], ['hp', 'skillDmg'], ['def', 'cdr']],
+  bracer: [['atk','def'],['atk','armorPen']], belt:[['hp','def'],['hp','hpRegen']], ring:[['mp','crit'],['atk','cdr']]
 };
 
 // Full secondary substat pool weighted by slot theme
@@ -37,7 +38,8 @@ const SLOT_SUB_POOL = {
   head:     ['def', 'hp', 'mp', 'cdr', 'dodge', 'dmgRed', 'hpRegen', 'crit', 'atk'],
   body:     ['def', 'hp', 'dmgRed', 'hpRegen', 'dodge', 'mp', 'atk', 'cdr', 'lifesteal'],
   boots:    ['spd', 'dodge', 'hp', 'atk', 'crit', 'def', 'cdr', 'hpRegen', 'dmgRed'],
-  back:     ['skillDmg', 'critDmg', 'lifesteal', 'atk', 'hp', 'def', 'cdr', 'armorPen', 'dodge']
+  back:     ['skillDmg', 'critDmg', 'lifesteal', 'atk', 'hp', 'def', 'cdr', 'armorPen', 'dodge'],
+  bracer:['atk','def','armorPen','crit','dmgRed'], belt:['hp','def','hpRegen','dmgRed','mp'], ring:['mp','crit','cdr','skillDmg','lifesteal']
 };
 
 function randRange(min, max, rng = Math.random) {
@@ -82,7 +84,7 @@ export function rollGearAffixes(slotId, level = 1, rarityIdx = 0, rarMult = 1.0,
         ? 4
         : rarityIdx === 3
           ? 5
-          : 6;
+          : Math.min(8,6+Math.floor((rarityIdx-4)/2));
 
   // Fill remaining lines from weighted slot substat pool without duplicates
   const pool = [...(SLOT_SUB_POOL[slotId] || GEAR_STAT_DEFS.map((d) => d.key))];
@@ -121,10 +123,10 @@ export function formatGearStats(stats) {
   return parts.join(' · ');
 }
 
-export function calcGearItemScore(gear, slotEnhanceLv = null) {
+export function calcGearItemScore(gear, slotEnhanceLv = null, enhancementMult = null) {
   if (!gear || !gear.stats) return 0;
   const lv = slotEnhanceLv != null ? Math.max(0, Math.floor(Number(slotEnhanceLv) || 0)) : (gear.enhance || 0);
-  const em = lv <= 10 ? 1 + lv * 0.14 : lv <= 30 ? 2.4 + (lv - 10) * 0.16 : 5.6 + (lv - 30) * 0.2;
+  const em = enhancementMult ?? (lv <= 10 ? 1 + lv * 0.14 : lv <= 30 ? 2.4 + (lv - 10) * 0.16 : 5.6 + (lv - 30) * 0.2);
   let score = (gear.seals || 0) * (8 * STAT_SCALE * 12 + 60 * STAT_SCALE * 1.5);
   for (const def of GEAR_STAT_DEFS) {
     const raw = Number(gear.stats[def.key] || 0);

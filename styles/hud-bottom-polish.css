@@ -1,0 +1,319 @@
+/* Mặc Kiếm Lưu Vân — lower HUD, matched to the antique jade/bronze top cards.
+   Presentation only; preserve button IDs, layout geometry, hit targets and state classes. */
+#phone-shell #game-screen #hud-bottom {
+  --dock-ink: #102022;
+  --dock-jade: #8ed1b7;
+  --dock-gold: #e8c68a;
+  --dock-surface: linear-gradient(180deg,#294640 0 16%,#1c3532 16% 48%,#152a2a 48% 88%,#102022 88%);
+  --dock-current: linear-gradient(180deg,#518875 0 15%,#316453 15% 48%,#244b40 48% 88%,#1b3931 88%);
+  --dock-locked: linear-gradient(180deg,#37413f 0 15%,#25302f 15% 48%,#1d2526 48% 88%,#141c1e 88%);
+  --dock-bronze: url('../assets/ui/frames/frame-slot.png');
+  --dock-green: url('../assets/ui/frames/frame-slot-jade.png');
+  --dock-iron: url('../assets/ui/frames/frame-slot-locked.png');
+}
+#phone-shell #game-screen #hud-bottom :is(.dual-hud-btn,.util-pill,.extra-combat-btn,.dash-btn,.atk-main-btn,.legend-toggle,.skill-edit-btn,.oq-btn,.chat-fab-btn) {
+  border: 3px solid transparent !important;
+  border-image: var(--dock-bronze) 8 stretch !important;
+  border-radius: 0 !important;
+  background: var(--dock-surface) !important;
+  background-clip: padding-box !important;
+  color: #f5e5bc;
+  text-shadow: 0 1px #0a1718;
+  box-shadow: inset 0 0 0 1px #34483c, 0 2px 0 #091315 !important;
+  font-variant-numeric: tabular-nums;
+}
+#phone-shell #game-screen #hud-bottom :is(.dual-hud-btn.active,.util-pill.active,#btn-toggle-mount.active,.chat-fab-btn.is-open,.legend-toggle.is-open) {
+  border-image-source: var(--dock-green) !important;
+  background: var(--dock-current) !important;
+  color: #efffdf;
+  box-shadow: inset 0 0 0 1px #78af8b, 0 2px 0 #091315 !important;
+}
+#phone-shell #game-screen #hud-bottom .dual-hud-btn {
+  position: relative;
+  text-align: left;
+  gap: 3px;
+  padding: 2px 4px !important;
+  font-size: clamp(8px,2.1cqw,12px) !important;
+}
+#phone-shell #game-screen #hud-bottom .dual-hud-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 2px; bottom: 2px;
+  width: 2px; background: #9edcaa;
+  pointer-events: none;
+}
+#phone-shell #game-screen #hud-bottom .dual-hud-btn img {
+  width: 18px; height: 18px; flex: 0 0 18px;
+}
+#phone-shell #game-screen #hud-bottom .dual-hud-btn span { min-width: 0; }
+#phone-shell #game-screen #hud-bottom .left-mini-row .util-pill {
+  justify-content: center;
+  padding: 2px 1px !important;
+  gap: 1px !important;
+}
+#phone-shell #game-screen #hud-bottom .left-mini-row .util-pill .action-icon {
+  width: clamp(23px,6.6cqw,36px) !important;
+  height: clamp(23px,6.6cqw,36px) !important;
+  max-height: 62%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 #091619);
+}
+#phone-shell #game-screen #hud-bottom .left-mini-row .util-pill span {
+  color: inherit;
+  font-size: clamp(8px,2.2cqw,11px) !important;
+  line-height: 1.12 !important;
+  letter-spacing: -.2px !important;
+}
+/* Skill sockets: jade for regular arts, bronze for advanced/ultimate arts.
+   The original illustrations remain intact, independent of the frame. */
+#phone-shell #game-screen #hud-bottom .skill-btn {
+  --skill-rim: #7cb39a;
+  border: 3px solid transparent !important;
+  border-image: var(--dock-green) 8 stretch !important;
+  border-radius: 0 !important;
+  background: #101f23 !important;
+  box-shadow: 0 2px 0 #0a1417, inset 0 0 0 1px #38514a !important;
+  isolation: isolate;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn.ult-btn {
+  --skill-rim: #e1b773;
+  border-image-source: var(--dock-bronze) !important;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn.legend-rank-1 { --skill-rim: #8ad3e5; }
+#phone-shell #game-screen #hud-bottom .skill-btn.legend-rank-2 { --skill-rim: #bba2e4; }
+#phone-shell #game-screen #hud-bottom .skill-btn.legend-rank-3 { --skill-rim: #f5cd70; }
+#phone-shell #game-screen #hud-bottom .skill-btn.legend-rank-4 { --skill-rim: #f49e83; }
+#phone-shell #game-screen #hud-bottom .skill-btn .sk-icon {
+  position: absolute;
+  inset: 1px;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn .skill-art-img {
+  border-radius: 0 !important;
+  object-fit: cover !important;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--skill-rim);
+  z-index: 1;
+  pointer-events: none;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn .sk-key {
+  left: 1px; top: 1px;
+  min-width: 11px; height: 12px;
+  display: grid; place-items: center;
+  padding: 0 1px;
+  background: #142220eb;
+  border: 1px solid #8d7850;
+  color: #fff2c9;
+  font-size: clamp(8px,2.1cqw,11px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 1px #0b1415;
+  pointer-events: none;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn :is(.skill-lock,.legend-mark) {
+  z-index: 4;
+  right: 1px; bottom: 1px;
+  color: var(--skill-rim);
+  background: #101b1ee8;
+  border-radius: 0;
+  text-shadow: 0 1px #0b1415;
+  pointer-events: none;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn .legend-mark { border: 1px solid var(--skill-rim); }
+#phone-shell #game-screen #hud-bottom .skill-btn.skill-locked {
+  --skill-rim: #697573;
+  border-image-source: var(--dock-iron) !important;
+  background: #1a2628 !important;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn.skill-locked .sk-icon { opacity: .43; }
+#phone-shell #game-screen #hud-bottom .skill-btn.skill-locked .skill-lock { color: #e4c88b; }
+#phone-shell #game-screen #hud-bottom .skill-btn.skill-empty {
+  --skill-rim: #72827b;
+  border-image-source: var(--dock-iron) !important;
+  background: #172729 !important;
+  opacity: 1;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn .slot-empty-plus { color: #8eb0a4; }
+#phone-shell #game-screen #hud-bottom .skill-btn.empowered:not(.skill-locked) {
+  --skill-rim: #ffe1a1;
+  border-image-source: var(--dock-bronze) !important;
+  box-shadow: inset 0 0 0 1px #e4c17f, 0 0 0 1px #dfbc73 !important;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn.is-aiming {
+  --skill-rim: #d5ffde;
+  outline: 2px solid #a4e0bd;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px #28533f !important;
+}
+#phone-shell #game-screen #hud-bottom :is(.sk-cd-mask,#dash-cd-mask) {
+  background: #0b191de0 !important;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(12px,3.6cqw,19px);
+  color: #fff1c7 !important;
+  text-shadow: 0 1px #000, 1px 0 #000, -1px 0 #000 !important;
+  pointer-events: none;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn :is(.sk-cd-mask.cooling) {
+  box-shadow: inset 0 -2px #81ba9e;
+}
+#phone-shell #game-screen #hud-bottom .skill-btn:is(.skill-no-mana,.skill-controlled)::after {
+  bottom: 1px; border-radius: 0; z-index: 5;
+}
+#phone-shell #game-screen #hud-bottom .advanced-row .legend-split-wrap {
+  gap: 3px;
+}
+#phone-shell #game-screen #hud-bottom .advanced-row .legend-toggle {
+  font-size: clamp(8px,2.05cqw,11px) !important;
+  padding: 0 2px !important;
+  min-width: 0;
+  color: #f5d99e;
+}
+#phone-shell #game-screen #hud-bottom .advanced-row .skill-edit-btn {
+  min-width: 0;
+  font-size: clamp(12px,3.6cqw,16px);
+}
+#phone-shell #game-screen #hud-bottom .extra-combat-row {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 3px !important;
+}
+#phone-shell #game-screen #hud-bottom .extra-combat-btn {
+  min-width: 0;
+  padding: 2px 1px !important;
+  font-size: clamp(7.6px,2cqw,10.5px) !important;
+  color: #f9e0ac;
+  white-space: nowrap;
+}
+#phone-shell #game-screen #hud-bottom .extra-combat-btn small { font-size: inherit; color: #d7ba8a; }
+#phone-shell #game-screen #hud-bottom .extra-combat-btn:disabled {
+  border-image-source: var(--dock-iron) !important;
+  background: var(--dock-locked) !important;
+  color: #aab8b2;
+  opacity: .9;
+}
+#phone-shell #game-screen #hud-bottom .dash-btn {
+  border-image-source: var(--dock-green) !important;
+  background: var(--dock-current) !important;
+  color: #ebffe7 !important;
+  font-size: clamp(9px,2.55cqw,13px) !important;
+}
+#phone-shell #game-screen #hud-bottom .dash-btn .dash-label { gap: 2px !important; }
+#phone-shell #game-screen #hud-bottom .dash-btn.is-cooling {
+  border-image-source: var(--dock-iron) !important;
+  filter: none;
+}
+#phone-shell #game-screen #hud-bottom .atk-main-btn {
+  background: linear-gradient(180deg,#ad6b46 0 15%,#8b4232 15% 48%,#6f3329 48% 88%,#51291f 88%) !important;
+  color: #fff0cb !important;
+  text-shadow: 0 1px #361e16 !important;
+  box-shadow: inset 0 0 0 1px #b37751, 0 2px 0 #101514 !important;
+}
+#phone-shell #game-screen #hud-bottom :is(.dash-btn,.atk-main-btn) .px-icon {
+  filter: drop-shadow(0 1px 0 #0c1718) !important;
+  image-rendering: pixelated;
+}
+/* Seven engraved tablets, one continuous bronze-and-jade dock.
+   Keep the existing tab order and artwork. */
+#phone-shell #game-screen #hud-bottom .bottom-nav-dock {
+  border: 5px solid transparent !important;
+  border-image: url('../assets/ui/frames/frame-panel.png') 10 stretch !important;
+  border-radius: 0 !important;
+  background: #102324 !important;
+  background-clip: padding-box !important;
+  box-shadow: inset 0 0 0 1px #415a4a, 0 2px 0 #091315 !important;
+  gap: 2px !important;
+  padding: 2px !important;
+}
+#phone-shell #game-screen #hud-bottom .nav-tab-btn {
+  position: relative;
+  border: 2px solid transparent !important;
+  border-image: var(--dock-bronze) 8 stretch !important;
+  border-radius: 0 !important;
+  background: var(--dock-surface) !important;
+  background-clip: padding-box !important;
+  box-shadow: inset 0 0 0 1px #3a5045 !important;
+  padding: 2px 0 !important;
+  gap: 2px !important;
+  min-height: 0;
+}
+#phone-shell #game-screen #hud-bottom .nav-tab-btn :is(img,.px-icon) {
+  width: clamp(23px,6.7cqw,34px) !important;
+  height: clamp(23px,6.7cqw,34px) !important;
+  max-width: 96%;
+  filter: drop-shadow(0 1px 0 #091517);
+}
+#phone-shell #game-screen #hud-bottom .nav-tab-btn b {
+  font-size: clamp(7.5px,2.05cqw,11px) !important;
+  color: #fff0cb !important;
+  line-height: 1.1 !important;
+  letter-spacing: -.23px !important;
+}
+#phone-shell #game-screen #hud-bottom .nav-tab-btn:is(.active,:hover,:focus-visible,:active) {
+  border-image-source: var(--dock-green) !important;
+  background: var(--dock-current) !important;
+}
+#phone-shell #game-screen #hud-bottom :is(.util-pill,.dual-hud-btn,.extra-combat-btn,.legend-toggle,.skill-edit-btn,.chat-fab-btn):not(:disabled):hover { filter: brightness(1.12); }
+#phone-shell #game-screen #hud-bottom button:focus-visible {
+  outline: 2px solid #d9f6b4;
+  outline-offset: -2px;
+}
+@container (max-width: 380px) {
+  #phone-shell #game-screen #hud-bottom .nav-tab-btn :is(img,.px-icon) { width: 23px !important; height: 23px !important; }
+  #phone-shell #game-screen #hud-bottom .nav-tab-btn b { font-size: 8px !important; letter-spacing: -.35px !important; }
+  #phone-shell #game-screen #hud-bottom .advanced-row .skill-edit-btn { flex-basis: 25px; width: 25px; }
+  #phone-shell #game-screen #hud-bottom .left-mini-row .util-pill .action-icon { width: 23px !important; height: 23px !important; }
+}
+@media (min-width: 720px) and (orientation:landscape) {
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .nav-tab-btn b { font-size: 10.5px !important; }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .nav-tab-btn :is(img,.px-icon) { width: 29px !important; height: 29px !important; }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .left-mini-row .util-pill .action-icon { width: 25px !important; height: 25px !important; }
+}
+/* Very narrow displays: wrap labels rather than cut off their last syllable. */
+#phone-shell #game-screen #hud-bottom .legend-toggle span { margin-left: 0; }
+@container (max-width:380px) {
+  #phone-shell #game-screen #hud-bottom .nav-tab-btn b {
+    white-space: normal !important;
+    overflow-wrap: normal;
+    text-align: center;
+  }
+  #phone-shell #game-screen #hud-bottom .advanced-row .legend-toggle { padding: 0 1px !important; }
+  #phone-shell #game-screen #hud-bottom .advanced-row .legend-toggle span { display: none; }
+}
+@media (max-width:719px) and (orientation:landscape) {
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .bottom-nav-dock {
+    flex: 0 0 166px;
+    width: 166px !important;
+    height: 76px !important;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+  }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .nav-tab-btn :is(img,.px-icon) { width: 14px !important; height: 14px !important; }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .nav-tab-btn b {
+    font-size: 7px !important; white-space: normal !important; text-align: center; letter-spacing: -.35px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .extra-combat-btn {
+    white-space: normal;
+    font-size: 7px !important;
+    min-height: 22px;
+  }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .advanced-row .legend-toggle {
+    white-space: normal; font-size: 7.5px !important; line-height: 1;
+  }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .advanced-row .legend-toggle span { display: none; }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .advanced-row .skill-edit-btn { flex-basis: 19px; width: 19px; min-height: 0; }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom :is(.dash-btn,.atk-main-btn) {
+    height: 30px !important; font-size: 8px !important; padding: 1px 2px !important; gap: 2px !important;
+  }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom :is(.dash-btn,.atk-main-btn) .px-icon { width: 12px !important; height: 12px !important; }
+  #phone-shell[data-display="landscape"] #game-screen #hud-bottom .left-mini-row .util-pill .action-icon { width: 13px !important; height: 13px !important; }
+}

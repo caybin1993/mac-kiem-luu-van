@@ -45,6 +45,7 @@ export function bindSkillAimButtons({buttons,canvas,getWorld,onEmpty,onSound}){
   button.addEventListener('click',e=>{e.preventDefault();if(e.detail===0&&Date.now()-lastPointerAt>350&&!active)tap(getWorld(),slot);});
  }
  window.addEventListener('blur',clear);
+ window.addEventListener('mklv-layoutchange',()=>{if(active){lastPointerAt=Date.now();clear();}});
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){e.preventDefault();clear();}},true);
  return clear;
 }

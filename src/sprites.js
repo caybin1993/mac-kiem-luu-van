@@ -3,6 +3,7 @@ import { gameAssets } from './assets.js';
 import { getArchetypeSprite, tryGetCustomMonsterImage } from './archetypeSprites.js';
 import { WEAPONS } from './data.js';
 import { drawMountInWorld, drawWingsInWorld, getMountMetrics } from './itemArt.js';
+import {getAppearanceImage,drawWeaponRarityAura} from './weaponAppearance.js';
 import { getWeaponLevelSprite, getWeaponLevelInfo } from './weaponLevels.js';
 import { renderWeaponVFX } from './weaponVfx.js';
 
@@ -218,15 +219,22 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     wingAction = {},
     scale = 2,
     showWeapon = true,
+    weaponStowed = false,
     weaponSide = null,
     weaponLevel = 1,
+    weaponAppearance = null,
     enhanceLv = 0
   } = opts;
 
   const weaponVisible = showWeapon && !tintOnly && !defeatProgress && !!WEAPONS[weapon];
   const follower = (rideX = 0, rideY = 0, bob = 0, front = false) => {
-    if (!weaponVisible || !!(attacking > 0.04) !== front) return;
-    drawFollowingWeapon(ctx, weapon, { rideX, rideY, bob, scale, facing, dirMode, walkPhase, isMoving, aimAngle, attacking, weaponSide, weaponLevel, enhanceLv });
+    if (!weaponVisible) return;
+    if (weaponStowed && attacking <= 0.04) {
+      if ((dirMode === 'up') === front) drawSheathedWeapon(ctx, weapon, {rideX,rideY,bob,scale,facing,dirMode,weaponLevel,weaponAppearance,walkPhase});
+      return;
+    }
+    if (!!(attacking > 0.04) !== front) return;
+    drawFollowingWeapon(ctx, weapon, { rideX, rideY, bob, scale, facing, dirMode, walkPhase, isMoving, aimAngle, attacking, weaponSide, weaponLevel, weaponAppearance, enhanceLv });
   };
 
   const sidePack = gameAssets.ready && gameAssets.playerSide
@@ -238,12 +246,15 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
   if (sidePack) {
     const isDefeated = defeatProgress > 0;
     const isDown = !isDefeated && dirMode === 'down';
-    const flipX = facing < 0 ? -1 : 1;
+    const isUp = !isDefeated && dirMode === 'up';
+    const useDownSprite = isDown && Boolean(sidePack.idleDown);
+    const useUpSprite = isUp && Boolean(sidePack.idleUp);
+    const flipX = (useDownSprite || useUpSprite) ? 1 : (facing < 0 ? -1 : 1);
     const activeMount = isDefeated ? null : mountId;
     const activeWing = isDefeated ? null : wingId;
-    const useDownSprite = isDown;
 
-    let spriteImg = useDownSprite && sidePack.idleDown ? sidePack.idleDown[0] : sidePack.idle[0];
+
+    let spriteImg = useUpSprite ? sidePack.idleUp[0] : (useDownSprite ? sidePack.idleDown[0] : sidePack.idle[0]);
     let soulLiftY = 0;
     let frameAlpha = alpha;
 
@@ -261,20 +272,20 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
       spriteImg = sidePack.hit || sidePack.defeat[0];
     } else if (attacking > 0) {
       const idx = Math.min(2, Math.floor((1 - attacking) * 3));
-      spriteImg = (useDownSprite && sidePack.attackDown ? sidePack.attackDown[idx] : sidePack.attack[idx]);
+      spriteImg = useUpSprite && sidePack.attackUp ? sidePack.attackUp[idx] : (useDownSprite && sidePack.attackDown ? sidePack.attackDown[idx] : sidePack.attack[idx]);
     } else if (isMoving && !activeMount) {
-      const seq = useDownSprite && sidePack.moveDown ? sidePack.moveDown : sidePack.move;
-      const idx = Math.floor(Math.abs(walkPhase) * (useDownSprite ? 1.25 : 1.45)) % seq.length;
+      const seq = useUpSprite && sidePack.moveUp ? sidePack.moveUp : (useDownSprite && sidePack.moveDown ? sidePack.moveDown : sidePack.move);
+      const idx = Math.floor(Math.abs(walkPhase) * ((useDownSprite || useUpSprite) ? 1.25 : 1.45)) % seq.length;
       spriteImg = seq[idx];
     } else {
-      const seq = useDownSprite && sidePack.idleDown ? sidePack.idleDown : sidePack.idle;
+      const seq = useUpSprite && sidePack.idleUp ? sidePack.idleUp : (useDownSprite && sidePack.idleDown ? sidePack.idleDown : sidePack.idle);
       const idx = Math.floor(Math.abs(walkPhase) * 0.85) % seq.length;
       spriteImg = seq[idx];
     }
 
     const hTarget = isDefeated ? 39 * scale : 33 * scale;
     const wTarget = hTarget * (spriteImg.width / spriteImg.height);
-    const mountDir = useDownSprite ? 'down' : (flipX < 0 ? 'left' : 'right');
+    const mountDir = useUpSprite ? 'up' : (useDownSprite ? 'down' : (flipX < 0 ? 'left' : 'right'));
     const mountMetrics = activeMount ? getMountMetrics(activeMount, mountDir, walkPhase, isMoving) : null;
     const bob = isDefeated
       ? 0
@@ -560,6 +571,45 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
   ctx.restore();
 }
 
+// Safe-zone carry is presentation only, never a combat/collider/save flag.
+export function shouldStowWeapon(zone, fighting = false) {
+  return !!(zone?.safe || zone?.isSafeZone) && !zone?.arena && (!zone?.instance || zone?.garden) && !fighting;
+}
+
+// Fixed shoulder/hip anchors. Only X-mirror; no idle orbit, glow or trail.
+export function sheathedWeaponPose(weapon, o = {}) {
+  const unit = (o.scale || 2) / 2;
+  const side = o.dirMode === 'up' ? 1 : o.dirMode === 'down' ? -1 : (o.facing < 0 ? 1 : -1);
+  const small = ['fist','claw','fan','brush'].includes(weapon);
+  const long = ['staff','spear','scythe','banner'].includes(weapon);
+  const sword = weapon === 'sword' || weapon === 'blade';
+  return {
+    x: (o.rideX || 0) + side * (small ? 17 : 19) * unit,
+    y: (o.rideY || 0) - (o.bob || 0) - (small ? 7 : 17) * unit,
+    size: (small ? 28 : long ? 56 : weapon === 'zither' ? 41 : 48) * unit,
+    angle: sword ? Math.PI + .08 : long ? -.10 : .05,
+    fallbackAngle: sword ? Math.PI + .26 : long ? -.28 : .15,
+    flipX: side,
+    layer: o.dirMode === 'up' ? 'front' : 'back'
+  };
+}
+
+export function drawSheathedWeapon(ctx, weapon, o = {}) {
+  if (!WEAPONS[weapon]) return;
+  const p = sheathedWeaponPose(weapon,o),look=o.weaponAppearance;
+  if(look)p.size*=look.size;
+  const image = getAppearanceImage(look) || getWeaponLevelSprite(weapon,look?.level||o.weaponLevel || 1) || gameAssets.weaponSprites?.[weapon];
+  ctx.save();
+  ctx.translate(Math.round(p.x),Math.round(p.y));
+  ctx.scale(p.flipX,1);
+  ctx.rotate(image ? p.angle : p.fallbackAngle);
+  ctx.imageSmoothingEnabled = false;
+  if (image) ctx.drawImage(image,-p.size/2,-p.size/2,p.size,p.size);
+  else { ctx.scale(p.size/24,p.size/24); ctx.translate(0,3); drawMiniWeapon(ctx,weapon); }
+  ctx.restore();
+  if(look){ctx.save();ctx.translate(p.x,p.y);drawWeaponRarityAura(ctx,look,{size:p.size,time:(o.walkPhase||0)*.55,stowed:true});ctx.restore();}
+}
+
 // Weapon is a separate world-space companion, not part of the character sprite.
 export function weaponFollowPose(weapon, o) {
   const unit=o.scale/2;
@@ -581,29 +631,32 @@ export function weaponFollowPose(weapon, o) {
 }
 
 // Same existing equipped sprite, rendered independently during flight.
-export function drawFlyingWeapon(ctx,weapon,level,x,y,angle,color){
- const img=getWeaponLevelSprite(weapon,level)||gameAssets.weaponSprites?.[weapon];
- const sz=['spear','scythe'].includes(weapon)?58:52;
+export function drawFlyingWeapon(ctx,weapon,level,x,y,angle,color,look=null,time=0){
+ const img=getAppearanceImage(look)||getWeaponLevelSprite(weapon,look?.level||level)||gameAssets.weaponSprites?.[weapon];
+ const sz=(['spear','scythe'].includes(weapon)?58:52)*(look?.size||1);
+ if(look){ctx.save();ctx.translate(x,y);drawWeaponRarityAura(ctx,look,{size:sz,time,flight:true,layer:'back'});ctx.restore();}
  ctx.save();ctx.translate(x,y);ctx.imageSmoothingEnabled=false;ctx.rotate(angle+(img?Math.PI/3:Math.PI/2));
  if(img)ctx.drawImage(img,-sz/2,-sz/2,sz,sz);
  else {ctx.scale(sz/24,sz/24);drawMiniWeapon(ctx,weapon);}
  ctx.restore();
+ if(look){ctx.save();ctx.translate(x,y);drawWeaponRarityAura(ctx,look,{size:sz,time,flight:true});ctx.restore();}
 }
-function drawFollowingWeapon(ctx, weapon, o) {
+export function drawFollowingWeapon(ctx, weapon, o) {
   const p=weaponFollowPose(weapon,o);
-  const lv=o.weaponLevel||1;
+  const lv=o.weaponLevel||1,look=o.weaponAppearance;
   const elem=WEAPONS[weapon].elem||'Kim';
-  const lvSprite=getWeaponLevelSprite(weapon,lv);
-  const col=lvSprite?getWeaponLevelInfo(lv).color:(WEAPONS[weapon].color||'#7ef9ff');
+  const lvSprite=getAppearanceImage(look)||getWeaponLevelSprite(weapon,look?.level||lv);
+  const col=look?.color||(lvSprite?getWeaponLevelInfo(lv).color:(WEAPONS[weapon].color||'#7ef9ff'));
   const image=lvSprite||gameAssets.weaponSprites?.[weapon];
-  const drawSize=lvSprite?p.size*1.12:p.size;
+  const drawSize=(lvSprite?p.size*1.12:p.size)*(look?.size||1);
   const vfxTime=o.walkPhase*0.55;
   ctx.save();
   ctx.translate(p.x,p.y);
-  ctx.imageSmoothingEnabled=!!lvSprite;
+  ctx.imageSmoothingEnabled=look?false:!!lvSprite;
+  if(look)drawWeaponRarityAura(ctx,look,{size:drawSize,time:vfxTime,layer:'back'});
   if(lv>=6){
     renderWeaponVFX(ctx,0,0,lv,elem,{size:drawSize,time:vfxTime,layer:'back'});
-  }else{
+  }else if(!look){
     // Subtle default aura for Lv.1-5 without evolution VFX.
     const glow=ctx.createRadialGradient(0,0,0,0,0,drawSize*.56);
     glow.addColorStop(0,col+'28');glow.addColorStop(1,col+'00');
@@ -622,6 +675,7 @@ function drawFollowingWeapon(ctx, weapon, o) {
   if(lv>=6){
     renderWeaponVFX(ctx,0,0,lv,elem,{size:drawSize,time:vfxTime,layer:'front'});
   }
+  if(look)drawWeaponRarityAura(ctx,look,{size:drawSize,time:vfxTime});
   const enhLv = Math.max(0, Math.floor(Number(o.enhanceLv) || 0));
   if (enhLv >= 10) {
     const colEnh = enhLv >= 50 ? `hsl(${(vfxTime * 95) % 360},96%,74%)`

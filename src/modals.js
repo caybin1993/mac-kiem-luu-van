@@ -1,3 +1,5 @@
+import {equipmentRules,balancedEnhance,equipmentSetInfo,rarityCap} from './equipmentSystem.js';
+import {progressionFor,studySkills,studyStatus,learnStudy} from './skillProgression.js';
 import {renderRegionPanel} from './studioRegionUI.js';
 import {ensureDailyProgress} from './dailyProgress.js';
 import { renderOnlineHub } from './onlineHub.js?v=20261227a';
@@ -11,19 +13,20 @@ import { ADVANCED_RECIPES, ADVANCED_ITEM_NAMES, DUNGEON_MODES } from './cultivat
 import { renderDepthPanel } from './cultivationDepthUI.js';
 import { spiritAtlasMarkup } from './spiritAtlas.js';
 import { sectMarkup, joinSect, donateSect, equipFormation, fightSectBoss, fightSectWar } from './sect.js';
-import { wardrobeMarkup, drawWardrobeAvatar } from './wardrobe.js';
+import { wardrobeMarkup, drawWardrobeAvatar } from './wardrobe.js?v=20261228compact2';
 import { skillPreviewMarkup, bindSkillPreview } from './skillPreview.js?v=20261226q';
 import { skillLoadoutMarkup, bindSkillLoadout, dualLoadoutMarkup, bindDualLoadout, replaceDualWeapon, normalizeDualSkillConfig, swapDualWeaponsConfig } from './skillLoadout.js';
 import { hasWeaponLevels, getUnlockedWeaponLevel, getActiveWeaponLevel, setActiveWeaponLevel, getWeaponLevelIconUrl, getWeaponLevelInfo, MAX_WEAPON_VISUAL_LEVEL, FORGE_MATERIALS, getForgeStatus, forgeWeaponLevel } from './weaponLevels.js';
 import { resolveWeaponElement } from './weaponVfx.js';
 import { renderAutoHealPanel } from './autoHeal.js';
+import { renderAutoFarmModal } from './autoFarm.js';
 import { renderAdminPanel } from './adminTest.js';
 import { renderGardenModal } from './garden.js';
 import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal, getNpcBadge, hasClaimableSideQuest } from './npcSideQuests.js';
 import { getQuestHubAlertFlags, renderDailyActivityBar, renderDemonQuestsPanel, renderChallengesPanel, claimDailyMilestone, claimDemonQuest, claimChallengeQuest } from './questHub.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
-import { renderFriendsModal } from './firebaseService.js?v=20261227a';
+import { renderFriendsModal, invokeWelfare, upgradeGuestToAccount } from './firebaseService.js?v=20261227a';
 import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261227a';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
@@ -71,7 +74,7 @@ import {
   resolveWeaponSlotForItem,
   switchActiveWeaponSlot,
   enhanceEquipped,
-  reforgeGear,
+  reforgeGear, promoteGear, gearEligible, craftEquipment,
   inscribeGear,
   calcSalvageSilver,
   salvageItem,
@@ -100,6 +103,8 @@ import { getGearIconUrl, getMountIconUrl, getWingIconUrl, getWeaponArtUrl, getOr
 import { getSkillIconUrl } from './skillIcons.js';
 import { sound, audioSettingsMarkup, bindAudioSettings } from './audio.js';
 import { MAX_ENHANCE_LEVEL, getEnhanceConfig, getEffectiveEnhanceRate, getEnhanceVisualTier } from './enhanceSystem.js';
+import {ELEMENTS,FIVE,ROOT_INFO,chooseRoot,rulesFor,weaponElement,resonancePair,rootActionQuote,applyRootAction,rootType,VARIANT_ROOTS} from './elementSystem.js';
+import {renderRootPanel} from './rootUI.js';
 
 const MODAL_TITLES = {
   weapons: 'Vạn Binh Các',
@@ -210,7 +215,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   if(type==='worldBoss'){renderWorldBossModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='giftcode'){renderGiftcodeModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='feedback'){renderFeedbackModal({world,bodyEl,titleEl});return;}
-  if(type==='online'){renderOnlineHub({world,bodyEl,titleEl});return;}
+  if(type==='online'){renderOnlineHub({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='chronicle'){renderChronicleModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='forge'){renderForgeModal({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='inheritance'){
@@ -277,19 +282,21 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     return;
   }
 
+  if(type==='autofarm'){renderAutoFarmModal({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
   if(type==='settings'){
     titleEl.textContent='Cài Đặt Hệ Thống';
-    const curMode=document.querySelector('#phone-shell')?.dataset?.display||'wide';
+    const curMode=document.querySelector('#phone-shell')?.dataset?.preferredDisplay||'wide';
     const autoPrompt=p.equipPromptAutoDismiss!==false;
     const modes=[
       {id:'wide',label:'Toàn cảnh',desc:'Góc rộng dọc'},
-      {id:'landscape',label:'Màn ngang',desc:'16:9 desktop'},
+      {id:'landscape',label:'Màn ngang',desc:'Màn ngang máy tính'},
       {id:'near',label:'Cận cảnh',desc:'Zoom sát nhân vật'}
     ];
     bodyEl.innerHTML=`
       <div class="settings-modal-stack">
         <section class="settings-card">
           <div class="settings-card-head">🎥 Chế Độ Camera</div>
+          <p class="settings-note">Điện thoại tự đổi bố cục khi xoay ngang; khi xoay dọc sẽ trở lại góc nhìn đã chọn.</p>
           <div class="settings-cam-grid">
             ${modes.map(m=>`<button type="button" class="settings-cam-btn ${curMode===m.id?'active':''}" data-set-cam="${m.id}"><b>${m.label}</b><small>${m.desc}</small></button>`).join('')}
           </div>
@@ -306,9 +313,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
           </label>
           <div class="settings-sys-actions">
             <button type="button" class="settings-action-btn" id="settings-open-autoheal">💊 Cài đặt Tự Hồi</button>
+            <button type="button" class="settings-action-btn is-gold" id="settings-open-autofarm">⚔️ Auto Farm Quái</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-open-giftcode">🎟 Nhập Giftcode</button>
             <button type="button" class="settings-action-btn" id="settings-open-feedback">🐞 Báo lỗi / Góp ý</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-open-friends">👥 Tài Khoản &amp; Bạn Bè</button>
+            ${p._guestLocal ? `<button type="button" class="settings-action-btn is-gold" id="settings-guest-register">📜 Tạo Tài Khoản (Lưu Khách)</button>` : ''}
             <button type="button" class="settings-action-btn is-gold" id="settings-open-online">Tiên Hội · Trực tuyến</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-server-events">Sự kiện máy chủ</button>
             ${(canUseAdminTest() || isAdminPanelAllowed())?'<a class="settings-action-btn is-gold" href="game-ops.html" target="_blank" rel="noopener">Điều hành sự kiện & danh mục ↗</a>':''}
@@ -342,6 +351,9 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     bodyEl.querySelector('#settings-open-autoheal')?.addEventListener('click',()=>{
       renderModalContent({type:'character',world,bodyEl,titleEl,closeModal,onRefreshHud});
     });
+    bodyEl.querySelector('#settings-open-autofarm')?.addEventListener('click',()=>{
+      renderModalContent({type:'autofarm',world,bodyEl,titleEl,closeModal,onRefreshHud});
+    });
     bodyEl.querySelector('#settings-open-giftcode')?.addEventListener('click',()=>world.onOpenModal('giftcode'));
     bodyEl.querySelector('#settings-open-feedback')?.addEventListener('click',()=>world.onOpenModal('feedback'));
     bodyEl.querySelector('#settings-open-online')?.addEventListener('click',()=>world.onOpenModal('online'));
@@ -349,8 +361,68 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     bodyEl.querySelector('#settings-open-friends')?.addEventListener('click',()=>{
       renderModalContent({type:'friends',world,bodyEl,titleEl,closeModal,onRefreshHud});
     });
+    bodyEl.querySelector('#settings-guest-register')?.addEventListener('click',()=>{
+      renderModalContent({type:'guestRegister',world,bodyEl,titleEl,closeModal,onRefreshHud});
+    });
     bodyEl.querySelector('#settings-open-admin')?.addEventListener('click',()=>{
       renderModalContent({type:'admin',world,bodyEl,titleEl,closeModal,onRefreshHud});
+    });
+    return;
+  }
+
+  if(type==='guestRegister'||type==='guestPrompt'){
+    const isTimed=type==='guestPrompt';
+    titleEl.textContent=isTimed?'Nhắc Nhở Lưu Tài Khoản':'Tạo Tài Khoản Chính Thức';
+    bodyEl.innerHTML=`
+      <div class="settings-modal-stack">
+        <section class="settings-card">
+          <div class="settings-card-head">${isTimed?'⏳ Bạn đã trải nghiệm 15 phút với tài khoản Khách':'📜 Liên Kết Tài Khoản Khách'}</div>
+          <p style="margin:6px 0 10px;color:#cfe2ee;font-size:13px;line-height:1.45">
+            Tạo tài khoản ngay để lưu an toàn nhân vật <b>${p.name}</b> lên máy chủ Cloud, kết bạn và tham gia BXH. Toàn bộ trang bị, cảnh giới và tiến độ hiện tại sẽ được giữ nguyên.
+          </p>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <label style="font-size:12px;color:#f4d382">Tài Khoản / Email</label>
+            <input id="gr-email" type="text" autocomplete="username" placeholder="VD: caybin1 hoặc email@gmail.com" style="padding:8px 10px;border-radius:8px;border:1px solid #486375;background:#101b24;color:#eef6fb" />
+            <label style="font-size:12px;color:#f4d382">Mật Khẩu (≥ 6 ký tự)</label>
+            <input id="gr-pass" type="password" autocomplete="new-password" placeholder="Tối thiểu 6 ký tự..." style="padding:8px 10px;border-radius:8px;border:1px solid #486375;background:#101b24;color:#eef6fb" />
+            <label style="font-size:12px;color:#f4d382">Nhập Lại Mật Khẩu</label>
+            <input id="gr-pass2" type="password" autocomplete="new-password" placeholder="Xác nhận mật khẩu..." style="padding:8px 10px;border-radius:8px;border:1px solid #486375;background:#101b24;color:#eef6fb" />
+            <div id="gr-msg" style="display:none;padding:7px 10px;border-radius:8px;font-size:12.5px"></div>
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <button type="button" class="ui-btn-sm" id="gr-later" style="flex:1">Để sau</button>
+              <button type="button" class="ui-btn-sm red" id="gr-submit" style="flex:2">Tạo Tài Khoản &amp; Lưu Cloud</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    `;
+    const msgEl=bodyEl.querySelector('#gr-msg');
+    const showMsg=(txt,isErr=false)=>{
+      if(!msgEl)return;
+      msgEl.style.display='block';
+      msgEl.style.background=isErr?'rgba(170,40,40,.25)':'rgba(40,140,85,.25)';
+      msgEl.style.border=isErr?'1px solid #d46b6b':'1px solid #59c98d';
+      msgEl.style.color=isErr?'#ffd0d0':'#c8ffe0';
+      msgEl.textContent=txt;
+    };
+    bodyEl.querySelector('#gr-later')?.addEventListener('click',()=>closeModal?.());
+    bodyEl.querySelector('#gr-submit')?.addEventListener('click',async()=>{
+      const email=(bodyEl.querySelector('#gr-email')?.value||'').trim();
+      const pass=bodyEl.querySelector('#gr-pass')?.value||'';
+      const pass2=bodyEl.querySelector('#gr-pass2')?.value||'';
+      if(!email||!pass)return showMsg('Vui lòng nhập đầy đủ Tài khoản/Email và Mật khẩu.',true);
+      if(pass.length<6)return showMsg('Mật khẩu cần tối thiểu 6 ký tự.',true);
+      if(pass!==pass2)return showMsg('Mật khẩu nhập lại không khớp.',true);
+      const btn=bodyEl.querySelector('#gr-submit');
+      if(btn)btn.disabled=true;
+      showMsg('Đang tạo tài khoản và đồng bộ nhân vật...');
+      const res=await upgradeGuestToAccount(email,pass,p);
+      if(btn)btn.disabled=false;
+      if(!res.ok)return showMsg(res.msg,true);
+      showMsg(res.msg,false);
+      world.onLootLog?.(res.msg);
+      onRefreshHud?.();
+      setTimeout(()=>closeModal?.(),1100);
     });
     return;
   }
@@ -538,6 +610,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
               </div>
               <div class="vbc-tags-line">
                 <span class="tag-elem">${w.elem}</span>
+                ${rulesFor(p).enabled&&ELEMENTS[weaponElement(w.id,rulesFor(p))].name!==w.elem?`<span class="tag-elem" style="color:${ELEMENTS[weaponElement(w.id,rulesFor(p))].color}">Hành ${ELEMENTS[weaponElement(w.id,rulesFor(p))].name}</span>`:''}
                 ${lvInfo ? `<span class="tag-elem" style="color:${lvInfo.color};border-color:${lvInfo.color}66">Lv.${chosenLv} · ${lvInfo.name}</span>` : ''}
               </div>
               <div class="vbc-mastery-row">
@@ -549,7 +622,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
           </div>
           ${pane==='enhance'&&!isCodex?enhBlock:''}
           ${pane==='forge'||isCodex?levelStrip:''}
-          ${pane==='skills'||isCodex?`<div class="arsenal-skill-head"><b>Chiêu thức</b><span>${w.skills.filter(s=>skillUnlocked(p,s,w.id)).length}/${w.skills.length} đã mở</span></div><div class="arsenal-skill-list">${w.skills.map((s,i)=>{const e=evolvedSkill(p,s,w.id),unlocked=skillUnlocked(p,s,w.id);return `<details class="arsenal-skill ${unlocked?'':'is-locked'}" ${i===6?'open':''}><summary><span class="arsenal-skill-icon"><img src="${getSkillIconUrl(s)}" alt=""/><i>${i+1}</i></span><span class="arsenal-skill-meta"><b>${s.name}</b><small>${s.rank||'Cơ bản'} · ${s.mp} MP · ${s.cd}s</small></span><span class="arsenal-skill-state ${unlocked?'is-open':''}">${unlocked?'Đã mở':'Khóa'}</span></summary><div class="arsenal-skill-info">${s.desc||''}<small>${unlocked?'':'Điều kiện: '+skillRequirement(s)}</small>${e.manualName?`<div class="arsenal-manual-note">${e.manualName} Tầng ${e.manualLevel} · ${branchDetail(e.manualBranch,e.manualLevel)}</div>`:''}${i===6?`<button type="button" class="ui-btn-sm arsenal-library-link" data-vbc-library="${w.id}">Tàng Kinh Các ›</button>`:''}</div></details>`;}).join('')}</div>`:''}
+          ${pane==='skills'||isCodex?`<div class="arsenal-skill-head"><b>Chiêu thức</b><span>${studySkills(p,w.id).filter(s=>skillUnlocked(p,s,w.id)).length}/${studySkills(p,w.id).length} đã mở</span></div><div class="arsenal-skill-list">${studySkills(p,w.id).map((s,i)=>{const e=evolvedSkill(p,s,w.id),unlocked=skillUnlocked(p,s,w.id);return `<details class="arsenal-skill ${unlocked?'':'is-locked'}" ${i===6?'open':''}><summary><span class="arsenal-skill-icon"><img src="${getSkillIconUrl(s)}" alt=""/><i>${i+1}</i></span><span class="arsenal-skill-meta"><b>${s.name}</b><small>${s.rank||'Cơ bản'} · ${s.mp} MP · ${s.cd}s</small></span><span class="arsenal-skill-state ${unlocked?'is-open':''}">${unlocked?'Đã mở':'Khóa'}</span></summary><div class="arsenal-skill-info">${s.desc||''}<small>${unlocked?'':'Điều kiện: '+skillRequirement(s,p,w.id)}</small>${studyStatus(p,s,w.id)?.manual&&!unlocked?`<button class="ui-btn-sm" data-study-learn="${s.id}" data-study-weapon="${w.id}" ${studyStatus(p,s,w.id).canLearn?'':'disabled'}>Lĩnh ngộ</button>`:''}${e.manualName?`<div class="arsenal-manual-note">${e.manualName} Tầng ${e.manualLevel} · ${branchDetail(e.manualBranch,e.manualLevel)}</div>`:''}${i===6?`<button type="button" class="ui-btn-sm arsenal-library-link" data-vbc-library="${w.id}">Tàng Kinh Các ›</button>`:''}</div></details>`;}).join('')}</div>`:''}
         </div>`;
     };
 
@@ -573,11 +646,13 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       const vfxStyle = `--vfx-col:${elemPal.main};--vfx-core:${elemPal.core}`;
       const auraCls = leveled && chosenLv >= 6 ? `weapon-vfx-host vfx-lv-${chosenLv}` : '';
       const shortSchool = String(w.school || '').split('·')[0]?.trim().replace(/ Tu$/i, '') || w.elem;
+      const elName = ELEMENTS[weaponElement(w.id, rulesFor(p))]?.name || w.elem;
+      const elemLabel = rulesFor(p).enabled && elName !== w.elem ? `${w.elem} (${elName})` : w.elem;
       return `
         <button type="button" class="arsenal-weapon ${slot.isHeld?'is-held':''} ${focusedSlot===slot.slotKey?'is-selected':''}" data-vbc-jump="${slot.slotKey}" aria-pressed="${focusedSlot===slot.slotKey}" style="--weapon-accent:${w.color}">
           <span class="arsenal-weapon-top"><span>${slot.slotKey==='weapon'?'Binh khí I':'Binh khí II'}</span><span class="arsenal-held">${slot.isHeld?'Đang cầm':'Dự trữ'}</span></span>
           <span class="arsenal-art ${auraCls}" style="${auraCls?vfxStyle:''}"><img src="${art}" alt=""/>${slotLv?`<span class="enh-badge">+${slotLv}</span>`:''}</span>
-          <strong>${w.name}</strong><small>${shortSchool} · ${w.elem}${lvInfo?` · Lv.${chosenLv}`:''}</small>
+          <strong>${w.name}</strong><small>${shortSchool} · ${elemLabel}${lvInfo?` · Lv.${chosenLv}`:''}</small>
           <span class="arsenal-weapon-foot">Thuần thục ${p.mastery[w.id]?.level||1}<i>${focusedSlot===slot.slotKey?'Đang xem':'Chọn'}</i></span>
         </button>`;
     };
@@ -626,6 +701,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         onAlert: (m) => world.onAlert?.(m)
       });
     }
+    bodyEl.querySelectorAll('[data-study-learn]').forEach(btn=>btn.onclick=()=>{const r=learnStudy(p,btn.dataset.studyWeapon,btn.dataset.studyLearn);world.onAlert?.(r.msg);if(r.ok){onRefreshHud?.();rerender();}});
     bodyEl.querySelectorAll('[data-vbc-jump]').forEach(btn=>btn.onclick=()=>{world._vbcFocusSlot=btn.dataset.vbcJump;rerender();});
     bodyEl.querySelectorAll('[data-vbc-pane]').forEach(btn=>btn.onclick=()=>{world._vbcPane=btn.dataset.vbcPane;rerender();});
     bodyEl.querySelectorAll('[data-vbc-codex]').forEach(btn=>btn.onclick=()=>{if(isAdmin){world._vbcCodexWeapon=btn.dataset.vbcCodex;rerender();}});
@@ -941,6 +1017,12 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       </div>
 
       <div class="ui-card">
+        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Linh Căn · Cộng hưởng Song Binh</div>
+        ${renderRootPanel(p,Boolean(world.zone?.safe&&!world.arenaMatch&&!world.trial))}
+        <p style="margin:8px 0 3px">Song Binh: ${p.dualWeapons.map(id=>WEAPONS[id].name+' · '+ELEMENTS[weaponElement(id,rulesFor(p))].name).join(' / ')}</p>
+        <p style="color:#b6dbb7">${(()=>{const pair=resonancePair(...p.dualWeapons,rulesFor(p));if(!pair)return 'Chưa có cặp tương sinh.';const pct=n=>Math.round(n*1000)/10;const effects=[pair.damage&&`Đòn đầu +${pct(pair.damage)}%`,pair.hp&&`HP +${pct(pair.hp)}%`,pair.mp&&`MP +${pct(pair.mp)}%`,pair.guard&&`Hộ thân -${pct(pair.guard)}% sát thương nhận trong ${rulesFor(p).guardDuration}s`].filter(Boolean);return `${pair.name} · ${effects.join(' · ')}. Đổi binh khí rồi tung chiêu trúng địch trong ${rulesFor(p).window}s; hồi ${rulesFor(p).cooldown}s.`;})()}</p>
+      </div>
+      <div class="ui-card">
         <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Ngũ Hành Linh Châu</div>
         ${WUXING_ORBS.map((o) => {
           const lv = p.orbs[o.id] || 1;
@@ -992,6 +1074,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rerender();
       });
     });
+    bodyEl.querySelectorAll('[data-ling-gen]').forEach(b=>b.addEventListener('click',()=>{
+      const id=b.dataset.lingGen;
+      if(!confirm('Xác nhận '+ROOT_INFO[id].name+'? Có thể đổi về sau bằng Tẩy Linh Căn, không khóa binh khí.'))return;
+      if(chooseRoot(p,id)){saveProfile(p);world.onLootLog('Đã thức tỉnh '+ROOT_INFO[id].name);world.onHudSync();rerender();}
+    }));
     bodyEl.querySelectorAll('[data-art-slot]').forEach((b) => {
       b.addEventListener('click', () => {
         const slot = b.dataset.artSlot;
@@ -1004,6 +1091,17 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rerender();
       });
     });
+    bodyEl.querySelectorAll('[data-root-action]').forEach(b=>b.addEventListener('click',()=>{
+      const action=b.dataset.rootAction,target=action==='dual'?bodyEl.querySelector('#root-secondary')?.value:action==='wash'?bodyEl.querySelector('#root-wash')?.value:b.dataset.target;
+      const isSafe=()=>Boolean(world.zone?.safe&&!world.arenaMatch&&!world.trial&&!(world.player.defeatTimer>0));
+      const q=rootActionQuote(p,action,target,{safe:isSafe()});if(!q.ok){world.onAlert(q.reason);return;}
+      const name=action==='variant'?VARIANT_ROOTS[target].name:ROOT_INFO[target].name;
+      const warn=action==='wash'?'Giữ loại Linh Căn; nếu trùng hành phụ, hai hành đổi chỗ. Dị Linh Căn chuyển theo hành mới.':rootType(p)==='dual'||rootType(p)==='variant'?'Thay thế hướng Linh Căn nâng cao hiện tại, không hoàn phí cũ.':'';
+      if(!confirm(`${action==='wash'?'Tẩy sang':action==='dual'?'Khai mở hành phụ':'Tiến hóa thành'} ${name} với ${formatNumber(q.cost)} Nguyên Bảo? ${warn}`))return;
+      const result=applyRootAction(p,action,target,{safe:isSafe()});if(!result.ok){world.onAlert(result.reason);return;}
+      const stats=computeStats(p);world.player.hp=Math.min(world.player.hp,stats.maxHp);world.player.mp=Math.min(world.player.mp,stats.maxMp);
+      world.onLootLog(`Thành công: ${name}`);world.spawnRing(world.player.x,world.player.y-8,ELEMENTS[p.lingGen].color,52);rerender();
+    }));
     bodyEl.querySelectorAll('[data-ctab]').forEach((b) => b.addEventListener('click', () => {
       world._cultSubTab = b.dataset.ctab;
       rerender();
@@ -1015,7 +1113,6 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     const cap = p.bagCapacity || 60;
     const cat = world._bagCat || 'all';
     const sortBy = world._bagSort || 'rarity';
-    const search = (world._bagSearch || '').trim().toLowerCase();
     const pf = p.pickupFilter || 'all';
     const slotFilter = world._bagSlotFilter || null;
     const ITEM_META = {
@@ -1051,7 +1148,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rar: it.rarityIdx,
         cls: it.rarityCls,
         lv: it.level || 1,
-        icon: getGearIconUrl(sl.id, it.rarityIdx),
+        icon: getGearIconUrl(sl.id, it.rarityIdx,it),
         item: it
       });
     });
@@ -1059,7 +1156,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     // Unequipped bag gear with real power comparison against equipped item in the same slot
     p.bag.forEach((it) => {
       const cmp = calcGearCompare(p, it);
-      const cmpDir = !p.equipment[it.slot] || (cmp && cmp.cpDiff > 0) ? 'up' : (cmp && cmp.cpDiff < 0 ? 'down' : null);
+      const cmpDir = !gearEligible(p,it)?null:(!p.equipment[it.slot] || (cmp && cmp.cpDiff > 0) ? 'up' : (cmp && cmp.cpDiff < 0 ? 'down' : null));
       entries.push({
         key: `bag:${it.uid}`,
         kind: 'gear',
@@ -1070,7 +1167,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rar: it.rarityIdx,
         cls: it.rarityCls,
         lv: it.level || 1,
-        icon: getGearIconUrl(it.slot, it.rarityIdx),
+        icon: getGearIconUrl(it.slot, it.rarityIdx,it),
         item: it
       });
     });
@@ -1098,7 +1195,6 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       if (e.equipped) return false;
       if (slotFilter && (e.kind !== 'gear' || e.item.slot !== slotFilter)) return false;
       if (cat !== 'all' && e.cat !== cat) return false;
-      if (search && !e.name.toLowerCase().includes(search)) return false;
       return true;
     });
 
@@ -1120,10 +1216,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     if (!sel) world._bagSelectedKey = null;
     const stackCount = entries.filter(e=>e.kind==='stack').length;
     const totalUsed = p.bag.length;
-    const minCells = cat==='all'&&!search&&!slotFilter ? cap+stackCount : 20;
+    const minCells = cat==='all'&&!slotFilter ? cap+stackCount : 20;
     const emptyCellsCount = Math.max(0, minCells-filtered.length);
 
     const statQualityHtml = (it) => {
+      if(equipmentRules(p))return '';
       const tiers = [
         ['hoàng', 'Hoàng Giai', 'huang'],
         ['huyền', 'Huyền Giai', 'xuan'],
@@ -1154,7 +1251,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
 
     let detailHtml = '<div class="wardrobe-hint">Chọn một ô trang bị hoặc vật phẩm để xem chi tiết.</div>';
     const calcGearScore = calcGearItemScore;
-    const renderStatRows = (curStats, candStats, isNewSide) => {
+    const renderStatRows = (curStats, candStats, isNewSide, lockItem = null) => {
+      const lockedSet = new Set(Array.isArray(lockItem?.lockedAffixes) ? lockItem.lockedAffixes : []);
       const rows = [];
       for (const def of GEAR_STAT_DEFS) {
         const k = def.key;
@@ -1165,7 +1263,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         const nVal = Math.round(Number(candStats?.[k] || 0) * mult * 10) / 10;
         const fmtV = (v) => unit === '%' ? v : formatNumber(v);
         if (!isNewSide) {
-          if (cVal > 0) rows.push(`<div class="cmp-stat-row"><span>${label}</span><b>+${fmtV(cVal)}${unit}</b></div>`);
+          if (cVal > 0) {
+            const isLocked = lockedSet.has(k);
+            const lockBtn = lockItem ? `<button type="button" class="stat-lock-btn ${isLocked ? 'is-locked' : ''}" data-lock-stat="${k}" title="${isLocked ? 'Bỏ khóa dòng này' : 'Khóa dòng này khi tẩy (+15 NB/dòng)'}"><img class="stat-lock-img" src="assets/ui/${isLocked ? 'lock-closed' : 'lock-open'}.png?v=20261228lock1" alt="${isLocked ? 'Đã khóa' : 'Mở khóa'}" /></button>` : '';
+            rows.push(`<div class="cmp-stat-row ${isLocked ? 'is-stat-locked' : ''}"><span>${label}</span><b>+${fmtV(cVal)}${unit}${lockBtn}</b></div>`);
+          }
         } else {
           if (nVal <= 0 && cVal <= 0) continue;
           const diff = Math.round((nVal - cVal) * 10) / 10;
@@ -1200,8 +1302,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       const curEq = p.equipment[effSlotKey];
 
       if (!sel.equipped && cmp) {
-        const oldScore = curEq ? calcGearItemScore(curEq, slotLv) : 0;
-        const newScore = calcGearItemScore(it, slotLv);
+        const oldScore = curEq ? calcGearItemScore(curEq, slotLv,equipmentRules(p)?balancedEnhance(slotLv,equipmentRules(p)):null) : 0;
+        const newScore = calcGearItemScore(it, slotLv,equipmentRules(p)?balancedEnhance(slotLv,equipmentRules(p)):null);
         const scoreBadge = cmp.cpDiff > 0
           ? `<span class="diff-up">(+${formatNumber(cmp.cpDiff)} ▲)</span>`
           : cmp.cpDiff < 0
@@ -1217,7 +1319,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   <div class="gear-cmp-col rar-col-${curEq.rarityIdx}">
                     <div class="gear-cmp-col-head">ĐANG MẶC</div>
                     <div class="gear-cmp-item-head">
-                      <div class="bag-detail-icon rar-border-${curEq.rarityIdx} ${enhTier?.cls || ''}"><img src="${getGearIconUrl(curEq.slot, curEq.rarityIdx)}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
+                      <div class="bag-detail-icon rar-border-${curEq.rarityIdx} ${enhTier?.cls || ''}"><img src="${getGearIconUrl(curEq.slot, curEq.rarityIdx,curEq)}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                       <div class="gear-cmp-meta">
                         <div class="${curEq.rarityCls} gear-cmp-name">${curEq.name}</div>
                         <small>${curEq.rarityName} · Bậc ${curEq.level || 1}</small>
@@ -1232,7 +1334,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                       <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                       <div class="gear-cmp-meta">
                         <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                        <small>${it.rarityName} · Bậc ${it.level || 1}</small>
+                        <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${equipmentSetInfo(it,equipmentRules(p))?' · '+equipmentSetInfo(it,equipmentRules(p)).name:''}</small>
                       </div>
                     </div>
                     <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(newScore)}</b> ${scoreBadge}</div>
@@ -1246,15 +1348,16 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                     <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                     <div class="gear-cmp-meta">
                       <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                      <small>${it.rarityName} · Bậc ${it.level || 1}</small>
+                      <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${equipmentSetInfo(it,equipmentRules(p))?' · '+equipmentSetInfo(it,equipmentRules(p)).name:''}</small>
                     </div>
                   </div>
                   <div class="gear-cmp-score">Lực chiến: <b>${newScore.toLocaleString('en-US')}</b> ${scoreBadge}</div>
-                  <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false)}</div>
+                  <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false, it)}</div>
+                <small style="display:block;margin-top:4px;color:#9eb9cc">Bấm <img class="stat-lock-img" src="assets/ui/lock-open.png?v=20261228lock1" alt="" style="width:13px;height:13px" /> ở từng dòng để khóa lại khi Tẩy chỉ số (+15 Nguyên Bảo/dòng khóa).</small>
                 </div>
               `}
               <div class="gear-cmp-actions">
-                <button class="ui-btn-sm red" id="b-eq-sel">${curEq ? 'Thay thế' : 'Trang bị'}</button>
+                <button class="ui-btn-sm red" id="b-eq-sel" ${gearEligible(p,it)?'':'disabled'}>${curEq ? 'Thay thế' : 'Trang bị'}</button>
                 <button class="ui-btn-sm" id="b-lock-sel">${it.locked ? 'Mở khóa' : 'Khóa'}</button>
                 <button class="ui-btn-sm" id="b-sal-sel" ${it.locked ? 'disabled' : ''}>Phân giải (+${salGain} Nguyên Bảo)</button>
               </div>
@@ -1272,10 +1375,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   <div class="bag-detail-icon rar-border-${it.rarityIdx}"><img src="${sel.icon}" alt="" /></div>
                   <div class="gear-cmp-meta">
                     <div class="${it.rarityCls} gear-cmp-name">${it.name}</div>
-                    <small>${it.rarityName} · Bậc ${it.level || 1} · <b style="color:#ff9b8a">Khác hệ Song Binh</b></small>
+                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${equipmentSetInfo(it,equipmentRules(p))?' · '+equipmentSetInfo(it,equipmentRules(p)).name:''} · <b style="color:#ff9b8a">Khác hệ Song Binh</b></small>
                   </div>
                 </div>
-                <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false)}</div>
+                <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false, it)}</div>
+                <small style="display:block;margin-top:4px;color:#9eb9cc">Bấm <img class="stat-lock-img" src="assets/ui/lock-open.png?v=20261228lock1" alt="" style="width:13px;height:13px" /> ở từng dòng để khóa lại khi Tẩy chỉ số (+15 Nguyên Bảo/dòng khóa).</small>
                 <small style="display:block;margin-top:8px;color:#ffb4a2;font-style:italic">Vũ khí này không thuộc 2 hệ Song Binh hiện tại. Có thể giữ lại hoặc phân giải lấy Nguyên Bảo.</small>
               </div>
               <div class="gear-cmp-actions">
@@ -1285,7 +1389,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             </div>
           </div>`;
       } else {
-        const eqScore = calcGearItemScore(it, slotLv);
+        const eqScore = calcGearItemScore(it, slotLv,equipmentRules(p)?balancedEnhance(slotLv,equipmentRules(p)):null);
         popupHtml = `
           <div class="gear-cmp-backdrop" id="gear-cmp-backdrop">
             <div class="gear-cmp-popup is-single" role="dialog" aria-label="Trang bị đang mặc">
@@ -1296,11 +1400,12 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                   <div class="bag-detail-icon rar-border-${it.rarityIdx} ${enhTier?.cls || ''}"><img src="${sel.icon}" alt="" />${slotLv > 0 ? `<span class="enh-badge">+${slotLv}</span>` : ''}</div>
                   <div class="gear-cmp-meta">
                     <div class="${it.rarityCls} gear-cmp-name">${it.name}${slotLv > 0 ? ` +${slotLv}` : ''}</div>
-                    <small>${it.rarityName} · Bậc ${it.level || 1} · Phong Ấn ${it.seals || 0}/2${enhTier ? ` · <b style="color:${enhTier.color}">${enhTier.name}</b>` : ''}</small>
+                    <small>${it.rarityName} · Bậc ${it.level || 1}${it.minRealm?' · '+(REALMS[it.minRealm]?.name||''):''}${equipmentSetInfo(it,equipmentRules(p))?' · '+equipmentSetInfo(it,equipmentRules(p)).name:''} · Phong Ấn ${it.seals || 0}/2${enhTier ? ` · <b style="color:${enhTier.color}">${enhTier.name}</b>` : ''}</small>
                   </div>
                 </div>
                 <div class="gear-cmp-score">Lực chiến: <b>${formatNumber(eqScore)}</b>${isWep ? ` · <b style="color:${isHeldWep ? '#fbbf24' : '#7ee6ff'}">${isHeldWep ? 'Vũ khí chính: 100%' : 'Cộng hưởng Song Binh: +30%'}</b>` : ''}${it.locked ? ' · <span style="color:#ffd966">Đã khóa</span>' : ''}</div>
-                <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false)}</div>
+                <div class="gear-cmp-stats">${renderStatRows(it.stats, it.stats, false, it)}</div>
+                <small style="display:block;margin-top:4px;color:#9eb9cc">Bấm <img class="stat-lock-img" src="assets/ui/lock-open.png?v=20261228lock1" alt="" style="width:13px;height:13px" /> ở từng dòng để khóa lại khi Tẩy chỉ số (+15 Nguyên Bảo/dòng khóa).</small>
                 <div class="bag-quality-row" style="margin-top:6px">${statQualityHtml(it)}</div>
                 ${enhCfg ? `<div style="margin-top:6px;padding:6px 8px;border:1px solid #35516d;border-radius:4px;background:rgba(12,22,36,0.72);font-size:10.5px;color:#cde0ee">
                   <div style="display:flex;justify-content:space-between">
@@ -1330,7 +1435,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                 ${isWep ? `<button class="ui-btn-sm" id="b-open-wep-hall">Vạn Binh Các</button>` : ''}
                 <button class="ui-btn-sm red" id="b-enh-sel" ${enhCfg ? '' : 'disabled'}>${enhCfg ? `+Cấp (${formatCompactNumber(enhCost)})` : 'Max +50'}</button>
                 <button class="ui-btn-sm gold" id="b-enh-x5" ${enhCfg ? '' : 'disabled'}>Đập ×5</button>
-                <button class="ui-btn-sm" id="b-ref-sel">Tẩy (Thiết/25 Nguyên)</button>
+                <button class="ui-btn-sm" id="b-ref-sel">Tẩy chỉ số</button>${equipmentRules(p)&&!/^hunt_[a-z]+_[0-8]$/.test(it.templateId||'')&&it.rarityIdx<rarityCap(p.realmIdx)?'<button class="ui-btn-sm" id="b-promote-sel">Tiến phẩm</button>':''}
                 <button class="ui-btn-sm" id="b-ins-sel">Khắc Ấn (1 Sa)</button>
                 <button class="ui-btn-sm" id="b-lock-sel">${it.locked ? 'Mở Khóa' : 'Khóa'}</button>
                 <button class="ui-btn-sm" id="b-unequip-sel">Tháo</button>
@@ -1371,7 +1476,12 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       detailHtml = `<div class="wardrobe-hint">Đang mở thông tin ${sel.name}.</div>`;
     }
 
-    bodyEl.innerHTML = wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,search:world._bagSearch||'',filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf}) + popupHtml;
+    const craftList=Object.values(equipmentRules(p)?.items||{}).filter(t=>t.craftIron>0&&p.realmIdx>=t.minRealm);
+    const craftHtml=craftList.length?`<details class="wardrobe-craft"><summary>Luyện Khí · Chế tạo trang bị</summary><select id="b-craft-gear" aria-label="Mẫu chế tạo">${craftList.map(t=>`<option value="${t.id}">${t.name} · ${t.craftIron} Thiết / ${t.craftCost||0} NB</option>`).join('')}</select><button class="ui-btn-sm" id="b-craft-do">Chế tạo</button></details>`:'';
+    bodyEl.innerHTML = wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded:!!world._bagStatsExpanded,pickupExpanded:!!world._bagPickupExpanded,inlineDetail:!popupHtml})+craftHtml+popupHtml;
+    bodyEl.querySelector('.wardrobe-stats-more')?.addEventListener('toggle',ev=>{world._bagStatsExpanded=ev.currentTarget.open;});
+    bodyEl.querySelector('.wardrobe-pickup-more')?.addEventListener('toggle',ev=>{world._bagPickupExpanded=ev.currentTarget.open;});
+    bodyEl.querySelector('#b-craft-do')?.addEventListener('click',()=>{const t=equipmentRules(p)?.items[bodyEl.querySelector('#b-craft-gear').value];if(!t||!confirm('Chế tạo '+t.name+' với '+t.craftIron+' Huyền Thiết và '+(t.craftCost||0)+' Nguyên Bảo?'))return;const r=craftEquipment(p,t.id);world.onLootLog(r.msg);if(r.ok){saveProfile(p);onRefreshHud?.();world._bagSelectedKey='bag:'+r.gear.uid;}rerender();});
     drawWardrobeAvatar(bodyEl.querySelector('.wardrobe-avatar'),p);
     bodyEl.querySelector('#gear-cmp-backdrop')?.addEventListener('click', (ev) => {
       if (ev.target.id === 'gear-cmp-backdrop') {
@@ -1384,7 +1494,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       rerender();
     };
     bodyEl.querySelectorAll('[data-empty-slot]').forEach(b=>b.addEventListener('click',()=>{
-      world._bagSlotFilter=b.dataset.emptySlot;world._bagCat='equip';world._bagSearch='';world._bagSelectedKey=null;rerender();
+      world._bagSlotFilter=b.dataset.emptySlot;world._bagCat='equip';world._bagSelectedKey=null;rerender();
     }));
     bodyEl.querySelector('#b-clear-slot')?.addEventListener('click',()=>{world._bagSlotFilter=null;rerender();});
     bodyEl.querySelectorAll('#b-close-detail').forEach(btn=>btn.addEventListener('click',()=>{world._bagSelectedKey=null;rerender();bodyEl.scrollTop=0;}));
@@ -1399,15 +1509,6 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         world._bagSelectedKey = null;
         rerender();
       });
-    });
-    bodyEl.querySelector('#bag-search')?.addEventListener('input', (ev) => {
-      world._bagSearch = ev.target.value;
-      rerender();
-      const inp = bodyEl.querySelector('#bag-search');
-      if (inp) {
-        inp.focus();
-        inp.setSelectionRange(inp.value.length, inp.value.length);
-      }
     });
     bodyEl.querySelector('#bag-sort')?.addEventListener('change', (ev) => {
       world._bagSort = ev.target.value;
@@ -1490,7 +1591,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       if (!sel?.equipped) return;
       const res=unequipToBag(p,sel.slotId);
       world.onLootLog(res.msg);
-      if (res.ok) {world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';world._bagSearch='';sound.playPickup();}
+      if (res.ok) {world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';sound.playPickup();}
       rerender();
       if (res.ok) bodyEl.scrollTop=0;
     });
@@ -1566,9 +1667,23 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rerender();
       }
     });
+    bodyEl.querySelector('#b-promote-sel')?.addEventListener('click',()=>{if(sel?.equipped){const n=sel.item.rarityIdx+1;if(!confirm('Tiến phẩm: '+n*2+' Huyền Thiết / '+100*n*n+' Nguyên Bảo?'))return;const res=promoteGear(p,sel.slotId);world.onLootLog(res.msg);if(res.ok){saveProfile(p);onRefreshHud?.();}rerender();}});
+    bodyEl.querySelectorAll('[data-lock-stat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!sel || !sel.equipped || !sel.item) return;
+        const k = btn.dataset.lockStat;
+        const arr = Array.isArray(sel.item.lockedAffixes) ? sel.item.lockedAffixes : [];
+        const idx = arr.indexOf(k);
+        if (idx >= 0) arr.splice(idx, 1);
+        else arr.push(k);
+        sel.item.lockedAffixes = arr;
+        saveProfile(p);
+        rerender();
+      });
+    });
     bodyEl.querySelector('#b-ref-sel')?.addEventListener('click', () => {
       if (sel && sel.equipped) {
-        const res = reforgeGear(p, sel.slotId);
+        const res = reforgeGear(p, sel.slotId, sel.item?.lockedAffixes || []);
         if (res.ok) { sound.playBreakthrough(); world.spawnRing(world.player.x,world.player.y,'#a1f9e4',54); }
         world.onLootLog(res.msg);
         rerender();
@@ -1896,6 +2011,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             const prog = Math.min(dt.goal, (p.dailies && p.dailies.progress[dt.stat]) || 0);
             const claimed = p.dailies && p.dailies.claimed.includes(dt.id);
             const ready = prog >= dt.goal && !claimed;
+            return { dt, prog, claimed, ready, rank: ready ? 0 : claimed ? 2 : 1 };
+          }).sort((a, b) => a.rank - b.rank).map(({ dt, prog, claimed, ready }) => {
             return `
               <div class="ui-row" style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.07)">
                 <div>
@@ -1961,8 +2078,10 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       });
     });
     bodyEl.querySelectorAll('[data-daily]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const res = claimDailyTask(p, b.dataset.daily);
+      b.addEventListener('click', async () => {
+        const taskId = b.dataset.daily;
+        const srv = await invokeWelfare(p, 'claimDailyTask', { taskId, progress: p.dailies?.progress || {} });
+        const res = srv.mode === 'cloud' ? { ok: Boolean(srv.ok), msg: srv.msg } : claimDailyTask(p, taskId);
         if (res.ok) sound.playBreakthrough();
         world.onLootLog(res.msg);
         rerender();
@@ -2002,14 +2121,16 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rerender();
       });
     });
-    bodyEl.querySelector('#m-checkin')?.addEventListener('click', () => {
-      const res = claimCheckin(p);
+    bodyEl.querySelector('#m-checkin')?.addEventListener('click', async () => {
+      const srv = await invokeWelfare(p, 'claimCheckin', {});
+      const res = srv.mode === 'cloud' ? { ok: Boolean(srv.ok), msg: srv.msg } : claimCheckin(p);
       if (res.ok) sound.playBreakthrough();
       world.onAlert(res.msg);
       rerender();
     });
-    bodyEl.querySelector('#m-claim-offline')?.addEventListener('click', () => {
-      const res = claimOfflineCultivation(p);
+    bodyEl.querySelector('#m-claim-offline')?.addEventListener('click', async () => {
+      const srv = await invokeWelfare(p, 'claimOfflineXp', {});
+      const res = srv.mode === 'cloud' ? { ok: Boolean(srv.ok), msg: srv.msg } : claimOfflineCultivation(p);
       if (res.ok) sound.playBreakthrough();
       world.onAlert(res.msg);
       rerender();

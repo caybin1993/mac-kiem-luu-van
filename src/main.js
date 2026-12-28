@@ -1,14 +1,16 @@
-import {bindSkillAimButtons} from './skillAimControls.js';
+import {progressionFor,studySkills,studyOwner,studyVfxSlot} from './skillProgression.js';
+import {resolveDisplayLayout} from './displayLayout.js';
+import {bindSkillAimButtons} from './skillAimControls.js?v=20261228landscape1';
 import { DAO_NAME_POOL, REALMS, WEAPONS, ZONES, DAILY_TASKS, skillUnlocked, skillRequirement } from './data.js';
-import { createDefaultProfile, loadProfile, saveProfile, computeStats, getActiveQuest, getOfflineCultivationGain, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed, MAX_CHARACTER_SLOTS, listCharacterSlots, saveCharacterToSlot, selectCharacterSlot, deleteCharacterSlot } from './state.js?v=20261227a';
+import { createDefaultProfile, loadProfile, saveProfile, loadGuestProfile, saveGuestProfile, computeStats, getActiveQuest, getOfflineCultivationGain, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed, MAX_CHARACTER_SLOTS, listCharacterSlots, saveCharacterToSlot, selectCharacterSlot, deleteCharacterSlot } from './state.js?v=20261227guest1';
 import { hasClaimableSideQuest } from './npcSideQuests.js';
 import { getQuestHubAlertFlags } from './questHub.js';
 import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl, getGearIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
-import { registerAccount, loginAccount, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile } from './firebaseService.js?v=20261227a';
-import { isRtdbConfigured, enterLocalOfflineMode, isLocalOfflineMode } from './firebaseConfig.js';
+import { registerAccount, loginAccount, changeAccountPassword, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile } from './firebaseService.js?v=20261227guest1';
+import { isRtdbConfigured, enterLocalOfflineMode, enterGuestOfflineMode, isLocalOfflineMode } from './firebaseConfig.js';
 import { withConnectionTimeout, CLOUD_PRESENCE_MS, CLOUD_AUTOSAVE_MS, CLOUD_HUD_POLL_MS } from './connectionGuard.js?v=20261227a';
 import { joinRoom, leaveRoom, sendPosition, sendSkillFx, updateRemotePositions, getRemotePlayers } from './rtdbPositions.js';
 import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js';
@@ -18,13 +20,14 @@ import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2, sendWorldChatV2, CHAT_CHANNELS, CHAT_EMOJIS } from './onlineFeatures.js?v=20261227b';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
-import { renderModalContent } from './modals.js?v=20261227region1';
+import { renderModalContent } from './modals.js?v=20261228compact2';
 import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
-import { fetchPublishedGameOps } from './firebaseService.js?v=20261227a';
+import { fetchPublishedGameOps } from './firebaseService.js?v=20261227guest1';
 import { applyProject as applyStudioProject } from './studioWorldModel.js';
 import { resolveLegacySkill } from './studioCombatModel.js';
+import { balancedSkill } from './weaponBalance.js';
 import { STARTER_CHARACTERS, resolveStarterCharacter } from './starterCharacters.js';
 import { setVfxSheetOverrides } from './elementalVfxArt.js';
 import { applyScreenPresentation } from './studioScreenRuntime.js';
@@ -44,6 +47,7 @@ const charSelectCard = $('#char-select-card');
 const savedProfileBox = $('#saved-profile-box');
 let _activeAccountUid = null;
 let _targetCreateSlot = 0;
+let _createMode = 'guest';
 
 const draftChar = {
   name: DAO_NAME_POOL[0],
@@ -83,12 +87,12 @@ function syncSkillButtons(refresh=false){
  const editDot=$('#skill-edit-dot');
  if(editDot&&p.dualSkillConfig){
   const cfg=p.dualSkillConfig;
-  const hasUnassigned=(wId,arr)=>{const w=WEAPONS[wId];if(!w)return false;return w.skills.some(sk=>sk.type!=='passive'&&skillUnlocked(p,sk,wId)&&!arr.includes(sk.id));};
+  const hasUnassigned=(wId,arr)=>{const w=WEAPONS[wId];if(!w)return false;return studySkills(p,wId).some(sk=>sk.type!=='passive'&&skillUnlocked(p,sk,wId)&&!arr.includes(sk.id));};
   const showDot=hasUnassigned(cfg.weapons.slot1,cfg.skills.group1)||hasUnassigned(cfg.weapons.slot2,cfg.skills.group2);
   editDot.classList.toggle('hidden',!showDot);
  }
- const slots=Array.from({length:10},(_,i)=>{const raw=skillAtSlot(p,i);return raw&&p._studioSandbox&&world?.studioCombat?.skillOverrides?resolveLegacySkill(world.studioCombat,wid,raw):raw;});
- const layout=wid+'|'+slots.map(s=>s?(s.id+':'+(s.replaceWith||'')+':'+(s.iconAsset||'')):'-').join('|')+'|'+gameAssets.ready+'|'+p.realmIdx+'|'+p.mastery[wid]?.level;
+ const slots=Array.from({length:10},(_,i)=>{const raw=skillAtSlot(p,i);if(!raw)return raw;const skill=p._studioSandbox&&world?.studioCombat?.skillOverrides?resolveLegacySkill(world.studioCombat,progressionFor(p)?studyOwner(p,raw,wid):wid,raw):raw;return balancedSkill(p,skill,Boolean(world?.arenaMatch));});
+ const layout=wid+'|'+slots.map(s=>s?(s.id+':'+(s.replaceWith||'')+':'+(s.iconAsset||'')):'-').join('|')+'|'+gameAssets.ready+'|'+p.realmIdx+'|'+p.mastery[wid]?.level+'|'+slots.map(s=>s&&skillUnlocked(p,s)?1:0).join('');
  const updateArt=refresh||skillHudKey!==layout;skillHudKey=layout;
  const player=world.player,blocked=skillControlBlocked(player),hard=(player.stunTimer||0)>0||(player.silenceTimer||0)>0||(player.freezeTimer||0)>0||(player.defeatTimer||0)>0;
  if(!skillHudNodes)skillHudNodes=Array.from({length:10},(_,i)=>({button:document.querySelector(`[data-skill="${i}"]`),slotEl:$(`#sk-icon-${i}`),mask:$(`#sk-cd-${i}`)}));
@@ -98,22 +102,28 @@ function syncSkillButtons(refresh=false){
   if(updateArt){button.classList.toggle('skill-empty',!sk);button.classList.toggle('skill-locked',locked);for(let r=1;r<=4;r++)button.classList.toggle('legend-rank-'+r,sk?.legend===r);
    let lock=button.querySelector('.skill-lock');if(!lock){lock=document.createElement('span');lock.className='skill-lock';lock.textContent='🔒';button.appendChild(lock);}
    let mark=button.querySelector('.legend-mark');if(!mark){mark=document.createElement('span');mark.className='legend-mark';button.appendChild(mark);}mark.hidden=!sk?.legend;mark.textContent=['','天','聖','神','極'][sk?.legend||0];
-   slotEl.innerHTML=sk?`<img class="px-icon lg skill-art-img" alt="" src="${getSkillIconUrl(sk,wid)}">`:'<span class="slot-empty-plus">+</span>';
-   button.dataset.baseLabel=sk?`${sk.name} · ${sk.mp} Linh lực · Phím ${slotKey(i)}${locked?' · Cần '+skillRequirement(sk):''}`:`Ô ${slotKey(i)} trống · Mở Binh Khí để gán`;
+   slotEl.innerHTML=sk?`<img class="px-icon lg skill-art-img" alt="" src="${getSkillIconUrl(sk,progressionFor(p)?studyOwner(p,sk,wid):wid)}">`:'<span class="slot-empty-plus">+</span>';
+   button.dataset.baseLabel=sk?`${sk.name} · ${sk.mp} Linh lực · Phím ${slotKey(i)}${locked?' · Cần '+skillRequirement(sk,p):''}`:`Ô ${slotKey(i)} trống · Mở Binh Khí để gán`;
   }
   button.classList.toggle('skill-no-mana',mana&&!locked);button.classList.toggle('skill-controlled',!!sk&&hard&&!locked);button.classList.toggle('skill-casting',!!sk&&blocked&&!hard&&!locked);
-  button.classList.toggle('empowered',!!sk&&world.combo>=6&&(WEAPONS[wid]?.skills.indexOf(sk)||0)>=3&&!locked);
+  button.classList.toggle('empowered',!!sk&&world.combo>=6&&studyVfxSlot(p,sk,progressionFor(p)?studyOwner(p,sk,wid):wid)>=3&&!locked);
   const unavailable=String(!!sk&&(locked||mana||blocked||rem>.05));if(button.getAttribute('aria-disabled')!==unavailable)button.setAttribute('aria-disabled',unavailable);
   const reason=!sk||locked?'':hard?' · Bị khống chế':mana?' · Thiếu linh lực':rem>.05?' · Đang hồi chiêu':blocked?' · Đang thi triển':'';const label=button.dataset.baseLabel+reason+(sk&&!locked?" · Giữ và kéo để ngắm":"");if(button.title!==label){button.title=label;button.setAttribute('aria-label',label);}
   const cdText=rem>.05?rem.toFixed(1):'';mask.classList.toggle('cooling',rem>.05);if(mask.textContent!==cdText)mask.textContent=cdText;
  }
 }
-function applyDisplayMode(mode=displayMode){
-  displayMode=mode;
+function syncDisplayLayout(){
   const shell=$('#phone-shell');
-  if(shell)shell.dataset.display=mode;
-  try{if(!isLocalStudioRun)localStorage.setItem('vbvd_view_mode',mode);}catch{}
-  if(world)world.setDisplayMode(mode);
+  const layout=resolveDisplayLayout(displayMode,window.innerWidth,window.innerHeight);
+  const changed=shell && (shell.dataset.display!==layout.effective || shell.dataset.mobileLandscape!==String(layout.mobileLandscape));
+  if(shell){shell.dataset.display=layout.effective;shell.dataset.mobileLandscape=String(layout.mobileLandscape);shell.dataset.preferredDisplay=layout.preferred;}
+  if(changed)window.dispatchEvent(new Event('mklv-layoutchange'));
+  if(world){if(world.displayMode!==layout.effective)world.setDisplayMode(layout.effective);else world.resize();}
+}
+function applyDisplayMode(mode=displayMode){
+  displayMode=resolveDisplayLayout(mode,window.innerWidth,window.innerHeight).preferred;
+  try{if(!isLocalStudioRun)localStorage.setItem('vbvd_view_mode',displayMode);}catch{}
+  syncDisplayLayout();
 }
 function weatherEmoji(name,isNight){
   const s=String(name||'').toLowerCase();
@@ -189,6 +199,8 @@ function initOnboarding() {
   }
 
   $('#btn-back-login').onclick = () => {
+    _createMode='guest';
+    _activeAccountUid=null;
     createCard.classList.add('hidden');
     loginCard.classList.remove('hidden');
     titleScreen.classList.remove('creating-mode');
@@ -199,7 +211,10 @@ function initOnboarding() {
   const authCard = $('#auth-card');
   const authTabLogin = $('#auth-tab-login');
   const authTabReg = $('#auth-tab-register');
+  const authTabChangePw = $('#auth-tab-changepw');
   const authConfirmWrap = $('#auth-confirm-wrap');
+  const authNewPassWrap = $('#auth-newpass-wrap');
+  const authPassLabel = $('#auth-pass-label');
   const authSubmit = $('#btn-auth-submit');
   const authMsg = $('#auth-status-msg');
   const authRememberChk = $('#auth-remember-chk');
@@ -245,8 +260,15 @@ function initOnboarding() {
     authMode = mode;
     authTabLogin?.classList.toggle('active', mode === 'login');
     authTabReg?.classList.toggle('active', mode === 'register');
+    authTabChangePw?.classList.toggle('active', mode === 'changepw');
     authConfirmWrap?.classList.toggle('hidden', mode !== 'register');
-    if (authSubmit) authSubmit.textContent = mode === 'register' ? 'Đăng Ký Tài Khoản' : 'Đăng Nhập';
+    authNewPassWrap?.classList.toggle('hidden', mode !== 'changepw');
+    if (authPassLabel) authPassLabel.textContent = mode === 'changepw' ? 'Mật Khẩu Hiện Tại' : 'Mật Khẩu';
+    if (authSubmit) {
+      authSubmit.textContent = mode === 'register'
+        ? 'Đăng Ký Tài Khoản'
+        : (mode === 'changepw' ? 'Đổi Mật Khẩu' : 'Đăng Nhập');
+    }
     if (authMsg) { authMsg.textContent = ''; authMsg.classList.add('hidden'); }
   };
   const showAuthMsg = (txt, isErr = false) => {
@@ -333,6 +355,7 @@ function initOnboarding() {
     loginCard.classList.add('hidden');
     authCard?.classList.add('hidden');
     createCard.classList.add('hidden');
+    if (MAX_CHARACTER_SLOTS <= 1) { const s = listCharacterSlots(_activeAccountUid).slots.find(Boolean); if (s) { loginCard.classList.add('hidden'); authCard?.classList.add('hidden'); charSelectCard?.classList.add('hidden'); createCard.classList.add('hidden'); titleScreen.classList.remove('creating-mode'); startGame(selectCharacterSlot(0, _activeAccountUid) || s); return; } openCreateForSlot(0); return; }
     charSelectCard?.classList.remove('hidden');
     $('.title-logo-wrap')?.classList.add('compact-logo');
     renderCharSelect(uid);
@@ -347,7 +370,10 @@ function initOnboarding() {
     $('.title-logo-wrap')?.classList.add('compact-logo');
     createCard.scrollTop = 0;
   };
-  window.__mkOpenCharSelect = () => openCharSelect(_activeAccountUid);
+  window.__mkOpenCharSelect = () => {
+    if(world?.profile?._guestLocal){saveProfile(world.profile);location.reload();return;}
+    openCharSelect(_activeAccountUid);
+  };
   $('#btn-char-select-back')?.addEventListener('click', () => {
     charSelectCard?.classList.add('hidden');
     loginCard.classList.remove('hidden');
@@ -388,17 +414,19 @@ function initOnboarding() {
     $('#btn-studio-draft')?.classList.remove('hidden');
     localTest.onclick=()=>{
       if(!enterLocalOfflineMode())return;
+      _createMode='admin';
+      _activeAccountUid=null;
       const r = listCharacterSlots(null);
       if (r.slots.some(Boolean)) {
         openCharSelect(null);
       } else {
-        const p = createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });
-        saveCharacterToSlot(p, 0, null);
-        startGame(p);
+        openCreateForSlot(0);
       }
     };
   }
   const openAuthWithMode = (mode) => {
+    _createMode='account';
+    _activeAccountUid=null;
     loginCard.classList.add('hidden');
     authCard?.classList.remove('hidden');
     titleScreen.classList.add('creating-mode');
@@ -415,21 +443,41 @@ function initOnboarding() {
   });
   authTabLogin?.addEventListener('click', () => setAuthMode('login'));
   authTabReg?.addEventListener('click', () => setAuthMode('register'));
+  authTabChangePw?.addEventListener('click', () => setAuthMode('changepw'));
   authSubmit?.addEventListener('click', async () => {
     const email = ($('#auth-email')?.value || '').trim();
     const pass = $('#auth-password')?.value || '';
     const pass2 = $('#auth-password2')?.value || '';
-    if (!email || !pass) return showAuthMsg('Vui lòng nhập đầy đủ Email và Mật khẩu.', true);
+    const newPass = $('#auth-new-password')?.value || '';
+    const newPass2 = $('#auth-new-password2')?.value || '';
+    if (!email || !pass) return showAuthMsg('Vui lòng nhập đầy đủ Email/Tài khoản và Mật khẩu.', true);
     if (pass.length < 6) return showAuthMsg('Mật khẩu cần tối thiểu 6 ký tự.', true);
     if (authMode === 'register' && pass !== pass2) return showAuthMsg('Mật khẩu nhập lại không khớp.', true);
+    if (authMode === 'changepw') {
+      if (newPass.length < 6) return showAuthMsg('Mật khẩu mới cần tối thiểu 6 ký tự.', true);
+      if (newPass !== newPass2) return showAuthMsg('Mật khẩu mới nhập lại không khớp.', true);
+      if (newPass === pass) return showAuthMsg('Mật khẩu mới phải khác mật khẩu hiện tại.', true);
+    }
 
     authSubmit.disabled = true;
     authLocal?.classList.add('hidden');
     showAuthMsg('Đang kết nối máy chủ Tiên Giới...');
     try {
+      if (authMode === 'changepw') {
+        const res = await changeAccountPassword(email, pass, newPass);
+        if (!res.ok) return showAuthMsg(res.msg, true);
+        persistRememberedAccount(email);
+        if ($('#auth-password')) $('#auth-password').value = '';
+        if ($('#auth-new-password')) $('#auth-new-password').value = '';
+        if ($('#auth-new-password2')) $('#auth-new-password2').value = '';
+        setAuthMode('login');
+        showAuthMsg(res.msg, false);
+        return;
+      }
       if (authMode === 'register') {
         const res = await withConnectionTimeout(registerAccount(email, pass, null),15000,'Đăng ký Firebase');
         if (!res.ok) return showAuthMsg(res.msg, true);
+        _activeAccountUid=res.user?.uid||null;
         persistRememberedAccount(email);
         showAuthMsg('Đăng ký thành công! Mời tạo nhân vật mới...');
         setTimeout(() => {
@@ -480,6 +528,7 @@ function initOnboarding() {
           }, 420);
         } else {
           if (!cloud.missing) return await offerOffline(cloud.msg || 'Không thể tải bản lưu.');
+          _activeAccountUid=res.user?.uid||null;
           showAuthMsg('Tài khoản chưa có nhân vật — mời tạo mới!');
           setTimeout(() => {
             authCard?.classList.add('hidden');
@@ -497,14 +546,22 @@ function initOnboarding() {
     }
   });
 
+  const enterGuestGame=(profile)=>{
+    if(!profile||profile.cloudOwnerUid)throw Error('Hồ sơ khách không hợp lệ.');
+    _activeAccountUid=null;
+    try{sessionStorage.removeItem('mklv_is_admin');}catch{}
+    enterGuestOfflineMode();
+    saveGuestProfile(profile);
+    titleScreen.classList.remove('creating-mode');
+    startGame(profile);
+  };
   if ($('#btn-quick-guest')) {
     $('#btn-quick-guest').onclick = () => {
-      const p = createDefaultProfile({
-        name: DAO_NAME_POOL[Math.floor(Math.random() * DAO_NAME_POOL.length)],
-        weapon: 'sword'
-      });
-      saveProfile(p);
-      startGame(p);
+      _createMode='guest';
+      _activeAccountUid=null;
+      const existing=loadGuestProfile();
+      if(existing){enterGuestGame(existing);return;}
+      openCreateForSlot(0);
     };
   }
 
@@ -554,7 +611,7 @@ function initOnboarding() {
         draftChar.characterId = ch.id;
         draftChar.gender = ch.gender;
         const chibiImg = $('#chibi-preview-img');
-        if (chibiImg) chibiImg.src = ch.portrait;
+        if (chibiImg) chibiImg.src = ch.portrait; const cap = $('#starter-char-caption'); if (cap) cap.textContent = `${ch.name} · ${ch.tag}`;
         const nameInput = $('#input-dao-name');
         const defaultNames = new Set(STARTER_CHARACTERS.map((x) => x.defaultDaoName));
         if (nameInput && (defaultNames.has(nameInput.value.trim()) || !nameInput.value.trim())) {
@@ -620,26 +677,43 @@ function initOnboarding() {
     const confirmBtn = $('#btn-confirm-create');
     confirmBtn.disabled = true;
     try {
-      const taken = await isCharacterNameTaken(chosenName);
-      if (taken) {
-        alert(`Đạo hiệu "${chosenName}" đã có người sử dụng! Vui lòng chọn tên khác.`);
-        return;
-      }
       const p = createDefaultProfile({
         ...draftChar,
+        lingGen: $('#starter-ling-gen')?.value,
         weapon: selectedDual[0],
         weapon2: selectedDual[1],
         name: chosenName
       });
-      if (_activeAccountUid) p.cloudOwnerUid = _activeAccountUid;
-      const rNow = listCharacterSlots(_activeAccountUid);
-      const targetSlot = rNow.slots[_targetCreateSlot] ? rNow.slots.findIndex((s) => !s) : _targetCreateSlot;
-      saveCharacterToSlot(p, targetSlot >= 0 ? targetSlot : _targetCreateSlot, _activeAccountUid);
-      await claimActiveSession();
-      const firstSave = await saveCloudProfile(p);
-      if(!firstSave.ok && !isAdminPanelAllowed()) console.warn(firstSave.msg);
+      if(_createMode==='guest'){
+        if(loadGuestProfile()){alert('Đã có nhân vật khách trên máy. Hãy quay lại rồi chọn Chơi ngay để tiếp tục.');return;}
+        enterGuestGame(p);
+        return;
+      }
+      if(_createMode==='admin'){
+        if(!isAdminTestMode()||!isLocalOfflineMode())throw Error('Phiên kiểm thử không hợp lệ.');
+        if(listCharacterSlots(null).slots[_targetCreateSlot])throw Error('Ô kiểm thử đã có nhân vật. Vui lòng quay lại.');
+        saveCharacterToSlot(p,_targetCreateSlot,null);
+        titleScreen.classList.remove('creating-mode');
+        startGame(p);
+        return;
+      }
+      if(!_activeAccountUid)throw Error('Chưa xác thực tài khoản. Vui lòng đăng nhập lại.');
+      if(await isCharacterNameTaken(chosenName)){
+        alert('Đạo hiệu "'+chosenName+'" đã có người sử dụng! Vui lòng chọn tên khác.');
+        return;
+      }
+      p.cloudOwnerUid=_activeAccountUid;
+      const rNow=listCharacterSlots(_activeAccountUid);
+      const targetSlot=rNow.slots[_targetCreateSlot]?rNow.slots.findIndex(s=>!s):_targetCreateSlot;
+      if(targetSlot<0)throw Error('Tài khoản đã có nhân vật. Vui lòng đăng nhập lại để tiếp tục.');
+      if(!await claimActiveSession())throw Error(getSessionClaimFailure()||'Không thể xác nhận phiên chơi online.');
+      const firstSave=await saveCloudProfile(p);
+      if(!firstSave.ok)throw Error(firstSave.msg||'Không thể lưu nhân vật vào máy chủ.');
+      saveCharacterToSlot(p,targetSlot,_activeAccountUid);
       titleScreen.classList.remove('creating-mode');
       startGame(p);
+    } catch(err) {
+      alert(err?.message||'Không thể vào game. Vui lòng thử lại.');
     } finally {
       confirmBtn.disabled = false;
     }
@@ -724,7 +798,7 @@ function syncHud() {
   $('#hud-mp-text').textContent = `${formatNumber(Math.floor(world.player.mp))} / ${formatNumber(st.maxMp)}`;
   $('#hud-xp-fill').style.width = `${xpPct}%`;
   const xpLabel=$('#hud-xp-text');
-  xpLabel.textContent = `Tu Vi ${formatNumber(Math.floor(p.xp))} / ${formatNumber(st.realm.xpCap)}`;
+  xpLabel.textContent = `${formatNumber(Math.floor(p.xp))} / ${formatNumber(st.realm.xpCap)}`;
   xpLabel.title=`Tu Vi ${Math.floor(p.xp).toLocaleString('vi-VN')} / ${Number(st.realm.xpCap).toLocaleString('vi-VN')}`;
 
   $('#hud-jade-val').textContent = formatCompactNumber(p.jade);
@@ -849,6 +923,12 @@ function syncHud() {
 
   $('#btn-auto-hunt').classList.toggle('active', world.autoHunt);
   $('#btn-auto-hunt').textContent = world.autoHunt ? 'Đang Tự Động' : 'Tự Động';
+  const farmBtn = $('#btn-auto-farm');
+  if (farmBtn) {
+    const farming = Boolean(world.autoHunt && world.autoFarmMode);
+    farmBtn.classList.toggle('active', farming);
+    farmBtn.textContent = farming ? 'Auto ●' : 'Auto';
+  }
   $('#btn-meditate').classList.toggle('active', world.player.meditating);
   const rideBtn = $('#btn-toggle-mount');
   if (rideBtn) {
@@ -893,6 +973,8 @@ function closeModal() {
 }
 
 function startGame(profile,studioRun=null) {
+  if(studioRun?.project?.elements)Object.defineProperty(profile,'_elementRules',{value:studioRun.project.elements,configurable:true});
+  if(studioRun?.project?.weaponBalance)Object.defineProperty(profile,'_weaponBalance',{value:studioRun.project.weaponBalance,configurable:true});
   sound.ensureReady();
   sound.startBgm();
   applyPixelIcons();
@@ -900,6 +982,14 @@ function startGame(profile,studioRun=null) {
   titleScreen.classList.remove('active');
   titleScreen.classList.add('hidden');
   gameScreen.classList.remove('hidden');
+  if(profile?._guestLocal===true&&!isAdminPanelAllowed()){
+    if(window.__mkGuestPromptTimer){clearInterval(window.__mkGuestPromptTimer);window.__mkGuestPromptTimer=null;}
+    const promptMs=Math.max(1000,Number(window.__mkGuestPromptMs)||15*60*1000);
+    window.__mkGuestPromptTimer=setInterval(()=>{
+      if(!world?.profile?._guestLocal){clearInterval(window.__mkGuestPromptTimer);window.__mkGuestPromptTimer=null;return;}
+      if($('#modal-backdrop')?.classList.contains('hidden'))world.onOpenModal('guestPrompt');
+    },promptMs);
+  }
   if(isLocalOfflineMode()){
     $('#hud-player-name')?.setAttribute('title',studioRun?'Chạy game cục bộ · hồ sơ thử trong bộ nhớ':'Chế độ ngoại tuyến · lưu trên máy');
     ['btn-hud-mail','btn-hud-welfare','btn-hud-rank','btn-hud-boss','btn-hud-chat'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
@@ -935,7 +1025,10 @@ function startGame(profile,studioRun=null) {
   if(studioRun&&studioRun.project.content?.presentation){
     applyScreenPresentation(studioRun.content.presentation,{root:document,world,includeTitle:true});
   }
-  window.addEventListener('resize', () => world && world.resize());
+  let layoutFrame=0;
+  const queueLayout=()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(syncDisplayLayout);};
+  window.addEventListener('resize',queueLayout);
+  window.addEventListener('orientationchange',queueLayout);
   // Label placement receives the HUD's real occupied heights, including opened legend/boss rows.
   const hudTop=$('#hud-top'),hudBottom=$('#hud-bottom');
   const measureFieldInsets=()=>{if(world)world.fieldLabelInsets={top:hudTop.offsetHeight,bottom:hudBottom.offsetHeight};};
@@ -953,7 +1046,7 @@ function startGame(profile,studioRun=null) {
   }
   syncHud();
   // Single-device login protection: kick older device if another device signs in
-  if(!studioRun)claimActiveSession().then((sid) => {
+  if(!studioRun&&!isLocalOfflineMode())claimActiveSession().then((sid) => {
     if (!sid) return;
     watchActiveSession(async () => {
       try { leaveMobRoom(); } catch {}
@@ -1148,15 +1241,16 @@ function bindGameplayControls() {
   let movedFar = false;
 
   wc.addEventListener('pointerdown', (e) => {
+    if(dragOrigin||e.button!==0)return;
     sound.ensureReady();
     const rect = wc.getBoundingClientRect();
-    dragOrigin = { x: e.clientX, y: e.clientY, rx: e.clientX - rect.left, ry: e.clientY - rect.top };
+    dragOrigin = { pointerId:e.pointerId, x: e.clientX, y: e.clientY, rx: e.clientX - rect.left, ry: e.clientY - rect.top };
     movedFar = false;
     wc.setPointerCapture(e.pointerId);
   });
 
   wc.addEventListener('pointermove', (e) => {
-    if (!dragOrigin) return;
+    if (!dragOrigin || dragOrigin.pointerId!==e.pointerId) return;
     const dx = e.clientX - dragOrigin.x;
     const dy = e.clientY - dragOrigin.y;
     const dist = Math.hypot(dx, dy);
@@ -1175,20 +1269,22 @@ function bindGameplayControls() {
     }
   });
 
-  const endDrag = (e) => {
-    if (!dragOrigin) return;
-    if (!movedFar) {
-      world.handleTapCanvas(e.clientX, e.clientY);
-    }
+  const endDrag = (e, tap=false) => {
+    if (!dragOrigin || (e && dragOrigin.pointerId!==e.pointerId)) return;
+    const id=dragOrigin.pointerId;
+    if (tap && !movedFar) world.handleTapCanvas(e.clientX,e.clientY);
     dragOrigin = null;
     world.joyVec.x = 0;
     world.joyVec.y = 0;
     joyVis.classList.add('hidden');
     joyKnob.style.transform = 'translate(0, 0)';
+    if(wc.hasPointerCapture(id))wc.releasePointerCapture(id);
   };
-
-  wc.addEventListener('pointerup', endDrag);
-  wc.addEventListener('pointercancel', endDrag);
+  wc.addEventListener('pointerup',e=>endDrag(e,true));
+  wc.addEventListener('pointercancel',e=>endDrag(e));
+  wc.addEventListener('lostpointercapture',e=>endDrag(e));
+  window.addEventListener('mklv-layoutchange',()=>endDrag(null));
+  window.addEventListener('blur',()=>endDrag(null));
 
   // HUD buttons
   const charCard = $('#btn-hud-cultivate');
@@ -1234,6 +1330,7 @@ function bindGameplayControls() {
   $('#hud-dual-btn-0').onclick = () => world.switchDualSlot('weapon');
   $('#hud-dual-btn-1').onclick = () => world.switchDualSlot('weapon2');
   $('#btn-auto-hunt').onclick = () => world.toggleAutoHunt();
+  $('#btn-auto-farm') && ($('#btn-auto-farm').onclick = () => openModal('autofarm'));
   $('#btn-meditate').onclick = () => world.toggleMeditate();
   $('#btn-toggle-mount').onclick = () => world.toggleMount();
   $('#btn-return-town').onclick = () => world.returnToCity();

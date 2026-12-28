@@ -5333,3 +5333,271 @@ html, body {
 .skill-btn{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .skill-btn img{pointer-events:none;-webkit-user-drag:none}
 .skill-btn.is-aiming{outline:2px solid #a8f9df;outline-offset:2px;box-shadow:0 0 10px #73dacf99,inset 0 0 0 2px #163c36}
+/* Extended equipment rarities and eight armor/accessory slots. */
+.rarity-heaven{color:#ffe7a0}.rarity-saint{color:#ff9585}.rarity-divine{color:#e6a5ff}.rarity-supreme{color:#a7fff0}
+.rar-5,.rar-border-5{--equip-rar:#ffe7a0}.rar-6,.rar-border-6{--equip-rar:#ff9585}.rar-7,.rar-border-7{--equip-rar:#e6a5ff}.rar-8,.rar-border-8{--equip-rar:#a7fff0}
+.bag-slot:is(.rar-5,.rar-6,.rar-7,.rar-8),.wardrobe-gear.filled:is(.rar-5,.rar-6,.rar-7,.rar-8) .wardrobe-gear-icon,.dual-wep-slot:is(.rar-5,.rar-6,.rar-7,.rar-8),.bag-detail-icon:is(.rar-border-5,.rar-border-6,.rar-border-7,.rar-border-8){border-color:var(--equip-rar)!important}
+.wardrobe-character .set-bonus-strip{display:flex;flex-direction:column;gap:3px;font-size:10px;overflow-wrap:anywhere}.wardrobe-character .set-bonus-chip{white-space:normal}
+.wardrobe-gear-icon img{image-rendering:pixelated}
+
+/* Ornate Mystic Violet & Gold Wardrobe Overhaul (Gemini Artwork) */
+.wardrobe-character,.wardrobe-inventory{
+  border-style:solid !important;
+  border-width:14px !important;
+  border-color:transparent !important;
+  border-image-source:url('../assets/ui/wardrobe-panel-frame.png?v=20261228wardrobe2') !important;
+  border-image-slice:110 fill !important;
+  border-image-repeat:stretch !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:0 8px 22px rgba(0,0,0,.5) !important;
+  padding:4px !important;
+}
+.wardrobe-name{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:42px;padding:6px 26px !important;border:0 !important;border-radius:0 !important;
+  background:url('../assets/ui/wardrobe-name-scroll.png?v=20261228wardrobe3') center/100% 100% no-repeat !important;
+  box-shadow:none !important;
+}
+.wardrobe-name strong{color:#ffefc2;font-size:13px !important;text-shadow:0 1px 2px #1a0b16, 0 0 6px rgba(0,0,0,.7);letter-spacing:.2px}
+.wardrobe-portrait{
+  position:relative !important;display:flex !important;align-items:center !important;justify-content:center !important;
+  overflow:hidden !important;
+  background:radial-gradient(ellipse at 50% 48%,rgba(139,84,230,.24),rgba(80,42,145,.10) 48%,transparent 72%) !important;
+}
+.wardrobe-array{
+  position:absolute !important;left:50% !important;top:44% !important;
+  width:130px !important;height:130px !important;
+  transform:translate(-50%,-50%) !important;
+  display:grid !important;place-items:center !important;pointer-events:none;z-index:0;
+}
+.wardrobe-array-img{width:100%;height:100%;object-fit:contain;opacity:.9;animation:spinSlow 32s linear infinite;mix-blend-mode:screen}
+@keyframes spinSlow{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.wardrobe-ground{
+  position:absolute !important;bottom:24px !important;left:50% !important;transform:translateX(-50%) !important;
+  width:80% !important;height:22px !important;border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(198,118,255,.6) 0%,rgba(132,68,235,.34) 55%,transparent 78%);
+  box-shadow:0 0 18px rgba(176,92,255,.5);
+  border:1px solid rgba(218,168,255,.5);
+  pointer-events:none;z-index:0;
+}
+.wardrobe-realm-under{
+  text-align:center;margin:-4px 0 2px;
+  font-size:10.5px;font-weight:700;color:#ffe699;
+  text-shadow:0 1px 3px #090512, 0 0 6px #1f0e33;pointer-events:none;
+}
+.wardrobe-avatar{display:block;width:100% !important;max-width:146px;height:auto;margin:0 auto;position:relative;z-index:2;transform:translateY(-4px)}
+.wardrobe-gear-icon{
+  background:url('../assets/ui/wardrobe-slot-frame.png?v=20261228wardrobe2') center/100% 100% no-repeat !important;
+  border:1.5px solid transparent !important;
+  border-radius:6px !important;
+  box-shadow:0 2px 6px rgba(0,0,0,.45) !important;
+}
+.wardrobe-gear.vacant .wardrobe-gear-icon{
+  border-style:solid !important;
+  border-color:transparent !important;
+  background:url('../assets/ui/wardrobe-slot-frame.png?v=20261228wardrobe2') center/100% 100% no-repeat !important;
+  filter:brightness(.88);
+}
+.wardrobe-gear.vacant img{opacity:.34 !important;filter:grayscale(1) brightness(.72) contrast(1.1) !important}
+.wardrobe-gear-label{color:#cbbfe6 !important;text-shadow:0 1px 1px #0b0814}
+.wardrobe-character .dual-wep-slot{
+  background:linear-gradient(180deg,#27203d 0%,#171228 100%) !important;
+  border:1.5px solid #4d4175 !important;
+  border-radius:8px !important;
+}
+.wardrobe-character .dual-wep-slot.is-held{
+  border-color:#e2b254 !important;
+  box-shadow:0 0 10px rgba(226,178,84,.25), inset 0 1px 0 rgba(255,232,174,.25) !important;
+}
+.wardrobe-cp{
+  background:url('../assets/ui/wardrobe-cp-banner.png?v=20261228wardrobe3') center/100% 100% no-repeat !important;
+  border:0 !important;border-radius:0 !important;box-shadow:none !important;
+  min-height:40px;padding:6px 14px 6px 38px !important;
+  font-size:9.5px !important;white-space:nowrap;gap:4px;
+  color:#ffe7b5 !important;
+}
+.wardrobe-cp strong{color:#ffd866 !important;font-size:14px !important;text-shadow:0 1px 2px #1a0b14}
+.wardrobe-stats div{
+  background:rgba(28,22,46,.72) !important;
+  border:1px solid rgba(86,73,128,.45) !important;
+  border-radius:5px !important;
+}
+.wardrobe-stats dt{color:#b7acd6 !important}
+.wardrobe-stats dd{color:#f8efe0 !important}
+.wardrobe-inventory .bag-cat-btn{
+  background:linear-gradient(180deg,#28213f 0%,#19142a 100%) !important;
+  border:1.5px solid #4d4273 !important;
+  border-radius:7px !important;
+  color:#d0c4ea !important;
+}
+.wardrobe-inventory .bag-cat-btn.active{
+  background:linear-gradient(180deg,#f5aa36 0%,#c76f14 100%) !important;
+  border-color:#ffe08a !important;
+  color:#fff8e6 !important;
+  box-shadow:0 0 10px rgba(245,170,54,.35), inset 0 1px 0 rgba(255,244,200,.45) !important;
+}
+.wardrobe-inventory .bag-grid-frame{
+  background:rgba(13,10,24,.75) !important;
+  border:1px solid #423766 !important;
+  border-radius:8px !important;
+}
+.wardrobe-inventory .bag-slot{
+  background:url('../assets/ui/wardrobe-slot-frame.png?v=20261228wardrobe2') center/100% 100% no-repeat !important;
+  border:1.5px solid transparent !important;
+  border-radius:5px !important;
+  box-shadow:0 2px 4px rgba(0,0,0,.4) !important;
+}
+.wardrobe-inventory .bag-slot.empty{
+  background:url('../assets/ui/wardrobe-slot-frame.png?v=20261228wardrobe2') center/100% 100% no-repeat !important;
+  border-color:transparent !important;
+  opacity:.72;
+}
+.wardrobe-craft{border:1px solid #8f7852;padding:7px;background:#14242b;color:#e5cc96;margin-top:6px}.wardrobe-craft summary{cursor:pointer}.wardrobe-craft select{width:100%;max-width:100%;background:#13252b;color:#e7dcc4;border:1px solid #796744;padding:5px;margin:6px 0}
+@container wardrobe (max-width:560px){.wardrobe-character .dual-weapon-tray{grid-template-columns:1fr}.wardrobe-character .dual-wep-slot{padding:3px 5px;gap:5px}.wardrobe-character .dual-wep-icon{width:24px;height:24px;flex-basis:24px}.wardrobe-character .dual-wep-icon img{width:24px;height:24px}.wardrobe-character .dual-wep-meta strong{white-space:normal;font-size:10px}.wardrobe-character .dual-wep-meta small{font-size:9px}}
+
+/* Ornate Gemini 9-slice NPC Dialogs, Quest Cards & Confirmation Popups */
+.npc-dialog-card,
+.gear-cmp-popup{
+  border-style:solid !important;
+  border-width:14px !important;
+  border-color:transparent !important;
+  border-image-source:url('../assets/ui/wardrobe-panel-frame.png?v=20261228wardrobe2') !important;
+  border-image-slice:110 fill !important;
+  border-image-repeat:stretch !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:0 16px 40px rgba(0,0,0,.78) !important;
+  padding:6px !important;
+}
+.gear-cmp-popup::before,
+.gear-cmp-popup::after{display:none !important}
+.npc-greeting{
+  margin:0;
+  padding:10px 12px !important;
+  border-radius:7px !important;
+  background:linear-gradient(90deg,rgba(228,186,102,.12),rgba(24,18,42,.86)) !important;
+  border:1px solid rgba(212,175,104,.28) !important;
+  border-left:3px solid #e4ba66 !important;
+  color:#f2ead8 !important;
+}
+.npc-dialog-card.is-demon .npc-greeting{
+  background:linear-gradient(90deg,rgba(226,98,98,.15),rgba(34,14,24,.9)) !important;
+  border-color:rgba(226,98,98,.3) !important;
+  border-left-color:#e66a6a !important;
+}
+.side-quest-card,
+.ui-card.qh-quest-row{
+  padding:10px 11px !important;
+  border-radius:8px !important;
+  background:linear-gradient(180deg,rgba(31,24,52,.94) 0%,rgba(18,14,32,.96) 100%) !important;
+  border:1.5px solid #4e4273 !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 4px 12px rgba(0,0,0,.35) !important;
+}
+.side-quest-card.is-ready,
+.ui-card.qh-quest-row.is-ready{
+  border-color:#f0c462 !important;
+  box-shadow:0 0 14px rgba(240,196,98,.28), inset 0 1px 0 rgba(255,235,175,.2) !important;
+}
+.npc-service-btn{
+  min-height:42px !important;
+  border-radius:7px !important;
+  border:1.5px solid #c99d4f !important;
+  background:linear-gradient(180deg,#275e4d 0%,#163a30 100%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,235,180,.28), 0 3px 10px rgba(0,0,0,.45) !important;
+  color:#fff2cf !important;
+}
+.npc-dialog-card.is-demon .npc-service-btn:not(.is-gold){
+  border-color:#d49653 !important;
+  background:linear-gradient(180deg,#742828 0%,#441517 100%) !important;
+  color:#ffebd6 !important;
+}
+.npc-service-btn.is-gold{
+  border-color:#f0c76e !important;
+  background:linear-gradient(180deg,#8c3d1e 0%,#562010 100%) !important;
+  color:#ffefc2 !important;
+}
+.sq-claim-btn:not(:disabled){
+  border:1.5px solid #ffe08a !important;
+  background:linear-gradient(180deg,#f3a833 0%,#b86210 100%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,244,200,.4), 0 2px 6px rgba(0,0,0,.4) !important;
+  color:#fff8e6 !important;
+}
+.auto-farm-corner-row{
+  display:flex;
+  justify-content:flex-end;
+  width:100%;
+  margin-bottom:4px;
+}
+.auto-farm-corner-btn{
+  min-height:22px !important;
+  padding:2px 9px !important;
+  font-size:10.5px !important;
+  font-weight:800 !important;
+  border-radius:5px !important;
+  border:1px solid #d4a149 !important;
+  background:linear-gradient(180deg,#2a213f 0%,#181329 100%) !important;
+  color:#ffefc2 !important;
+  box-shadow:0 2px 6px rgba(0,0,0,.45);
+  white-space:nowrap;
+  cursor:pointer;
+}
+.auto-farm-corner-btn.active{
+  border-color:#7bf2b0 !important;
+  background:linear-gradient(180deg,#1f6b4b 0%,#113b29 100%) !important;
+  color:#c8ffe4 !important;
+  box-shadow:0 0 10px rgba(123,242,176,.35);
+}
+
+/* Gemini 9-slice Xianxia Buttons & Affix Lock Controls */
+.ui-btn-sm{
+  border-style:solid !important;
+  border-width:7px 10px !important;
+  border-color:transparent !important;
+  border-image-source:url('../assets/ui/btn-xianxia-jade.png?v=20261228btn1') !important;
+  border-image-slice:24 28 fill !important;
+  border-image-repeat:stretch !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:0 2px 6px rgba(0,0,0,.45) !important;
+  color:#fff2d0 !important;
+  text-shadow:0 1px 2px rgba(0,0,0,.85);
+}
+.ui-btn-sm.gold{
+  border-image-source:url('../assets/ui/btn-xianxia-gold.png?v=20261228btn1') !important;
+  color:#fff8dc !important;
+}
+.ui-btn-sm.red{
+  border-image-source:url('../assets/ui/btn-xianxia-red.png?v=20261228btn1') !important;
+  color:#fff2e8 !important;
+}
+.ui-btn-sm:hover:not(:disabled){filter:brightness(1.12)}
+.ui-btn-sm:active:not(:disabled){transform:translateY(1px);filter:brightness(.94)}
+.ui-btn-sm:disabled{filter:grayscale(.45) brightness(.7);opacity:.65}
+.stat-lock-btn{
+  margin-left:6px;
+  padding:2px 4px;
+  border-radius:5px;
+  border:1px solid rgba(150,175,195,.35);
+  background:rgba(16,24,36,.85);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  vertical-align:middle;
+  cursor:pointer;
+}
+.stat-lock-img{
+  width:15px;
+  height:15px;
+  object-fit:contain;
+  display:inline-block;
+  vertical-align:middle;
+}
+.stat-lock-btn.is-locked{
+  border-color:#f0c462;
+  background:rgba(92,62,16,.85);
+  color:#ffe699;
+}
+.cmp-stat-row.is-stat-locked{
+  color:#ffe699;
+}

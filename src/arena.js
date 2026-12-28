@@ -379,12 +379,79 @@ export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '
 
 // ===== Bespoke Tà Đạo (Demonic / Dark-Path) NPC Sprites for U Minh Ma Thành =====
 export const DEMON_NPCS_META = {
-  elder: { role: '[Ma Sư]', roleColor: '#d998ff', aura: '#9c4dff', title: 'Mặc Uyên' },
-  smith: { role: '[Huyết Lò]', roleColor: '#ff7b4d', aura: '#ff4b2b', title: 'Huyết Lô' },
-  alchemist: { role: '[Độc Sư]', roleColor: '#98f57f', aura: '#7c4dff', title: 'Tử Yên' },
-  merchant: { role: '[Hắc Thị]', roleColor: '#ffd166', aura: '#b8324a', title: 'Quỷ Chưởng Quỹ' },
-  chief: { role: '[Ma Tướng]', roleColor: '#ff5d73', aura: '#c92338', title: 'U Minh Ma Tướng' }
+  elder: { row: 0, col: 0, role: '[Ma Sư]', roleColor: '#d998ff', aura: '#9c4dff', title: 'Mặc Uyên' },
+  smith: { row: 0, col: 1, role: '[Huyết Lò]', roleColor: '#ff7b4d', aura: '#ff4b2b', title: 'Huyết Lô' },
+  alchemist: { row: 0, col: 2, role: '[Độc Sư]', roleColor: '#98f57f', aura: '#7c4dff', title: 'Tử Yên' },
+  merchant: { row: 1, col: 0, role: '[Hắc Thị]', roleColor: '#ffd166', aura: '#b8324a', title: 'Quỷ Chưởng Quỹ' },
+  chief: { row: 1, col: 1, role: '[Ma Tướng]', roleColor: '#ff5d73', aura: '#c92338', title: 'U Minh Ma Tướng' }
 };
+
+let _demonNpcCells = null;
+let _demonNpcTried = false;
+
+function buildTrimmedNpcCells(img, cols = 3, rows = 2) {
+  if (typeof document === 'undefined') return null;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return null;
+  const cw = Math.floor(w / cols);
+  const ch = Math.floor(h / rows);
+  const cells = [];
+  for (let row = 0; row < rows; row++) {
+    cells[row] = [];
+    for (let col = 0; col < cols; col++) {
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const g = c.getContext('2d');
+      g.drawImage(img, col * cw, row * ch, cw, ch, 0, 0, cw, ch);
+      let minX = cw, minY = ch, maxX = -1, maxY = -1;
+      try {
+        const d = g.getImageData(0, 0, cw, ch).data;
+        for (let y = 0; y < ch; y++) {
+          for (let x = 0; x < cw; x++) {
+            if (d[(y * cw + x) * 4 + 3] > 24) {
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+      } catch {
+        cells[row][col] = c;
+        continue;
+      }
+      if (maxX > minX && maxY > minY) {
+        const tw = maxX - minX + 1;
+        const th = maxY - minY + 1;
+        const out = document.createElement('canvas');
+        out.width = tw;
+        out.height = th;
+        const og = out.getContext('2d');
+        og.imageSmoothingEnabled = true;
+        og.drawImage(c, minX, minY, tw, th, 0, 0, tw, th);
+        cells[row][col] = out;
+      } else {
+        cells[row][col] = null;
+      }
+    }
+  }
+  return cells;
+}
+
+export function getDemonNpcCell(npcId) {
+  const meta = DEMON_NPCS_META[npcId];
+  if (!meta || meta.row == null) return null;
+  if (typeof Image !== 'undefined' && !_demonNpcTried) {
+    _demonNpcTried = true;
+    const img = new Image();
+    img.onload = () => { _demonNpcCells = buildTrimmedNpcCells(img, 3, 2); };
+    img.onerror = () => { _demonNpcCells = null; };
+    img.src = 'assets/u-minh-npcs-3x2.png?v=20261227uminh1';
+  }
+  return _demonNpcCells?.[meta.row]?.[meta.col] || null;
+}
 
 export function drawDemonNpc(ctx, npc, time, badgeType = '', overrideTitle = '') {
   const meta = DEMON_NPCS_META[npc.id] || { role: '[Ma Đạo]', roleColor: '#ff8a9b', aura: '#b3344a', title: npc.name };
@@ -407,10 +474,19 @@ export function drawDemonNpc(ctx, npc, time, badgeType = '', overrideTitle = '')
   ctx.stroke();
   ctx.globalAlpha = 1;
 
+  const demonCell = getDemonNpcCell(npc.id);
+  if (demonCell) {
+    const drawH = 74;
+    const drawW = Math.round((demonCell.width / demonCell.height) * drawH);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(demonCell, Math.round(x - drawW / 2), Math.round(y + 19 - drawH + bob), drawW, drawH);
+  }
+
   ctx.translate(x, Math.round(y + bob));
 
-  // Role-specific pixel-art Tà Đạo character
-  if (npc.id === 'elder') {
+  // Fallback pixel-art Tà Đạo character (used only before Gemini PNG loads)
+  if (!demonCell && npc.id === 'elder') {
     // Mặc Uyên [Ma Sư]: obsidian-violet warlock with horned bone crown & soul-orb staff
     ctx.fillStyle = '#1d102b';
     ctx.fillRect(-13, -12, 26, 29);
@@ -445,7 +521,7 @@ export function drawDemonNpc(ctx, npc, time, badgeType = '', overrideTitle = '')
     ctx.beginPath(); ctx.arc(15.5, -35, 7 + pulse * 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#f3d9ff';
     ctx.beginPath(); ctx.arc(15.5, -35, 3.2, 0, Math.PI * 2); ctx.fill();
-  } else if (npc.id === 'smith') {
+  } else if (!demonCell && npc.id === 'smith') {
     // Huyết Lô [Huyết Lò]: horned demon forgemaster with magma runes & crimson warhammer
     ctx.fillStyle = '#2d181a';
     ctx.fillRect(-14, -12, 28, 29);
@@ -485,7 +561,7 @@ export function drawDemonNpc(ctx, npc, time, badgeType = '', overrideTitle = '')
     ctx.fillRect(9, -29, 13, 3);
     ctx.fillStyle = '#ffe17a';
     ctx.fillRect(12, -28, 7, 1);
-  } else if (npc.id === 'alchemist') {
+  } else if (!demonCell && npc.id === 'alchemist') {
     // Tử Yên [Độc Sư]: venom witch with plum silk, silver crescent & bubbling emerald-violet cauldron
     ctx.fillStyle = '#24112f';
     ctx.fillRect(-12, -11, 24, 28);
@@ -518,7 +594,7 @@ export function drawDemonNpc(ctx, npc, time, badgeType = '', overrideTitle = '')
     ctx.beginPath(); ctx.ellipse(-16, 0, 5.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(130, 255, 110, ${0.4 + pulse * 0.45})`;
     ctx.beginPath(); ctx.arc(-16 + Math.sin(time * 4) * 2, -6 - ((time * 12) % 10), 2.4, 0, Math.PI * 2); ctx.fill();
-  } else if (npc.id === 'merchant') {
+  } else if (!demonCell && npc.id === 'merchant') {
     // Quỷ Chưởng Quỹ [Hắc Thị]: hooded broker with bone half-mask, gold trim & ghost-fire abacus
     ctx.fillStyle = '#290d16';
     ctx.fillRect(-13, -12, 26, 29);
@@ -549,7 +625,7 @@ export function drawDemonNpc(ctx, npc, time, badgeType = '', overrideTitle = '')
     ctx.strokeRect(12, -10, 9, 12);
     ctx.fillStyle = `rgba(255, 205, 86, ${0.45 + pulse * 0.45})`;
     ctx.beginPath(); ctx.arc(16.5, -16, 4, 0, Math.PI * 2); ctx.fill();
-  } else {
+  } else if (!demonCell) {
     // U Minh Ma Tướng [Ma Tướng]: spiked obsidian-crimson plate, feathered helm & serrated halberd
     ctx.fillStyle = '#1b1218';
     ctx.fillRect(-14, -13, 28, 30);
@@ -604,7 +680,7 @@ export function drawDemonNpc(ctx, npc, time, badgeType = '', overrideTitle = '')
   const boxW = Math.ceil(Math.max(rw, nw) + 16);
   const boxH = roleTxt ? 28 : 18;
   const bx = Math.round(x - boxW / 2);
-  const by = Math.round(y - 54 - (roleTxt ? 10 : 0));
+  const by = Math.round(y - (demonCell ? 62 : 54) - (roleTxt ? 10 : 0));
 
   ctx.fillStyle = 'rgba(20, 7, 16, 0.88)';
   ctx.strokeStyle = 'rgba(218, 86, 68, 0.88)';

@@ -4,10 +4,10 @@
 
 export const MAX_ENHANCE_LEVEL = 50;
 export const SAFE_FLOORS = [0, 10, 20, 30, 40, 50];
-export const SLOT_ENHANCE_KEYS = ['head', 'body', 'boots', 'back', 'weapon', 'weapon2', 'treasure'];
+export const SLOT_ENHANCE_KEYS = ['head', 'body', 'boots', 'back', 'weapon', 'weapon2', 'treasure','bracer','belt','ring'];
 
 export function createEmptySlotMap() {
-  return { head: 0, body: 0, boots: 0, back: 0, weapon: 0, weapon2: 0, treasure: 0 };
+  return Object.fromEntries(SLOT_ENHANCE_KEYS.map(k=>[k,0]));
 }
 
 // One-time safe migration from legacy item-based enhance to slot-based slotEnhance.

@@ -71,6 +71,6 @@ export function appendLegends(weapons){
  const icons={line:'sword',fan:'fire',field:'swordstorm',orbit:'swordstorm',chain:'lightning',guard:'potion'};
  for(const [id,entries] of Object.entries(LEGENDS)){
   const w=weapons[id];
-  entries.forEach(([name,form,power,radius,utility,desc],i)=>w.skills.push({id:id+'-legend-'+(i+1),name,form,type:'advanced',legend:i+1,rank:LEGEND_RANKS[i],pxIcon:icons[form],color:w.color,power,radius,desc,cd:[30,38,48,65][i],mp:[70,90,115,150][i],minRealm:[8,9,10,10][i],minMastery:[8,9,10,12][i],requireBoth:i===3,...utility}));
+  entries.forEach(([name,form,power,radius,utility,desc],i)=>w.skills.push({id:id+'-legend-'+(i+1),name,form,type:'advanced',legend:i+1,rank:LEGEND_RANKS[i],pxIcon:icons[form],color:w.color,power,radius,desc,cd:[30,38,48,65][i],mp:[70,90,115,150][i],minRealm:[7,8,9,10][i],minMastery:[7,8,10,12][i],requireBoth:i===3,...utility}));
  }
 }

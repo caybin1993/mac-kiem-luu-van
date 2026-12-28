@@ -486,13 +486,17 @@ function rewardChips(q) {
 
 export function renderNpcSideQuestList(profile, zoneId = 'village') {
   const pack = getCityQuestPack(zoneId);
-  const entries = Object.keys(pack.npcs);
+  const entries = Object.keys(pack.npcs)
+    .map((npcId) => ({ npcId, s: getActiveNpcSideQuest(profile, npcId, pack.zoneId) }))
+    .sort((a, b) => {
+      const rank = (x) => (x.s.ready ? 0 : x.s.doneAll ? 2 : 1);
+      return rank(a) - rank(b);
+    });
   return `
     <div class="ui-card side-quest-wrap">
       <div class="sq-section-head">📜 Phụ Tuyến · ${entries.length} NPC ${pack.cityName}</div>
       <div class="side-quest-list">
-        ${entries.map((npcId) => {
-          const s = getActiveNpcSideQuest(profile, npcId, pack.zoneId);
+        ${entries.map(({ npcId, s }) => {
           const meta = VILLAGE_NPCS_META[npcId] || { roleColor: '#ffe3a0' };
           if (s.doneAll) {
             return `<div class="side-quest-card is-done">
