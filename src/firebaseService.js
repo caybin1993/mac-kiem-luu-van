@@ -1,7 +1,7 @@
 // Firebase Auth + Firestore Cloud Save + Friends Service
 // Uses dynamic CDN ES module imports so local/offline play & Node smoke tests stay zero-dependency.
 import { sparkOnlineGame } from './sparkOnline.js';
-import { FIREBASE_CONFIG, isFirebaseConfigured, enterGuestOfflineMode, exitGuestOfflineMode } from './firebaseConfig.js';
+import { FIREBASE_CONFIG, isFirebaseConfigured, enterGuestOfflineMode, exitGuestOfflineMode } from './firebaseConfig.js?v=20261228fb1';
 import { computeStats, saveProfile, loadAccountLocalProfile, normalizeLoadedProfile, listCharacterSlots, hydrateAccountRoster, isAdminTestMode, isAdminPanelAllowed } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { WEAPONS, REALMS } from './data.js';
@@ -261,6 +261,7 @@ export async function verifyFirebaseAdmin(uid) {
 }
 
 export async function loginAccount(email, password) {
+  exitGuestOfflineMode();
   const normalized = normalizeAuthEmail(email);
   if (!normalized || !password) return { ok: false, msg: 'Vui lòng nhập đủ tài khoản/email và mật khẩu.' };
   const sdk = await initFirebase();
@@ -279,6 +280,7 @@ export async function loginAccount(email, password) {
 }
 
 export async function changeAccountPassword(email, currentPassword, newPassword) {
+  exitGuestOfflineMode();
   const normalized = normalizeAuthEmail(email);
   if (!normalized || !currentPassword) {
     return { ok: false, msg: 'Vui lòng nhập đầy đủ tài khoản/email và mật khẩu hiện tại.' };
