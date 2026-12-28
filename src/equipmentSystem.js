@@ -14,6 +14,7 @@ const seeds=[
  ['di','Hỗn Nguyên Tiên Bảo','#d6a8ff',{atkPct:.035},{hpPct:.05},{defPct:.05,skillDmgAdd:.05}]
 ];
 export const ELEMENT_LABELS={kim:'Hệ Kim',moc:'Hệ Mộc',thuy:'Hệ Thủy',hoa:'Hệ Hỏa',tho:'Hệ Thổ',di:'Hệ Hỗn Nguyên'};
+export const SHORT_ELEMENT_LABELS={kim:'Kim',moc:'Mộc',thuy:'Thủy',hoa:'Hỏa',tho:'Thổ',di:'Dị'};
 export const STANDARD_ELEMENT_SETS=Object.fromEntries(seeds.map(([id,name,color,bonus2,bonus4,bonus6])=>[id,{id,name,elementLabel:ELEMENT_LABELS[id]||id,color,element:id,bonus2,bonus4,bonus6}]));
 const FIVE_ELEMENTS=['kim','moc','thuy','hoa','tho'];
 export function pickStandardSetId(rarityIdx,boss=false,rng=Math.random){
