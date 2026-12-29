@@ -27,5 +27,5 @@ for(const z of Object.values(D.ZONES)){
  for(const g of z.portals){assert(f.free(g),z.id+' blocked gate');assert(nav.plan(w.player,g).length,z.id+' no gate route');portals++;}
  if(a){arenas++;assert(f.free(a,22),z.id+' boss arena blocked');assert(nav.plan(w.player,a).length,z.id+' no boss path');const e=w.enemies.find(e=>e.boss);assert(e&&Math.hypot(e.x-a.x,e.y-a.y)<2,z.id+' wrong boss home');if(T.hasLandscape(z)){for(let j=0;j<8;j++){const v={x:a.x+Math.cos(j*Math.PI/4)*a.r*.7,y:a.y+Math.sin(j*Math.PI/4)*a.r*.7};assert(f.free(v),z.id+' boss floor obstructed');}for(const mob of w.enemies.filter(e=>!e.boss&&!z.spawns.find(s=>s.catalogId===e.catalogId)?.studioHome))assert(Math.hypot(mob.homeX-a.x,mob.homeY-a.y)>=a.r,z.id+' auto mob spawned inside boss arena');} }
 }
-assert(zones>=29);assert(arenas>=33);assert(drawn===zones);assert.equal(storage.size,0);
+assert(zones>=24);assert(arenas>=33);assert(drawn===zones);assert.equal(storage.size,0);
 console.log(`PASS: ${Object.keys(D.ZONES).length} maps, ${zones} unique non-repeated layouts, ${arenas} boss areas/actual home and walk routes, ${portals} gate routes, stable background cache, no save writes`);

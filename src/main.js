@@ -773,6 +773,7 @@ function syncHud() {
   $('#hud-realm-name').title=st.realm.name;
   $('#hud-player-name').textContent=p.name;
   $('#hud-player-name').title=p.name;
+  if(gameAssets.ready&&!syncHud._pxIconsDone){syncHud._pxIconsDone=true;applyPixelIcons();}
   const key=[p.characterId||'',p.gender,p.hat,p.robe,p.weaponId,gameAssets.ready].join('|');
   if(avatarKey!==key){
     avatarKey=key;
@@ -1766,7 +1767,7 @@ function hideLoadingOverlay() {
   loadingOverlay.classList.add('is-hidden');
   setTimeout(() => { loadingOverlay.style.display = 'none'; }, 460);
 }
-const _loadingFailsafe = setTimeout(hideLoadingOverlay, 10000);
+const _loadingFailsafe = setTimeout(hideLoadingOverlay, 25000);
 
 // Apply orientation before loading assets or exposing account/character screens.
 let layoutFrame=0;

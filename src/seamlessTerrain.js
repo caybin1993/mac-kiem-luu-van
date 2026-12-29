@@ -1,6 +1,7 @@
 // Original, deterministic landscape composition. No mirrored scene/tile repetition.
 // Large features and their collision use the same geometry; all routes are reserved first.
 import {drawTerrainLandmark} from './frontierIllustration.js';
+import {MAP_REPAINTS} from './mapRepaint.js';
 
 const palette=(base,light,dark,path,stone,accent,water)=>({base,light,dark,path,stone,accent,water,high:light,rim:accent});
 const THEMES={
@@ -33,7 +34,8 @@ export const LANDSCAPES=Object.freeze({
  ma_mon_quan:['blood','ruins','Ma môn cổ quan'],huyet_sa_hoang:['blood','ridge','Huyết sa hoang nguyên'],u_minh_ma_uyen:['abyss','crystal','U minh vực'],
  van_moc_khe:['jade','grove','Vân mộc khe'],u_truc_tieu_canh:['swamp','bamboo','U trúc tiểu cảnh'],ngan_nguyet_do:['sea','water','Ngân nguyệt cổ độ'],huyen_tinh_dong:['cave','crystal','Huyền tinh động']
 });
-export const hasLandscape=z=>Boolean(z&&!z.instance&&!z.studio?.background&&z.studio?.collisionMode!=='replace'&&(LANDSCAPES[z.id]||LANDSCAPES[z.studio?.terrainSource]));
+const AUTHORED_MAP_ARTS=new Set(['pine',...Object.keys(MAP_REPAINTS)]);
+export const hasLandscape=z=>Boolean(z&&!z.instance&&!z.studio?.background&&z.studio?.collisionMode!=='replace'&&!AUTHORED_MAP_ARTS.has(z.id)&&!AUTHORED_MAP_ARTS.has(z.studio?.terrainSource)&&(LANDSCAPES[z.id]||LANDSCAPES[z.studio?.terrainSource]));
 const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function rng(id){let s=[...id].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,83)>>>0;return()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);}
 const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
@@ -82,17 +84,17 @@ let arenaImage=null;
 export function primeRealmArena(img){if(img)arenaImage=img;}
 export function realmArenaCell(z){const t=(LANDSCAPES[z.id]||LANDSCAPES[z.studio?.terrainSource])?.[0];return z.demon||['fire','blood','abyss'].includes(t)?3:z.spirit||['frost','cloud'].includes(t)?2:z.frontier||['cave','ink','sand'].includes(t)?1:0;}
 export function drawRealmArena(g,z,view=null){
- const a=bossArena(z);if(!a||(!hasLandscape(z)&&z.id!=='tea')||z.studio?.background)return false;
+ const a=bossArena(z);if(!a||(!hasLandscape(z)&&z.id!=='tea'&&!AUTHORED_MAP_ARTS.has(z.id))||z.studio?.background)return false;
  const r=a.r*1.04;if(view&&(a.x+r<view.x||a.y+r<view.y||a.x-r>view.x+view.w||a.y-r>view.y+view.h))return false;
  if(!arenaImage&&typeof Image!=='undefined'){arenaImage=new Image();arenaImage.src=(typeof location!=='undefined'&&location.pathname?.includes('/studio/')?'../':'')+REALM_ARENA_ASSET;}
  if(!arenaImage?.complete||!arenaImage.naturalWidth)return false;
  const ix=realmArenaCell(z),w=arenaImage.naturalWidth/2,h=arenaImage.naturalHeight/2;g.save();g.imageSmoothingEnabled=false;g.drawImage(arenaImage,ix%2*w,Math.floor(ix/2)*h,w,h,a.x-r,a.y-r,r*2,r*2);g.restore();return true;
 }
 export function buildLandscapeBackground(z,layout){
- const l=layout||landscapeLayout(z);if(!l)return null;const c=document.createElement('canvas'),scale=Math.min(1,2048/Math.max(z.w,z.h));c.width=Math.round(z.w*scale);c.height=Math.round(z.h*scale);const g=c.getContext('2d'),t=l.t,rand=rng(z.id+'-art');g.imageSmoothingEnabled=false;g.scale(scale,scale);g.fillStyle=t.base;g.fillRect(0,0,z.w,z.h);
- // Coherent color fields, then pixel-size grass/sand/stone texture. No repeating image tiles.
- for(let i=0;i<320;i++){const x=rand()*z.w,y=rand()*z.h,r=80+rand()*260;g.globalAlpha=.12+rand()*.12;ellipse(g,x,y,r,r*(.42+rand()*.45),i%3?t.dark:t.light);}g.globalAlpha=1;
- const pixel=1/scale;for(let i=0;i<42000;i++){const x=Math.round(rand()*c.width)*pixel,y=Math.round(rand()*c.height)*pixel;g.fillStyle=mix(t.base,i%3?t.light:t.dark,.12+rand()*.27);g.fillRect(x,y,pixel*(1+Math.floor(rand()*4)),pixel*(1+Math.floor(rand()*2)));}
+ const l=layout||landscapeLayout(z);if(!l)return null;const c=document.createElement('canvas'),scale=Math.min(1,2048/Math.max(z.w,z.h));c.width=Math.round(z.w*scale);c.height=Math.round(z.h*scale);const g=c.getContext('2d'),t=l.t,rand=rng(z.id+'-art');g.imageSmoothingEnabled=true;g.scale(scale,scale);g.fillStyle=t.base;g.fillRect(0,0,z.w,z.h);
+ // Coherent color fields, then crisp fine-grain grass/sand/stone texture. No repeating image tiles or chunky streaks.
+ for(let i=0;i<360;i++){const x=rand()*z.w,y=rand()*z.h,r=70+rand()*230;g.globalAlpha=.10+rand()*.10;ellipse(g,x,y,r,r*(.42+rand()*.45),i%3?t.dark:t.light);}g.globalAlpha=1;
+ const pixel=Math.max(1,1/scale);for(let i=0;i<48000;i++){const x=rand()*z.w,y=rand()*z.h;g.fillStyle=mix(t.base,i%3?t.light:t.dark,.10+rand()*.22);g.fillRect(x,y,pixel*(1+rand()*1.2),pixel*(1+rand()*1.2));}
  // Ground lanes are continuous, with curb and weathered highlights; every portal is linked.
  for(const p of l.paths){stroke(g,p,t.dark,174);stroke(g,p,mix(t.path,t.dark,.28),158);stroke(g,p,t.path,142);stroke(g,p,mix(t.path,t.light,.16),108);}
  for(let i=0;i<6500;i++){const x=rand()*z.w,y=rand()*z.h;if(!l.paths.some(p=>p.slice(1).some((q,j)=>segmentDistance({x,y},p[j],q)<56)))continue;g.fillStyle=mix(t.path,i%2?t.light:t.dark,.19);g.fillRect(x,y,4+rand()*9,3);}

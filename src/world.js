@@ -3440,8 +3440,10 @@ export class GameWorld {
     } else if (this.zone.id === 'village') {
       const vImg = getVillageMapImage();
       if (vImg) {
+        ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(vImg, 0, 0, this.zone.w, this.zone.h);
+        ctx.restore();
       } else {
         ctx.fillStyle = this.zone.ground;
         ctx.fillRect(0, 0, this.zone.w, this.zone.h);
@@ -3451,6 +3453,9 @@ export class GameWorld {
     } else if (this.zoneBgCanvas) {
       const bsx = this.zoneBgCanvas.width / this.zone.w;
       const bsy = this.zoneBgCanvas.height / this.zone.h;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
         this.zoneBgCanvas,
         this.camera.x * bsx,
@@ -3462,6 +3467,7 @@ export class GameWorld {
         vw,
         vh
       );
+      ctx.restore();
     } else {
       ctx.fillStyle = this.zone.ground;
       ctx.fillRect(0, 0, this.zone.w, this.zone.h);

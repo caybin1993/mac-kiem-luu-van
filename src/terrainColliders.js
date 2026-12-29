@@ -48,15 +48,17 @@ export function tiledTerrainObstacles(zone){
  const source=MASKS[zone.baseMap]||pine,out=[];
  // Circles around service points cannot cover the interaction point. Do not erase
  // water/buildings just because a monster spawns nearby: spawns are resolved instead.
- const access=[{...zone.spawn,clearance:75},...zone.portals.map(p=>({...p,clearance:75})),...zone.npcs.map(p=>({...p,clearance:55})),...zone.props.filter(p=>p.kind==='herb'||p.kind==='portal').map(p=>({...p,clearance:48}))];
+ const bossPt=zone.spawns?.find(s=>s.boss);
+ const bossAccess=bossPt?{x:bossPt.studioHome?.x??zone.w*.5,y:bossPt.studioHome?.y??zone.h*.25,clearance:85}:null;
+ const access=[{...zone.spawn,clearance:75},...zone.portals.map(p=>({...p,clearance:75})),...zone.npcs.map(p=>({...p,clearance:55})),...zone.props.filter(p=>p.kind==='herb'||p.kind==='portal').map(p=>({...p,clearance:48})),...(bossAccess?[bossAccess]:[])];
  for(let row=0;row<grid;row++)for(let col=0;col<grid;col++){
   const ox=col*tw,oy=row*(th-overlap),flip=col%2===0;
   const minY=oy+(row>0?overlap/2:0),maxY=oy+th-(row<grid-1?overlap/2:0);
   const X=x=>ox+(flip?864-x:x)*sx,Y=y=>oy+y*sy;
   for(const o of source){
    if(o.x1!==undefined){
-    const a=X(o.x1),b=X(o.x2),y1=Math.max(minY,Y(o.y1)),y2=Math.min(maxY,Y(o.y2));
-    if(y2>y1)out.push({...o,x1:Math.min(a,b),x2:Math.max(a,b),y1,y2});
+    const a=X(o.x1),b=X(o.x2),x1=Math.min(a,b),x2=Math.max(a,b),y1=Math.max(minY,Y(o.y1)),y2=Math.min(maxY,Y(o.y2));
+    if(y2>y1&&(!bossAccess||x1>bossAccess.x+60||x2<bossAccess.x-60||y1>bossAccess.y+60||y2<bossAccess.y-60))out.push({...o,x1,x2,y1,y2});
    }else{
     const x=X(o.x),y=Y(o.y),r=o.r*Math.min(sx,sy);
     if(y<minY||y>maxY||access.some(p=>Math.hypot(p.x-x,p.y-y)<r+p.clearance))continue;
