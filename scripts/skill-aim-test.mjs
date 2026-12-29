@@ -8,7 +8,7 @@ const storage=new Map();
 const env=vm.createContext({console,Math,Date,JSON,Number,Array,Map,Set,window:{devicePixelRatio:1},document:{createElement:()=>canvas()},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},Image:class {},setTimeout,clearTimeout});
 const cache=new Map();
 function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file});cache.set(file,m);return m;}
-const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s)));await entry.evaluate();
+const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s.split('?')[0])));await entry.evaluate();
 const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace;
 const state=ns('state'),aim=ns('skillAim'),flight=ns('weaponFlight'),data=ns('data');
 const profile=state.createDefaultProfile({name:'AimTest'});Object.defineProperty(profile,'_studioSandbox',{value:true});profile.zoneId='pine';profile.weaponId='sword';

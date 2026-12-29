@@ -9,7 +9,31 @@ const _customImgCache = new Map();
 // Khi bạn bổ sung ảnh PNG mới vào thư mục assets/monsters/, chỉ cần thêm tên file
 // (không kèm .png) vào Set dưới đây để game tự động nạp mà không gây lỗi 404.
 export const CUSTOM_MONSTER_FILES = new Set([
-  'tea_dao_tac_hai_tra'
+  'tea_dao_tac_hai_tra',
+  'frost_han_nguyet_vuong',
+  'ember_xich_viem_vuong',
+  'demon_huyet_sa_ma_tuong',
+  'demon_u_minh_ma_quan',
+  'tea_tra_diep_doc_thiem',
+  'ink_hac_y_sat_thu',
+  'marsh_giao_nhan_dam_lay',
+  'echo_hoi_thanh_buc_yeu',
+  'sakura_lac_anh_hoa_yeu',
+  'ink_mac_giap_oan_hon',
+  'mine_phong_sa_thiet_hat',
+  'tea_thanh_phong_ho',
+  'marsh_thien_thoa_trach_quan',
+  'echo_am_vang_thach_khoi',
+  'ink_tram_mac_huyen_tuong',
+  'mine_kim_sa_thach_vuong',
+  'gorge_phan_trieu_ha_ba',
+  'heart_thuy_phu_tuong_quan',
+  'sakura_hoa_lam_tru',
+  'valley_doan_bi_co_khoi',
+  'sakura_son_tac_dao_lam',
+  'echo_dao_mo_tac',
+  'frost_tuyet_duc_buc_yeu',
+  'dew_thao_moc_tieu_tinh'
 ]);
 
 export const ARCHETYPE_LABELS = {
@@ -39,12 +63,18 @@ export const ARCHETYPE_COLORS = {
   'Khôi Lỗi': '#d9c59c'
 };
 
+// Shared visual bases for unfinished variants; the existing variant tint remains active.
+const ARCHETYPE_ART={bandit:'sakura_son_tac_dao_lam',rogue:'ink_hac_y_sat_thu',cultivator:'echo_dao_mo_tac',demonFolk:'demon_huyet_sa_ma_tuong',snakeFolk:'marsh_giao_nhan_dam_lay',foxSpirit:'tea_thanh_phong_ho',imp:'dew_thao_moc_tieu_tinh',flowerSpirit:'sakura_lac_anh_hoa_yeu',bat:'echo_hoi_thanh_buc_yeu',scorpion:'mine_phong_sa_thiet_hat',toad:'tea_tra_diep_doc_thiem',boar:'sakura_hoa_lam_tru',wraith:'ink_mac_giap_oan_hon',golem:'valley_doan_bi_co_khoi'};
+export function monsterArtKey(meta){
+ if(!meta?.customAssetKey)return null;
+ return CUSTOM_MONSTER_FILES.has(meta.customAssetKey)?meta.customAssetKey:ARCHETYPE_ART[meta.visualKind]||null;
+}
 export function tryGetCustomMonsterImage(key) {
   if (!key || !CUSTOM_MONSTER_FILES.has(key) || typeof Image === 'undefined') return null;
   let img = _customImgCache.get(key);
   if (!img) {
     img = new Image();
-    img.src = `assets/monsters/${key}.png`;
+    img.src = `${typeof location!=="undefined"&&location.pathname?.includes("/studio/")?"../":""}assets/monsters/${key}.png`;
     _customImgCache.set(key, img);
   }
   return img.complete && img.naturalWidth > 0 ? img : null;

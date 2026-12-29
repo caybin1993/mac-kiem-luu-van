@@ -6129,6 +6129,62 @@ html, body {
   z-index:2;
   text-shadow:0 1px 1px rgba(0,0,0,0.9);
 }
+
+/* === Compact Frameless Boss Status Bar === */
+#game-screen #boss-status{
+  border:none !important;
+  border-width:0 !important;
+  border-image:none !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  padding:0 !important;
+  margin:3px auto 0 !important;
+  max-width:236px !important;
+  width:68% !important;
+}
+#game-screen #boss-status::before,
+#game-screen #boss-status::after,
+#game-screen #boss-status #boss-name::before{
+  display:none !important;
+  content:none !important;
+}
+#game-screen #boss-status .boss-top{
+  margin-bottom:2px !important;
+  gap:6px !important;
+  padding:0 2px !important;
+}
+#game-screen #boss-status #boss-name{
+  font-size:11px !important;
+  font-weight:800 !important;
+  color:#ffe7a8 !important;
+  text-shadow:0 1px 2px #000, 0 0 6px rgba(0,0,0,0.95) !important;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#game-screen #boss-status #boss-phase{
+  font-size:9px !important;
+  font-weight:800 !important;
+  color:#ff9e72 !important;
+  background:none !important;
+  border:none !important;
+  padding:0 !important;
+  text-shadow:0 1px 2px #000, 0 0 5px rgba(0,0,0,0.95) !important;
+  animation:none !important;
+}
+#game-screen #boss-status .boss-health{
+  height:9px !important;
+  border-radius:999px !important;
+  border:1px solid rgba(255,216,132,0.48) !important;
+  background:rgba(14,8,12,0.78) !important;
+  box-shadow:0 1px 4px rgba(0,0,0,0.65) !important;
+}
+#game-screen #boss-status #boss-hp-text{
+  font-size:8.5px !important;
+  line-height:1 !important;
+  letter-spacing:0.2px !important;
+  text-shadow:0 1px 2px #000 !important;
+}
 .stat-lock-btn.is-locked{
   border-color:#f0c462;
   background:rgba(92,62,16,.85);

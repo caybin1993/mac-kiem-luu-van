@@ -30,7 +30,8 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 140;
+        && request.resource.data.text.size() <= 140
+        && request.resource.data.uid == request.auth.uid;
     }
 
     // Online beta world is exclusively accessed by authenticated Cloud Functions.
@@ -213,233 +214,57 @@ service cloud.firestore {
       allow read: if signed() && (resource.data.uid == uid() || isAdmin());
       allow update, delete: if isAdmin();
     }
-    match /world_chat/{msgId} {
+
+    // Legacy messages are not exposed: they may contain unscoped private chat.
+    match /world_chat/{id} { allow read, update, delete: if isAdmin(); allow create: if false; }
+    function chatValid(channel) {
+      let d=request.resource.data;
+      return signed() && d.uid==uid() && d.kind=='player' && d.channel==channel
+        && d.keys().hasOnly(['uid','name','realmName','kind','channel','text','ts','deleted','targetUid','targetName'])
+        && d.text is string && d.text.size()>0 && d.text.size()<=120
+        && d.name is string && d.name.size()<=64 && d.realmName is string && d.realmName.size()<=80
+        && (channel=='whisper' || !d.keys().hasAny(['targetUid','targetName']))
+        && d.deleted==false && d.ts is int
+        && d.ts>=request.time.toMillis()-120000 && d.ts<=request.time.toMillis()+120000
+        && exists(/databases/$(database)/documents/publicProfiles/$(uid()))
+        && d.name==get(/databases/$(database)/documents/publicProfiles/$(uid())).data.name;
+    }
+    function inChatGroup(collectionId, groupId) {
+      return signed() && exists(/databases/$(database)/documents/$(collectionId)/$(groupId))
+        && uid() in get(/databases/$(database)/documents/$(collectionId)/$(groupId)).data.members;
+    }
+    function inChatZone(zoneId) {
+      return signed() && exists(/databases/$(database)/documents/onlinePlayers/$(uid()))
+        && get(/databases/$(database)/documents/onlinePlayers/$(uid())).data.zoneId==zoneId;
+    }
+    match /world_chat_v3/{id} {
       allow read: if signed();
-      allow create: if signed()
-        && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 120
-        && (request.resource.data.kind != 'gm' || isAdmin());
+      allow create: if chatValid('world') || (isAdmin() && request.resource.data.kind in ['gm','system']
+        && request.resource.data.channel=='world' && request.resource.data.text is string
+        && request.resource.data.text.size()>0 && request.resource.data.text.size()<=120);
       allow update, delete: if isAdmin();
     }
-    match /world_boss/{sessionId} {
-      allow read: if signed();
-      allow create, update: if signed();
-      allow delete: if isAdmin();
+    match /sparkParties/{groupId}/chat/{id} {
+      allow read: if inChatGroup('sparkParties',groupId);
+      allow create: if inChatGroup('sparkParties',groupId) && chatValid('party');
     }
-    match /audit_logs/{logId} {
-      allow read, create: if isAdmin();
-      allow update, delete: if false;
+    match /sparkGuilds/{groupId}/chat/{id} {
+      allow read: if inChatGroup('sparkGuilds',groupId);
+      allow create: if inChatGroup('sparkGuilds',groupId) && chatValid('sect');
     }
-
-    // Deny everything else by default
-    match /{document=**} {
-      allow read, write: if false;
+    match /zoneChat/{zoneId}/messages/{id} {
+      allow read: if inChatZone(zoneId);
+      allow create: if inChatZone(zoneId) && chatValid('nearby');
     }
-  }
-}
-)));
-      allow delete: if request.auth != null && request.auth.uid == uid;
-    }
-
-    // World chat channel for authenticated players
-    match /worldChat/{msgId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 140;
+    match /chatInbox/{owner}/messages/{id} {
+      allow read: if signed() && uid()==owner;
+      allow create: if chatValid('whisper') && request.resource.data.targetUid is string
+        && request.resource.data.targetUid!=uid()
+        && exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.targetUid))
+        && request.resource.data.targetName==get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.targetUid)).data.name
+        && (owner==uid() || owner==request.resource.data.targetUid);
     }
 
-    // Online beta world is exclusively accessed by authenticated Cloud Functions.
-    match /onlineWorldPrivate/{document=**} {
-      allow read, write: if false;
-    }
-
-    // Spark online: separate collections; never grant access to another player's save.
-    function signed() { return request.auth != null; }
-    function uid() { return request.auth.uid; }
-    // Operator roles are provisioned only from the trusted Firebase Console/Admin SDK.
-    function gameOperator() {
-      return signed() && ((exists(/databases/$(database)/documents/gameAdmins/$(uid())) && get(/databases/$(database)/documents/gameAdmins/$(uid())).data.enabled == true)
-        || (exists(/databases/$(database)/documents/admins/$(uid())) && get(/databases/$(database)/documents/admins/$(uid())).data.enabled == true));
-    }
-    function opsStamp(d) { return d.updatedBy == uid() && d.updatedAt == request.time; }
-    match /gameAdmins/{adminUid} {
-      allow get: if signed() && uid() == adminUid;
-      allow list, create, update, delete: if false;
-    }
-    match /gameControl/{docId} {
-      allow get: if signed() && docId == 'public';
-      allow create, update: if docId == 'public' && gameOperator()
-        && request.resource.data.keys().hasOnly(['name','status','notice','xpRate','jadeRate','updatedBy','updatedAt'])
-        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
-        && request.resource.data.status in ['open','maintenance']
-        && request.resource.data.notice is string && request.resource.data.notice.size() <= 250
-        && request.resource.data.xpRate is int && request.resource.data.xpRate >= 100 && request.resource.data.xpRate <= 200
-        && request.resource.data.jadeRate is int && request.resource.data.jadeRate >= 100 && request.resource.data.jadeRate <= 200
-        && opsStamp(request.resource.data);
-      allow list, delete: if false;
-    }
-    match /gameEvents/{eventId} {
-      allow read: if signed() && (gameOperator() || resource.data.enabled == true);
-      allow create, update: if gameOperator() && eventId.matches('^[a-zA-Z0-9_-]{1,64}$')
-        && request.resource.data.keys().hasOnly(['title','description','type','multiplier','start','end','enabled','updatedAt','updatedBy'])
-        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
-        && request.resource.data.description is string && request.resource.data.description.size() <= 250
-        && request.resource.data.type in ['announcement','xp','jade']
-        && request.resource.data.multiplier is int && request.resource.data.multiplier >= 100 && request.resource.data.multiplier <= 300
-        && (request.resource.data.type != 'announcement' || request.resource.data.multiplier == 100)
-        && request.resource.data.enabled is bool
-        && request.resource.data.start is int && request.resource.data.end is int && request.resource.data.start > 0
-        && request.resource.data.end > request.resource.data.start && request.resource.data.end <= 4102444800000 && request.resource.data.end - request.resource.data.start <= 2592000000
-        && opsStamp(request.resource.data);
-      allow delete: if gameOperator();
-    }
-    function goodMembers(d, maxMembers) {
-      return d.members is list && d.members.size() >= 1
-        && d.members.size() <= maxMembers
-        && d.members.toSet().size() == d.members.size()
-        && d.leader in d.members;
-    }
-    function joinsSelf(old, n) {
-      return !(uid() in old.members) && uid() in n.members
-        && n.members.toSet() == old.members.toSet().union([uid()].toSet());
-    }
-    function leavesSelf(old, n) {
-      return uid() != old.leader && uid() in old.members
-        && n.members.toSet() == old.members.toSet().difference([uid()].toSet());
-    }
-    function acceptedInvite(id, kind, sender, partyId) {
-      let p = /databases/$(database)/documents/sparkInvites/$(id);
-      let old = get(p).data;
-      let updated = getAfter(p).data;
-      return old.to == uid() && old.from == sender && old.kind == kind
-        && old.partyId == partyId && old.status == 'pending'
-        && updated.status == 'accepted'
-        && request.time < old.createdAt + duration.value(120, 's');
-    }
-    match /sparkInvites/{id} {
-      allow read: if signed() && (resource.data.to == uid() || resource.data.from == uid());
-      allow create: if signed()
-        && request.resource.data.keys().hasOnly(['from','to','kind','partyId','status','createdAt'])
-        && request.resource.data.from == uid()
-        && request.resource.data.to is string && request.resource.data.to.size() > 0
-        && request.resource.data.to.size() <= 128 && request.resource.data.to != uid()
-        && ((request.resource.data.kind == 'party' && request.resource.data.partyId == uid())
-          || (request.resource.data.kind == 'duel' && request.resource.data.partyId == ''))
-        && request.resource.data.status == 'pending'
-        && request.resource.data.createdAt == request.time;
-      allow update: if signed() && resource.data.to == uid() && resource.data.status == 'pending'
-        && request.time < resource.data.createdAt + duration.value(120, 's')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['accepted','declined'];
-    }
-    match /sparkParties/{id} {
-      allow get: if signed();
-      allow list: if signed() && uid() in resource.data.members;
-      allow create: if signed() && id == uid()
-        && request.resource.data.keys().hasOnly(['leader','members','lastInvite'])
-        && request.resource.data.leader == uid() && request.resource.data.members == [uid()]
-        && request.resource.data.lastInvite == '';
-      allow update: if signed()
-        && goodMembers(request.resource.data, 4)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','lastInvite'])
-        && ((joinsSelf(resource.data,request.resource.data)
-            && acceptedInvite(request.resource.data.lastInvite,'party',resource.data.leader,id))
-          || (leavesSelf(resource.data,request.resource.data)
-            && request.resource.data.lastInvite == resource.data.lastInvite));
-      allow delete: if signed() && resource.data.leader == uid();
-    }
-    match /sparkGuilds/{id} {
-      allow read: if signed();
-      allow create: if signed() && id == uid()
-        && request.resource.data.keys().hasOnly(['name','leader','members'])
-        && request.resource.data.name is string && request.resource.data.name.size() >= 2
-        && request.resource.data.name.size() <= 28
-        && request.resource.data.leader == uid() && request.resource.data.members == [uid()];
-      allow update: if signed() && goodMembers(request.resource.data,20)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
-        && (joinsSelf(resource.data,request.resource.data) || leavesSelf(resource.data,request.resource.data));
-      allow delete: if signed() && resource.data.leader == uid();
-    }
-    function validDuelMove(o,n) {
-      let i = o.turn;
-      let j = 1-i;
-      let move = n.lastMove;
-      let raw = move == 'strike' ? 16 : move == 'spell' ? 30 : 0;
-      let hit = o.guard[j] && raw > 0 ? (move == 'spell' ? 11 : 6) : raw;
-      let hp = o.hp[j]-hit > 0 ? o.hp[j]-hit : 0;
-      let charge = move == 'guard' ? 2 : 1;
-      let energy = move == 'spell' ? o.mp[i]-3 : (o.mp[i]+charge > 5 ? 5 : o.mp[i]+charge);
-      let ended = hp == 0;
-      return o.players[i] == uid()
-        && request.time < o.updatedAt + duration.value(90,'s')
-        && move in ['strike','guard','spell'] && (move != 'spell' || o.mp[i] >= 3)
-        && n.hp is list && n.hp.size() == 2 && n.mp is list && n.mp.size() == 2
-        && n.guard is list && n.guard.size() == 2
-        && n.hp[i] == o.hp[i] && n.hp[j] == hp
-        && n.mp[i] == energy && n.mp[j] == o.mp[j]
-        && n.guard[i] == (move == 'guard' ? true : o.guard[i])
-        && n.guard[j] == (hit > 0 ? false : o.guard[j])
-        && n.turn == j && n.round == o.round+1 && n.lastDamage == hit
-        && n.status == (ended ? 'done' : n.round >= 40 ? 'draw' : 'active')
-        && n.winner == (ended ? uid() : '') && n.updatedAt == request.time;
-    }
-    match /sparkDuels/{id} {
-      allow read: if signed() && uid() in resource.data.players;
-      allow create: if signed()
-        && request.resource.data.keys().hasOnly(['players','hp','mp','guard','turn','round','status','winner','lastMove','lastDamage','updatedAt'])
-        && request.resource.data.players is list && request.resource.data.players.size() == 2
-        && request.resource.data.players[1] == uid() && request.resource.data.players[0] != uid()
-        && acceptedInvite(id,'duel',request.resource.data.players[0],'')
-        && request.resource.data.hp == [100,100] && request.resource.data.mp == [3,3]
-        && request.resource.data.guard == [false,false] && request.resource.data.turn == 0
-        && request.resource.data.round == 0 && request.resource.data.status == 'active'
-        && request.resource.data.winner == '' && request.resource.data.lastMove == ''
-        && request.resource.data.lastDamage == 0 && request.resource.data.updatedAt == request.time;
-      allow update: if signed() && uid() in resource.data.players && resource.data.status == 'active'
-        && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp','mp','guard','turn','round','status','winner','lastMove','lastDamage','updatedAt'])
-            && validDuelMove(resource.data,request.resource.data))
-          || (request.time >= resource.data.updatedAt + duration.value(90,'s')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
-            && request.resource.data.status == 'expired' && request.resource.data.updatedAt == request.time));
-    }
-
-    // ===== Online & Vận Hành v2 Collections =====
-    function isAdmin() {
-      return gameOperator();
-    }
-    match /admins/{adminUid} {
-      allow get: if signed() && uid() == adminUid;
-      allow list, write: if false;
-    }
-    match /server_config/{docId} {
-      allow read: if signed();
-      allow write: if isAdmin();
-    }
-    match /mails/{mailId} {
-      allow read: if signed() && (resource.data.scope == 'all' || resource.data.toUid == uid() || isAdmin());
-      allow create, update, delete: if isAdmin();
-    }
-    match /giftcodes/{code} {
-      allow get: if signed();
-      allow list, create, update, delete: if isAdmin();
-    }
-    match /tickets/{ticketId} {
-      allow create: if signed() && request.resource.data.uid == uid();
-      allow read: if signed() && (resource.data.uid == uid() || isAdmin());
-      allow update, delete: if isAdmin();
-    }
-    match /world_chat/{msgId} {
-      allow read: if signed();
-      allow create: if signed()
-        && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 120
-        && (request.resource.data.kind != 'gm' || isAdmin());
-      allow update, delete: if isAdmin();
-    }
     match /world_boss/{sessionId} {
       allow read: if signed();
       allow create, update: if signed();

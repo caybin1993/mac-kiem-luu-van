@@ -49,9 +49,15 @@ function tryConsumePill(world, cfg, tiers, kind, current, maxVal) {
   if (current > maxVal * (cfg.threshold / 100)) return false;
 
   const p = world.profile;
-  const tier = tiers[clampInt(cfg.tier, 0, tiers.length - 1, 0)];
+  let tier = tiers[clampInt(cfg.tier, 0, tiers.length - 1, 0)];
   let owned = p.items[tier.id] || 0;
 
+  // Only opted-in Auto Farm uses an already-owned alternative; no automatic purchase of a different tier.
+  if(owned<=0&&world.autoHunt&&world.autoFarmMode&&p.autoFarm?.useOwnedPills){
+    const available=tiers.filter(t=>(p.items[t.id]||0)>0);
+    const suitable=available.find(t=>current+getPotAmount(t,maxVal)>=maxVal*(kind==='hp'?.65:.35))||available.at(-1);
+    if(suitable){tier=suitable;owned=p.items[tier.id];}
+  }
   if (owned <= 0 && cfg.autoBuy && (p.jade || 0) >= tier.cost) {
     p.jade -= tier.cost;
     p.items[tier.id] = 1;

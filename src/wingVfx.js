@@ -1,3 +1,4 @@
+import {baoSprite} from './baoCac.js';
 // 3.9: separate pixel-art silhouettes and elemental auras; no vertical flip.
 export const WING_ASSET_DIR = 'assets/wings-v39';
 export const WING_SPECS = Object.freeze({
@@ -56,7 +57,7 @@ function mote(ctx,s,x,y,n,i) {
 function atlas(ctx,img,r,x,y,w,h){
   ctx.drawImage(img,r.x,r.y,r.width,r.height,Math.round(x),Math.round(y),Math.round(w),Math.round(h));
 }
-export function drawWingVisual(ctx,id,phase=0,moving=false,dir='down',level=1,action={},fallback=null){
+export function drawWingVisual(ctx,id,phase=0,moving=false,dir='down',level=1,action={},fallback=null,skin=null){
   if(!WING_SPECS[id])return;
   preloadWingAtlases();
   const s=WING_SPECS[id],r=wingAtlasRect(id),p=wingPose(phase,moving,dir,level,action);
@@ -72,7 +73,11 @@ export function drawWingVisual(ctx,id,phase=0,moving=false,dir='down',level=1,ac
     mote(ctx,s,x,y,i%3===0?3:2,i);
   }
   ctx.restore();
-  if(ready(icons)){
+  const custom=baoSprite(skin);
+  if(custom){
+    const half=custom.naturalWidth/2;
+    for(const side of [-1,1]){ctx.save();ctx.rotate(side*p.tilt);atlas(ctx,custom,{x:side===1?half:0,y:0,width:half,height:custom.naturalHeight},side===1?0:-w*.60,-size*.60,w*.60,size*1.20);ctx.restore();}
+  } else if(ready(icons)){
     for(const side of [-1,1]){
       ctx.save();ctx.rotate(side*p.tilt);
       const half={x:r.x+(side===1?32:0),y:r.y,width:32,height:64};

@@ -1,5 +1,6 @@
 import {formatNumber} from './progressionFeedback.js';
 import {invokeOnlineGame,invokeMarket} from './firebaseService.js?v=20261229outfit1';
+import {pushPartyChatEvent} from './onlineFeatures.js?v=20261229secure1';
 import {WEAPONS} from './data.js';
 
 const MARKET_MATERIALS=[
@@ -66,6 +67,8 @@ export function renderOnlineHub({world,bodyEl,titleEl,onRefreshHud}){
    }else{
     state=await invokeOnlineGame(world.profile,action,args);
     world.refreshPartyHud?.(state);
+    if(action==='partyLeave')pushPartyChatEvent(world.profile,`${world.profile?.name||'Đạo hữu'} đã rời tổ đội.`);
+    else if(action==='accept'&&state?.party)pushPartyChatEvent(world.profile,`${world.profile?.name||'Đạo hữu'} đã gia nhập tổ đội.`);
    }
   }catch(e){error=e?.message||'Máy chủ chưa sẵn sàng.';}
   finally{busy=false;if(mounted())render();}

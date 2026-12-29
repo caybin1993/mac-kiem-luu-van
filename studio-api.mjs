@@ -54,6 +54,7 @@ export function makeStudioApi(root){
    const action=pathname.slice('/api/studio/'.length);
    if(req.method==='GET'){
     if(action==='assets'){json(res,200,{assets:await listAssets()});return true;}
+    if(action==='farm-endurance'){const st=await readState(),reports={};for(const [key,name] of Object.entries({baseline:'farm-endurance-baseline.json',tuned:'farm-endurance.json',practical:'farm-endurance-practical.json'})){try{reports[key]=JSON.parse(await fs.readFile(path.join(base,name),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;reports[key]=null;}}json(res,200,{revision:st.revision,...reports});return true;}
     if(action==='state'){json(res,200,publicState(await readState()));return true;}
     if(action==='audit'){const st=await readState(),a=new Set((await listAssets()).map(x=>x.id)),v=validateProject(st.draft,a);if(!v.errors.length)v.errors.push(...validateRuntimeTerrain(st.draft,{server:true}));json(res,200,{revision:st.revision,...v});return true;}
     if(action.startsWith('version/')){const st=await readState(),id=action.slice(8),v=st.history.find(h=>h.id===id);if(!v)throw fail(404,'Không tìm thấy bản lịch sử.');json(res,200,{id:v.id,revision:v.revision,kind:v.kind,at:v.at,project:v.project});return true;}

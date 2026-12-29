@@ -22,11 +22,16 @@
   <link rel="stylesheet" href="styles/ling-gen.css" />
   <link rel="stylesheet" href="styles/mobile-landscape.css?v=20261228landscape1" />
   <link rel="stylesheet" href="styles/wardrobe-compact.css?v=20261228compact2" />
+  <link rel="stylesheet" href="styles/gear-elements.css?v=20261229elem1" />
   <link rel="stylesheet" href="styles/field-hud-compact.css?v=20261228utility2" />
   <link rel="stylesheet" href="styles/landscape-hud-compact.css?v=20261228wide3" />
   <link rel="stylesheet" href="styles/pet-art.css?v=20261228pets4" />
+<link rel="stylesheet" href="styles/bloodline.css?v=20261229" />
   <link rel="stylesheet" href="styles/combat-feedback.css?v=20261228feedback2" />
   <link rel="stylesheet" href="styles/gear-prompt.css?v=20261228gearcard2" />
+  <link rel="stylesheet" href="styles/onboarding-landscape.css?v=20261228entry1" />
+  <link rel="stylesheet" href="styles/hud-tablets.css?v=20261229tablet1" />
+  <link rel="stylesheet" href="styles/event-board.css?v=20261229events2" />
 </head>
 <body>
   <div id="ambient-bg"></div>
@@ -255,7 +260,7 @@
         </div>
 
         <div id="field-nav-anchor"></div>
-        <div id="party-hud" class="party-hud" aria-label="Tổ đội"></div>
+        <div id="party-hud" class="party-hud hidden" aria-label="Tổ đội"></div>
         <div id="travel-status-pill" class="travel-status-pill hidden" role="status" aria-live="polite">
           <span id="travel-status-text">🧭 Đang di chuyển...</span>
           <button id="travel-cancel-btn" type="button" class="travel-cancel-btn" title="Dừng tự di chuyển">× Hủy</button>
@@ -414,9 +419,9 @@
             <img class="px-icon" id="nav-mount-wing-icon" alt="" />
             <b>Phi Kiếm</b>
           </button>
-          <button class="nav-tab-btn" data-modal="workshop">
-            <img class="px-icon" data-px-icon="cauldron" alt="" />
-            <b>Bách Công</b>
+          <button class="nav-tab-btn" data-modal="events" title="Thiên Cơ Lệnh · Sự kiện">
+            <img class="px-icon" src="assets/ui/event-icon.png?v=20261229a" alt="" />
+            <b>Sự kiện</b>
           </button>
           <button class="nav-tab-btn" data-modal="quests">
             <img class="px-icon" data-px-icon="scroll" alt="" />

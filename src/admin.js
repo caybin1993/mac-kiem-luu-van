@@ -527,12 +527,12 @@ function renderChat(view) {
     const text = $('#gm-msg').value.trim();
     if (!text) return;
     const arr = readJson(MOCK_CHAT_KEY, []);
-    const payload = { id: `gm_${Date.now()}`, uid: 'gm', name: 'GM', realmName: '', kind: 'gm', text, ts: Date.now(), deleted: false };
+    const payload = { id: `gm_${Date.now()}`, uid: 'gm', name: 'GM', realmName: '', kind: 'gm', channel:'world', text:text.slice(0,120), ts: Date.now(), deleted: false };
     arr.push(payload);
     writeJson(MOCK_CHAT_KEY, arr.slice(-50));
     const sdk = await getFs();
     if (sdk && sdk.auth.currentUser) {
-      try { await sdk.dbMod.addDoc(sdk.dbMod.collection(sdk.db, 'world_chat'), payload); } catch {}
+      try { await sdk.dbMod.addDoc(sdk.dbMod.collection(sdk.db, 'world_chat_v3'), payload); } catch {}
     }
     toast('Đã phát thông báo [GM]!');
     renderChat(view);

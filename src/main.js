@@ -1,3 +1,7 @@
+import {RELEASE35} from './release35Data.js';
+import {activateRelease,hasReleaseCombat} from './releaseRuntime.js';
+import {getCombat} from './studioCombatModel.js';
+import {getContent} from './studioContentModel.js';
 import {encodeAppearance} from './appearanceSync.js';
 import {openStudioPeerLab,updateStudioPeerStatus} from './studioPeerLab.js';
 import {progressionFor,studySkills,studyOwner,studyVfxSlot} from './skillProgression.js';
@@ -19,15 +23,15 @@ import { joinMobRoom, leaveMobRoom } from './rtdbMobs.js?v=20261228fb2';
 import { skillAtSlot, skillControlBlocked, slotKey } from './skillLoadout.js';
 import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20261226p';
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
-import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2, sendWorldChatV2, CHAT_CHANNELS, CHAT_EMOJIS } from './onlineFeatures.js?v=20261227b';
+import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2, sendWorldChatV2, pushPartyChatEvent, CHAT_CHANNELS, CHAT_EMOJIS } from './onlineFeatures.js?v=20261229secure1';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
 import { GameWorld } from './world.js';
 import { syncPetCombatUi } from './cultivationDepthUI.js';
 import {syncComboFeedback,createPowerGainPresenter,positionPowerGain} from './combatFeedbackUI.js';
 import {renderGearPrompt,updateGearPromptStatus,positionGearPrompt} from './gearPromptUI.js';
 import {syncHudRadar} from './minimapProjection.js';
-import { renderModalContent } from './modals.js?v=20261228set1';
-import { openPlayerContextMenu, renderPartyHud } from './social.js?v=20261228duel1';
+import { renderModalContent } from './modals.js?v=20261229tomb1';
+import { openPlayerContextMenu, renderPartyHud } from './social.js?v=20261229hudclean1';
 import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
 import { loadLocalOps, activeEvents, eventRates } from './gameOps.js';
@@ -70,6 +74,7 @@ let activeModalType = null;
 let alertTimer = null;
 let displayMode = 'wide';
 const isLocalStudioRun=localRunRequested();
+if(!isLocalStudioRun){applyStudioProject(RELEASE35);activateRelease(RELEASE35);setVfxSheetOverrides(getCombat(RELEASE35).vfxOverrides); }
 try { if(!isLocalStudioRun){const stored=localStorage.getItem('vbvd_view_mode'); if(['wide','near','landscape'].includes(stored)) displayMode=stored;} }catch{}
 let avatarKey='';
 let skillHudKey='',equipPromptKey='',nextPromptRender=0,skillHudNodes=null;
@@ -99,7 +104,7 @@ function syncSkillButtons(refresh=false){
   const showDot=hasUnassigned(cfg.weapons.slot1,cfg.skills.group1)||hasUnassigned(cfg.weapons.slot2,cfg.skills.group2);
   editDot.classList.toggle('hidden',!showDot);
  }
- const slots=Array.from({length:10},(_,i)=>{const raw=skillAtSlot(p,i);if(!raw)return raw;const skill=p._studioSandbox&&world?.studioCombat?.skillOverrides?resolveLegacySkill(world.studioCombat,progressionFor(p)?studyOwner(p,raw,wid):wid,raw):raw;return balancedSkill(p,skill,Boolean(world?.arenaMatch));});
+ const slots=Array.from({length:10},(_,i)=>{const raw=skillAtSlot(p,i);if(!raw)return raw;const skill=hasReleaseCombat(p)&&world?.studioCombat?.skillOverrides?resolveLegacySkill(world.studioCombat,progressionFor(p)?studyOwner(p,raw,wid):wid,raw):raw;return balancedSkill(p,skill,Boolean(world?.arenaMatch));});
  const layout=wid+'|'+slots.map(s=>s?(s.id+':'+(s.replaceWith||'')+':'+(s.iconAsset||'')):'-').join('|')+'|'+gameAssets.ready+'|'+p.realmIdx+'|'+p.mastery[wid]?.level+'|'+slots.map(s=>s&&skillUnlocked(p,s)?1:0).join('');
  const updateArt=refresh||skillHudKey!==layout;skillHudKey=layout;
  const player=world.player,blocked=skillControlBlocked(player),hard=(player.stunTimer||0)>0||(player.silenceTimer||0)>0||(player.freezeTimer||0)>0||(player.defeatTimer||0)>0;
@@ -835,6 +840,7 @@ function syncHud() {
       ? `Tháp Tầng ${world.trial.floor} · ${Math.ceil(world.trial.timer)}s`
       : `Yêu Vương · ${Math.ceil(world.trial.timer)}s`
     : world.zone.name;
+  if(world.trial?.mode==='thunder') $('#hud-zone-badge').textContent='Lôi Đình · '+Math.ceil(world.trial.timer)+'s';
   if (world.trial?.mode === 'dungeon') $('#hud-zone-badge').textContent = 'Cổ Mộ Tàng Kiếm';
   $('#hud-zone-badge').title=$('#hud-zone-badge').textContent;
 
@@ -1032,6 +1038,10 @@ function startGame(profile,studioRun=null) {
     world._onlineTab = 'party';
     openModal('online');
   };
+  const openPartyChat = () => {
+    world._activeChatChannel = 'party';
+    openModal('chat');
+  };
   const runPartyHudAction = async (action, args) => {
     if (isAdminTestMode() && location.search.includes('mockParty=1')) {
       if (action === 'partyLeave') {
@@ -1047,20 +1057,23 @@ function startGame(profile,studioRun=null) {
       } else if (action === 'decline') {
         partyHudState = { ...partyHudState, invites: [] };
       }
-      renderPartyHud({ el: $('#party-hud'), world, state: partyHudState, onOpenParty: openPartyTab, onAction: runPartyHudAction });
+      renderPartyHud({ el: $('#party-hud'), world, state: partyHudState, onOpenParty: openPartyTab, onOpenPartyChat: openPartyChat, onAction: runPartyHudAction });
       return;
     }
     try {
       partyHudState = await invokeOnlineGame(world.profile, action, args);
-      renderPartyHud({ el: $('#party-hud'), world, state: partyHudState, onOpenParty: openPartyTab, onAction: runPartyHudAction });
-      if (action === 'partyLeave') showAlert('Đã rời tổ đội.');
-      else if (action === 'accept') {
+      renderPartyHud({ el: $('#party-hud'), world, state: partyHudState, onOpenParty: openPartyTab, onOpenPartyChat: openPartyChat, onAction: runPartyHudAction });
+      if (action === 'partyLeave') {
+        showAlert('Đã rời tổ đội.');
+        pushPartyChatEvent(world.profile, `${world.profile?.name || 'Đạo hữu'} đã rời tổ đội.`);
+      } else if (action === 'accept') {
         if (args?.kind === 'duel') {
           showAlert('Đã nhận lời tỷ thí!');
           world._onlineTab = 'duel';
           openModal('online');
         } else {
           showAlert('Đã gia nhập tổ đội.');
+          pushPartyChatEvent(world.profile, `${world.profile?.name || 'Đạo hữu'} đã gia nhập tổ đội.`);
         }
       }
     } catch (e) {
@@ -1072,7 +1085,7 @@ function startGame(profile,studioRun=null) {
     if (!el || !world) return;
     if (explicitState) {
       partyHudState = explicitState;
-      renderPartyHud({ el, world, state: partyHudState, onOpenParty: openPartyTab, onAction: runPartyHudAction });
+      renderPartyHud({ el, world, state: partyHudState, onOpenParty: openPartyTab, onOpenPartyChat: openPartyChat, onAction: runPartyHudAction });
       return;
     }
     if (isAdminTestMode() && location.search.includes('mockParty=1')) {
@@ -1087,7 +1100,7 @@ function startGame(profile,studioRun=null) {
           invites: [{ id: 'mock_inv1', from: 'mock_lead', to: 'mock_me', kind: 'party' }]
         };
       }
-      renderPartyHud({ el, world, state: partyHudState, onOpenParty: openPartyTab, onAction: runPartyHudAction });
+      renderPartyHud({ el, world, state: partyHudState, onOpenParty: openPartyTab, onOpenPartyChat: openPartyChat, onAction: runPartyHudAction });
       return;
     }
     if (isAdminPanelAllowed() || isLocalOfflineMode()) {
@@ -1102,7 +1115,7 @@ function startGame(profile,studioRun=null) {
       // Offline/guest: render compact 0/4 pill without error spam
     } finally {
       partyPollBusy = false;
-      renderPartyHud({ el, world, state: partyHudState, onOpenParty: openPartyTab, onAction: runPartyHudAction });
+      renderPartyHud({ el, world, state: partyHudState, onOpenParty: openPartyTab, onOpenPartyChat: openPartyChat, onAction: runPartyHudAction });
     }
   };
   world.refreshPartyHud = refreshPartyHud;
@@ -1113,6 +1126,7 @@ function startGame(profile,studioRun=null) {
     displayMode=studioRun.config.display;
     pushLootLog(studioRun.label+' · phiên thử cục bộ, không lưu tiến trình.');
   }
+  if(!studioRun){world.studioCombat=getCombat(RELEASE35);world.studioContent=getContent(RELEASE35);}
   world._onChangeDisplayMode = applyDisplayMode;
   // The localhost draft is only consumed by the isolated Admin Test save.
   let nextOps=0,opsPending=false,opsSignature='';
@@ -1309,7 +1323,7 @@ function stSyncCooldowns() {
   bs.classList.toggle('hidden',!boss);
   if(boss){
     $('#boss-name').textContent=boss.name+' · Lv.'+boss.lv;
-    $('#boss-phase').textContent=boss.cast?'ĐANG TỤ LỰC':boss.phase===2?'CUỒNG NỘ':'YÊU VƯƠNG';
+    $('#boss-phase').textContent=boss.cast?(boss.thunderBoss||boss.tombArt?boss.cast.name||'ĐANG TỤ LỰC':'ĐANG TỤ LỰC'):boss.phase===2?'CUỒNG NỘ':'YÊU VƯƠNG';
     $('#boss-hp-fill').style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%';
     $('#boss-hp-text').textContent=Math.ceil(boss.hp).toLocaleString('vi-VN')+' / '+boss.maxHp.toLocaleString('vi-VN');
     bs.classList.toggle('danger',!!boss.cast);
@@ -1321,7 +1335,7 @@ function stSyncCooldowns() {
   if(dungeon){
     $('#dungeon-wave').textContent='CỔ MỘ · Đợt '+(trial.wave+1)+'/3';
     $('#dungeon-timer').textContent=Math.ceil(trial.timer)+'s';
-    $('#dungeon-progress-fill').style.width=Math.max(0,trial.timer/150*100)+'%';
+    $('#dungeon-progress-fill').style.width=Math.max(0,trial.timer/(trial.duration||150)*100)+'%';
   }
 
   const retBtn = $('#btn-return-town');
@@ -1416,6 +1430,7 @@ function bindGameplayControls() {
   }
   $('#btn-hud-chat')?.addEventListener('click', () => $('#btn-chat-fab')?.click());
   $('#travel-cancel-btn')?.addEventListener('click', () => world?.stopAutoTravel('Đã dừng tự di chuyển.'));
+  $('#btn-bao-cac')?.addEventListener('click',()=>openModal('baoCac'));
   const menuBtn = $('#btn-hud-menu');
   if (menuBtn) menuBtn.onclick = () => openModal('menu');
   const questRow = $('#quest-banner-row');
@@ -1480,6 +1495,9 @@ function bindGameplayControls() {
   let chatNoteTimer = 0;
   let lastSeenChatSig = '';
   let chatInitialized = false;
+  let chatContextSig = '';
+  let chatRenderToken=0;
+  let latestChatTs = 0;
   let hasUnreadChat = false;
 
   const syncChatDotUi = () => {
@@ -1504,19 +1522,22 @@ function bindGameplayControls() {
 
   const renderHudChat = async () => {
     if (!chatBox || !chatList) return;
-    const ch = activeChatCh;
-    const msgs = await fetchWorldChatV2(40, ch).catch(() => []);
-    if (ch !== activeChatCh) return;
+    const ch = activeChatCh, token=++chatRenderToken, zoneId=world.zone?.id, profile=world.profile;
+    const msgs = await fetchWorldChatV2(40, ch, {profile,zoneId}).catch(() => []);
+    if (token!==chatRenderToken||ch!==activeChatCh||zoneId!==world.zone?.id||profile!==world.profile)return;
     const sig = chatMsgSig(msgs);
+    const scope = JSON.stringify([ch,world.zone?.id,world.profile?.blockedPlayers||[]]);
+    const newest = Math.max(0,...msgs.map(m=>Number(m.ts)||0));
+    if(scope!==chatContextSig){chatContextSig=scope;chatInitialized=false;hasUnreadChat=false;syncChatDotUi();}
     const isClosed = (chatBox.dataset.chatState || 'closed') === 'closed';
     if (!chatInitialized) {
       chatInitialized = true;
-      lastSeenChatSig = sig;
-    } else if (isClosed && sig && sig !== lastSeenChatSig) {
+      lastSeenChatSig = sig;latestChatTs=newest;
+    } else if (isClosed && newest>latestChatTs && sig !== lastSeenChatSig) {
       hasUnreadChat = true;
       syncChatDotUi();
     } else if (!isClosed) {
-      lastSeenChatSig = sig;
+      lastSeenChatSig = sig;latestChatTs=newest;
       if (hasUnreadChat) { hasUnreadChat = false; syncChatDotUi(); }
     }
     const atBottom = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 64;

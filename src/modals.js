@@ -10,6 +10,8 @@ import { evolvedSkill, branchDetail } from './inheritance.js';
 import { getChronicleTitle } from './chronicle.js';
 import { renderForgeModal, tribulationMarkup } from './forgeTribulationUI.js';
 import { OPS_DEFAULT, activeEvents, eventRates, EVENT_TYPES, formatVnDate } from './gameOps.js';
+import {renderBaoCac} from './baoCacUI.js';
+import {renderEventBoard} from './eventBoardUI.js';
 import { ADVANCED_RECIPES, ADVANCED_ITEM_NAMES, DUNGEON_MODES } from './cultivationDepth.js';
 import { renderDepthPanel } from './cultivationDepthUI.js';
 import { spiritAtlasMarkup } from './spiritAtlas.js';
@@ -28,13 +30,13 @@ import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal, getNpc
 import { getQuestHubAlertFlags, renderDailyActivityBar, renderDemonQuestsPanel, renderChallengesPanel, claimDailyMilestone, claimDemonQuest, claimChallengeQuest } from './questHub.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
 import { renderFriendsModal, invokeWelfare, upgradeGuestToAccount } from './firebaseService.js?v=20261229outfit1';
-import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261228duel1';
+import { renderWorldChatModal, renderPlayerInspectModal } from './social.js?v=20261229hudclean1';
 import {
   fetchMails, claimMail, claimAllMails, redeemGiftcode, submitTicket,
   fetchLeaderboard, fetchPinnedChat, fetchWorldChatV2, sendWorldChatV2, CHAT_CHANNELS, CHAT_EMOJIS,
   CHECKIN_REWARDS as ONLINE_CHECKIN_REWARDS, ONLINE_GIFT_TIERS, canClaimCheckin, claimCheckin as claimOnlineCheckin,
   claimOnlineGift, ensureOnlineState
-} from './onlineFeatures.js?v=20261227b';
+} from './onlineFeatures.js?v=20261229secure1';
 import { getWorldBossState, getSortedDamageBoard, attackWorldBoss } from './worldBoss.js';
 import { GEAR_STAT_DEFS, STAT_SCALE, isScaledFlatStat, formatGearStats, calcGearItemScore } from './gearStats.js';
 import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20261226p';
@@ -99,7 +101,7 @@ import {
   saveCurrentToPreset,
   getActiveQuest,
   saveProfile
-} from './state.js?v=20261227a';
+} from './state.js?v=20261227guest1';
 import { getGearIconUrl, getMountIconUrl, getWingIconUrl, getWeaponArtUrl, getOrbIconUrl, getUiIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
 import { sound, audioSettingsMarkup, bindAudioSettings } from './audio.js';
@@ -146,6 +148,12 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   titleEl.closest(".modal-header")?.classList.toggle("dudo-header",type==="map");
   bodyEl.closest(".modal-sheet")?.classList.toggle("atlas-sheet",type==="map");
   bodyEl.closest(".modal-sheet")?.classList.toggle("menu-sheet",type==="menu");
+  bodyEl.classList.toggle('event-board-body',type==='events');
+  bodyEl.closest('.modal-sheet')?.classList.toggle('event-board-sheet',type==='events');
+  bodyEl.classList.toggle('bao-cac-body',type==='baoCac');
+  bodyEl.closest('.modal-sheet')?.classList.toggle('bao-cac-sheet',type==='baoCac');
+  if(type==='baoCac'){renderBaoCac({world,bodyEl,titleEl,onRefreshHud});return;}
+  if(type==='events'){renderEventBoard({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
   titleEl.textContent = MODAL_TITLES[type] || 'Thông Tin';
   if(type==='menu'){
     const nextRealm = REALMS[p.realmIdx + 1];
@@ -160,6 +168,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     const welfareDot = Boolean(document.getElementById('hud-welfare-dot') && !document.getElementById('hud-welfare-dot').classList.contains('hidden'));
     const hasAnyAlert = canBreak || offlineReady || questReady || dailyReady || sideQuestReady || hubAlerts.any || mailDot || welfareDot;
     const tiles = [
+      { id: 'baoCac', icon: '<img class="qm-event-icon" src="assets/bao-cac/bao-long-uyen.png" alt="">', label: 'Bảo Các', dot: false },
+      { id: 'events', icon: '<img class="qm-event-icon" src="assets/ui/event-icon.png?v=20261229a" alt="">', label: 'Sự kiện', dot: false },
       { id: 'bag', icon: '🎒', label: 'Túi Đồ', dot: false },
       { id: 'weapons', icon: '⚔', label: 'Binh Khí', dot: false },
       { id: 'cultivation', icon: '🧘', label: 'Tu Hành', dot: canBreak || offlineReady },
@@ -1536,6 +1546,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       const dualIds = new Set(Array.isArray(p.dualWeapons) ? p.dualWeapons : [p.weaponId].filter(Boolean));
       const wrongItems = (p.bag || []).filter((x) => !x.locked && isWeaponSlot(x.slot) && x.weaponType && !dualIds.has(x.weaponType));
       const wrongGain = wrongItems.reduce((s, x) => s + calcSalvageSilver(x), 0);
+      const hasElem = elementFilter && elementFilter !== '*';
+      const elemItems = hasElem ? (p.bag || []).filter((x) => gearElementInfo(x, { profile: p }).id === elementFilter) : [];
+      const elemUnlocked = elemItems.filter((x) => !x.locked);
+      const elemGain = elemUnlocked.reduce((s, x) => s + calcSalvageSilver(x), 0);
+      const elemLabel = hasElem ? (gearElementInfo(elemItems[0] || { setId: elementFilter }, { profile: p }).name || elementFilter) : '';
       bodyEl.querySelector('#salvage-quick-backdrop')?.remove();
       const wrap = document.createElement('div');
       wrap.id = 'salvage-quick-backdrop';
@@ -1552,6 +1567,15 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             <div><b>Vũ khí Khác hệ (${wrongItems.length} món)</b><small>Nhận dự kiến: <span class="salvage-gold-val">+${formatNumber(wrongGain)} Nguyên Bảo</span></small></div>
             <button type="button" class="ui-btn-sm red" id="sq-run-wrong" ${wrongItems.length ? '' : 'disabled'}>Chọn vũ khí Khác hệ</button>
           </div>
+          ${hasElem ? `
+          <div class="salvage-row">
+            <div><b>Khóa bộ ${elemLabel} (${elemUnlocked.length} chưa khóa)</b><small>Giữ an toàn toàn bộ đồ thuộc hệ đang lọc</small></div>
+            <button type="button" class="ui-btn-sm" id="sq-lock-elem" ${elemUnlocked.length ? '' : 'disabled'}>Khóa nhanh</button>
+          </div>
+          <div class="salvage-row">
+            <div><b>Rã đồ ${elemLabel} chưa khóa (${elemUnlocked.length} món)</b><small>Nhận dự kiến: <span class="salvage-gold-val">+${formatNumber(elemGain)} Nguyên Bảo</span></small></div>
+            <button type="button" class="ui-btn-sm red" id="sq-sal-elem" ${elemUnlocked.length ? '' : 'disabled'}>Rã hệ này</button>
+          </div>` : ''}
           <small style="display:block;margin-top:8px;color:#9eb9cc">Các trang bị đang <b>Khóa</b> luôn được giữ an toàn.</small>
         </div>`;
       bodyEl.appendChild(wrap);
@@ -1577,6 +1601,24 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             ? `Đã rã ${res.count} vũ khí Khác hệ nhận +${formatNumber(res.gain)} Nguyên Bảo`
             : 'Không có vũ khí Khác hệ chưa khóa trong túi'
         );
+        closeSq();
+        rerender();
+      });
+      wrap.querySelector('#sq-lock-elem')?.addEventListener('click', () => {
+        let locked = 0;
+        for (const it of elemUnlocked) { it.locked = true; locked++; }
+        if (locked > 0) { saveProfile(p); sound.playPickup(); }
+        world.onLootLog(locked > 0 ? `Đã khóa ${locked} trang bị hệ ${elemLabel}` : 'Không có trang bị chưa khóa');
+        closeSq();
+        rerender();
+      });
+      wrap.querySelector('#sq-sal-elem')?.addEventListener('click', () => {
+        let count = 0, gain = 0;
+        const killSet = new Set(elemUnlocked.map((x) => x.uid));
+        for (const it of elemUnlocked) { gain += calcSalvageSilver(it); count++; }
+        p.bag = (p.bag || []).filter((x) => !killSet.has(x.uid));
+        if (gain > 0) { p.nguyenBao = (p.nguyenBao || 0) + gain; saveProfile(p); sound.playPickup(); }
+        world.onLootLog(count > 0 ? `Đã rã ${count} đồ hệ ${elemLabel} nhận +${formatNumber(gain)} Nguyên Bảo` : 'Không có đồ chưa khóa');
         closeSq();
         rerender();
       });
@@ -2198,8 +2240,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         <div class="dungeon-feature">
            <div class="dungeon-art"></div>
            <div class="dungeon-body"><span class="dungeon-kicker">PHỤ BẢN 3 ĐỢT</span><h3>Cổ Mộ Tàng Kiếm</h3>
-           <p>Vượt hai đợt hộ vệ và hạ Huyền Giáp Kiếm Chủ trong 150 giây.</p>
-           <p class="dungeon-reward">160 Ngọc · 3 Huyền Thiết · 2 Minh Vân Sa</p>
+           <p>Kiếm Vệ Canh Mộ · U Hồn Thức Tỉnh · Huyền Giáp Kiếm Chủ. 3 đợt chiến đấu.</p>
+           <p class="dungeon-reward">160 Nguyên Bảo · 3 Huyền Thiết · 2 Minh Vân Sa</p>
            <button id="m-start-dungeon" class="ui-btn-sm red">Tiến vào phụ bản</button> <button class="ui-btn-sm" data-dungeon-mode="elite" ${p.realmIdx<5?'disabled':''}>Tinh Anh</button> <button class="ui-btn-sm" data-dungeon-mode="nightmare" ${p.realmIdx<10?'disabled':''}>Huyền Cảnh</button></div>
         </div>
       `
@@ -2318,8 +2360,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rerender();bodyEl.scrollTop=0;
       });
     });
-    bodyEl.querySelectorAll('[data-dungeon-mode]').forEach(b=>b.onclick=()=>{world.startDungeon(b.dataset.dungeonMode);closeModal();});
-    bodyEl.querySelector('#m-start-dungeon')?.addEventListener('click', () => { closeModal(); world.startDungeon(); });
+    bodyEl.querySelectorAll('[data-dungeon-mode]').forEach(b=>b.onclick=()=>{if(world.startDungeon(b.dataset.dungeonMode))closeModal();});
+    bodyEl.querySelector('#m-start-dungeon')?.addEventListener('click', () => { if(world.startDungeon())closeModal(); });
     bodyEl.querySelector('#m-start-tower')?.addEventListener('click', () => {
       closeModal();
       world.startTowerChallenge();
@@ -2659,12 +2701,14 @@ function renderWorldChatV2Modal({ world, bodyEl, titleEl }) {
   let expanded = true;
 
   const draw = async (note = '') => {
+    const requestChannel=activeChannel;
     const chMeta = CHAT_CHANNELS.find((c) => c.id === activeChannel) || CHAT_CHANNELS[0];
     const blockedSet = new Set(Array.isArray(world.profile?.blockedPlayers) ? world.profile.blockedPlayers : []);
     const [pinned, rawMsgs] = await Promise.all([
       activeChannel === 'world' ? fetchPinnedChat() : Promise.resolve(''),
-      fetchWorldChatV2(50, activeChannel)
+      fetchWorldChatV2(50, activeChannel, {profile:world.profile,zoneId:world.zone?.id})
     ]);
+    if(requestChannel!==activeChannel)return;
     const msgs = rawMsgs.filter((m) => !blockedSet.has(m.uid) && !blockedSet.has(m.name));
     bodyEl.innerHTML = `
       <div class="mk-chat-modal">

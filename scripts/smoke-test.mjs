@@ -253,7 +253,7 @@ for(let i=0;i<1200;i++)w.update(.05);
 assert(p.kills>frontierKills,'auto hunt on new terrain');
 w.toggleAutoHunt(false);w.returnToVillage();
 console.log('PASS: auto-hunt on new frontier terrain, '+(p.kills-frontierKills)+' kills in 60s');
-const atlasModule=mod('src/atlas.js');await atlasModule.link(()=>{throw Error('unexpected atlas import');});await atlasModule.evaluate();
+const atlasModule=mod('src/atlas.js');await atlasModule.link((specifier,parent)=>mod(path.resolve(path.dirname(parent.identifier),specifier.split('?')[0])));await atlasModule.evaluate();
 const atlas=atlasModule.namespace;
 const mortal=Object.values(data.ZONES).filter(z=>!z.instance&&!z.frontier&&!z.spirit&&!z.demon);
 assert.equal(mortal.length,17);
@@ -324,8 +324,10 @@ for(const id of Object.keys(visual.FRONTIER_LOOKS)){
  for(const target of [...z.portals,...z.props,{x:z.w*.5,y:z.h*.25}])assert(nav.plan(z.spawn,target).length,id+' illustrated navigation');
  generatedAssets.frontierMaps[id]={width:768,height:896};
  for(const sp of z.spawns)generatedAssets.frontierBeasts[sp.kind]={width:96,height:96};
- w.loadZone(id,true);w.render();assert.equal(w.zoneBgArt,generatedAssets.frontierMaps[id]);assert(w.enemies.length>=63);
- assert.equal(w.obstacles.length,obstacles.length);
+ w.loadZone(id,true);w.render();assert.equal(w.zoneBgArt,'landscape');assert(w.enemies.length>=63);
+ const designed=cache.get(path.resolve('src/seamlessTerrain.js')).namespace.landscapeLayout(w.zone,data.ZONES);
+ assert.equal(w.obstacles.length,designed.obstacles.length);
+ for(const target of [...z.portals,...z.props,designed.arena])assert(new navMod.Navigator(z,w.obstacles).plan(z.spawn,target).length,id+' seamless navigation');
  for(const sp of z.spawns)assert.equal(art.frontierSprite(sp.kind),generatedAssets.frontierBeasts[sp.kind]);
  visual.drawFrontierAmbience(ctx,z,3,{x:0,y:0},w.zone.w,w.zone.h);
 }

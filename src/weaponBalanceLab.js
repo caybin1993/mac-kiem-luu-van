@@ -1,3 +1,5 @@
+import {attachPowerCurve} from './powerCurve.js';
+import {attachRealmProgression} from './realmProgression.js';
 import {WEAPONS,REALMS,skillUnlocked} from './data.js';
 import {createDefaultProfile,computeStats} from './state.js';
 import {defaultElementRules,FIVE,OVERCOMES,weaponElement,skillElement,elementMultiplier,rootDefenseMultiplier,variantFor} from './elementSystem.js';
@@ -7,7 +9,7 @@ import {studySkills,studyStatus,studyState} from './skillProgression.js';
 const clamp=(n,l,h)=>Math.min(h,Math.max(l,n));
 export function makeBalanceFighter(project,wid,realm=8,mastery=12,rootKind='single',root='kim',secondary='thuy',loadout=null){
  if(!Object.hasOwn(WEAPONS,wid)||!Number.isInteger(realm)||!REALMS[realm]||!Number.isInteger(mastery)||mastery<1||mastery>12||!['none','single','dual','variant'].includes(rootKind)||!FIVE.includes(root)||!FIVE.includes(secondary))throw Error('Thiết lập kiểm thử không hợp lệ.');
- const p=createDefaultProfile({name:'Thử nghiệm',weapon:wid,lingGen:rootKind==='none'?'none':root});p.realmIdx=realm;p.mastery[wid].level=mastery;p._studioSandbox=true;
+ const p=createDefaultProfile({name:'Thử nghiệm',weapon:wid,lingGen:rootKind==='none'?'none':root});p.realmIdx=realm;p.mastery[wid].level=mastery;p._studioSandbox=true;attachRealmProgression(p,project.realmProgression);attachPowerCurve(p,project.powerCurve);
  // Equal benchmark gear: do not let randomly rolled starter affixes bias the duel.
  for(const slot of Object.keys(p.equipment))p.equipment[slot]=null;
  if(loadout&&project.equipment?.enabled){p._equipmentRules=project.equipment;for(const k of Object.keys(p.equipment)){p.equipment[k]=loadout.equipment?.[k]?{...loadout.equipment[k],stats:{...loadout.equipment[k].stats}}:null;p.slotEnhance[k]=Math.max(0,Math.min(50,Number(loadout.slotEnhance?.[k])||0));}}

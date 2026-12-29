@@ -1,3 +1,4 @@
+import {realmCapFor} from './realmProgression.js';
 import { REALMS, GEAR_SLOTS } from './data.js';
 
 const num=(n,max=1e9)=>Number.isFinite(Number(n))?Math.min(max,Math.max(0,Math.floor(Number(n)))):0;
@@ -60,7 +61,7 @@ export function normalizeTribulation(p,loaded=false){
  p.tribulationHistory={records,active:loaded?null:active};return p.tribulationHistory;
 }
 export function beginTribulation(p){
- const spec=tribulationSpec(p.realmIdx);if(!spec||p.xp<REALMS[p.realmIdx].xpCap)return null;
+ const spec=tribulationSpec(p.realmIdx);if(!spec||p.xp<realmCapFor(p))return null;
  const h=p.tribulationHistory||normalizeTribulation(p);if(h.active!==null)return null;
  const realm=p.realmIdx,r=h.records[realm]||={attempts:0,clears:0,fails:0,best:0,rewarded:false};r.attempts++;h.active=realm;
  const hasPill=(p.items.breakthroughPill||0)>0;if(hasPill)p.items.breakthroughPill--;
@@ -69,7 +70,7 @@ export function beginTribulation(p){
 export function finishTribulation(p,tr,success){
  const h=p.tribulationHistory;if(!h||h.active!==tr?.realm||h.active===null)return null;
  const r=h.records[tr.realm];h.active=null;if(!r)return null;
- if(!success||p.realmIdx!==tr.realm||p.xp<REALMS[tr.realm].xpCap){r.fails++;return {success:false,dust:0};}
+ if(!success||p.realmIdx!==tr.realm||p.xp<realmCapFor(p,tr.realm)){r.fails++;return {success:false,dust:0};}
  const grade=tr.hits===0?3:tr.hits<=2?2:1;r.clears++;r.best=Math.max(r.best,grade);
  const dust=r.rewarded?0:6+tr.rank*2+grade;r.rewarded=true;const f=forgeState(p);f.dust=num(f.dust+dust);return {success:true,grade,dust};
 }

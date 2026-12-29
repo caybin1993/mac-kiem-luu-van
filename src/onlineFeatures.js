@@ -367,76 +367,84 @@ function defaultMockChatMessages(now = Date.now()) {
   ];
 }
 
-export async function fetchWorldChatV2(limitCount = 50, channel = 'world') {
-  const ch = normalizeChatChannel(channel);
-  const sdk = await getFs();
-  if (sdk && sdk.auth.currentUser) {
-    try {
-      const count = Math.max(1, Math.min(100, Math.ceil(Number(limitCount) || 50)));
-      const snap = await sdk.dbMod.getDocs(sdk.dbMod.query(sdk.dbMod.collection(sdk.db, 'world_chat'), sdk.dbMod.orderBy('ts', 'desc'), sdk.dbMod.limit(Math.min(200, count * 3))));
-      const rows = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((m) => !m.deleted && normalizeChatChannel(m.channel) === ch);
-      rows.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-      return rows.slice(-limitCount);
-    } catch {}
-  }
-  const stored = readJson(MOCK_CHAT_KEY, null);
-  const base = Array.isArray(stored) && stored.length ? stored : defaultMockChatMessages();
-  const filtered = base.filter((m) => !m.deleted && normalizeChatChannel(m.channel) === ch);
-  if (!filtered.length) {
-    return defaultMockChatMessages().filter((m) => m.channel === ch);
-  }
-  return filtered.slice(-limitCount);
-}
 
-export async function sendWorldChatV2(profile, rawText, kind = 'player', channel = 'world', extra = {}) {
-  ensureOnlineState(profile);
-  const ch = normalizeChatChannel(channel);
-  if (kind === 'player' && profile?.muted) {
-    return { ok: false, msg: 'Tài khoản của bạn đang bị cấm chat (Mute).' };
-  }
-  const now = Date.now();
-  if (kind === 'player' && now - _lastChatSentAt < CHAT_COOLDOWN_MS) {
-    const wait = Math.ceil((CHAT_COOLDOWN_MS - (now - _lastChatSentAt)) / 1000);
-    return { ok: false, msg: `Vui lòng đợi ${wait}s trước khi gửi tiếp.` };
-  }
-  const clean = String(rawText || '').trim().slice(0, CHAT_MAX_LEN);
-  if (!clean) return { ok: false, msg: 'Chưa nhập nội dung.' };
-  const targetName = ch === 'whisper' ? String(extra?.targetName || '').trim().slice(0, 32) : '';
-  const st = profile ? computeStats(profile) : { realm: null };
-  const sdk = await getFs();
-  const payload = {
-    uid: kind === 'player' ? (sdk?.auth?.currentUser?.uid || 'local') : kind,
-    name: kind === 'gm' ? 'GM' : kind === 'system' ? 'Thiên Đạo' : (profile?.name || 'Đạo Hữu'),
-    realmName: kind === 'player' ? (st.realm?.name || '') : '',
-    kind,
-    channel: ch,
-    ...(targetName ? { targetName } : {}),
-    ...(extra?.zoneId ? { zoneId: String(extra.zoneId) } : {}),
-    text: clean,
-    ts: now,
-    deleted: false
-  };
-  if (kind === 'player') _lastChatSentAt = now;
-  if (sdk && sdk.auth.currentUser) {
-    try {
-      await sdk.dbMod.addDoc(sdk.dbMod.collection(sdk.db, 'world_chat'), payload);
-      return { ok: true, mode: 'cloud', message: payload };
-    } catch {}
-  }
-  const existing = readJson(MOCK_CHAT_KEY, null);
-  const arr = Array.isArray(existing) && existing.length ? existing : defaultMockChatMessages(now);
-  arr.push({ id: `wc_${now}`, ...payload });
-  writeJson(MOCK_CHAT_KEY, arr.slice(-120));
-  return { ok: true, mode: 'mock', message: payload };
+export function visibleChatMessages(list,profile) {
+  const blocked=new Set(profile?.blockedPlayers||[]);
+  return (list||[]).filter(m=>!m.deleted&&!blocked.has(m.uid)&&!blocked.has(m.name));
 }
-
-// Phát thông báo tự động [Thiên Đạo] (độ kiếp thành công / Top 1 Lôi Đài)
-export function broadcastSystemEvent(text) {
-  return sendWorldChatV2(null, text, 'system').catch(() => {});
+export async function chatCollection(sdk,ch,extra={}) {
+  const {db,dbMod:m,auth}=sdk, uid=auth.currentUser.uid;
+  if(ch==='world')return m.collection(db,'world_chat_v3');
+  if(ch==='whisper')return m.collection(db,'chatInbox',uid,'messages');
+  if(ch==='nearby'){
+    const p=await m.getDoc(m.doc(db,'onlinePlayers',uid));
+    const zone=p.data()?.zoneId;
+    if(!zone||zone!==extra.zoneId)throw Error('Chưa xác nhận khu vực hiện tại.');
+    return m.collection(db,'zoneChat',zone,'messages');
+  }
+  const c=ch==='party'?'sparkParties':'sparkGuilds';
+  const members=await m.getDocs(m.query(m.collection(db,c),m.where('members','array-contains',uid),m.limit(2)));
+  if(members.docs.length!==1)throw Error(ch==='party'?'Bạn chưa có tổ đội.':'Bạn chưa có tông môn.');
+  return m.collection(db,c,members.docs[0].id,'chat');
 }
-
+export async function fetchWorldChatV2(limitCount=50,channel='world',extra={}) {
+  const ch=normalizeChatChannel(channel),sdk=await getFs(),count=Math.max(1,Math.min(100,Math.floor(Number(limitCount)||50)));
+  if(sdk?.auth.currentUser){
+    if(extra.profile?.cloudOwnerUid&&extra.profile.cloudOwnerUid!==sdk.auth.currentUser.uid)return [];
+    try{
+      const c=await chatCollection(sdk,ch,extra),m=sdk.dbMod;
+      const s=await m.getDocs(m.query(c,m.orderBy('ts','desc'),m.limit(count)));
+      return visibleChatMessages(s.docs.map(d=>({id:d.id,...d.data()})).reverse(),extra.profile);
+    }catch{return [];}
+  }
+  if(extra.profile?.cloudOwnerUid)return [];
+  const stored=readJson(MOCK_CHAT_KEY,null),base=Array.isArray(stored)&&stored.length?stored:defaultMockChatMessages();
+  return visibleChatMessages(base.filter(m=>normalizeChatChannel(m.channel)===ch&&(ch==='world'||m.id?.startsWith('sys_')||(ch==='nearby'&&m.zoneId===extra.zoneId))),extra.profile).slice(-count);
+}
+export async function sendWorldChatV2(profile,rawText,kind='player',channel='world',extra={}){
+  const ch=normalizeChatChannel(channel), now=Date.now(),clean=String(rawText||'').trim().slice(0,CHAT_MAX_LEN);
+  if(!clean)return {ok:false,msg:'Chưa nhập nội dung.'};
+  if(kind==='player'&&profile?.muted)return {ok:false,msg:'Tài khoản đang bị cấm chat.'};
+  if(kind==='player'&&now-_lastChatSentAt<CHAT_COOLDOWN_MS)return {ok:false,msg:'Vui lòng chờ trước khi gửi tiếp.'};
+  const sdk=await getFs(),uid=sdk?.auth.currentUser?.uid;
+  const payload={uid:uid||'local',name:profile?.name||'Đạo Hữu',realmName:profile?computeStats(profile).realm?.name||'':'',kind,channel:ch,text:clean,ts:now,deleted:false};
+  if(uid){
+    if(kind!=='player')return {ok:false,msg:'Thông báo hệ thống online phải do máy chủ gửi.'};
+    if(!profile||profile.cloudOwnerUid&&profile.cloudOwnerUid!==uid)return {ok:false,msg:'Phiên chơi không hợp lệ.'};
+    try{
+      const m=sdk.dbMod,db=sdk.db;
+      if(ch==='whisper'){
+        const targetName=String(extra.targetName||'').trim();
+        if(!targetName)throw Error('Nhập tên người nhận.');
+        const matches=await m.getDocs(m.query(m.collection(db,'publicProfiles'),m.where('name','==',targetName),m.limit(2)));
+        if(matches.docs.length!==1)throw Error('Không tìm thấy tên duy nhất. Hãy kiểm tra tên người nhận.');
+        const targetUid=matches.docs[0].id;
+        if(targetUid===uid)throw Error('Không thể mật đàm với chính mình.');
+        payload.targetUid=targetUid;payload.targetName=targetName;
+        const out=m.doc(m.collection(db,'chatInbox',uid,'messages'));
+        const incoming=m.doc(db,'chatInbox',targetUid,'messages',out.id);
+        const batch=m.writeBatch(db);batch.set(out,payload);batch.set(incoming,payload);await batch.commit();
+      }else{
+        const c=await chatCollection(sdk,ch,extra);
+        await m.addDoc(c,payload);
+      }
+      _lastChatSentAt=now;
+      return {ok:true,mode:'cloud',message:payload};
+    }catch(e){return {ok:false,msg:e?.message||'Không gửi được tin nhắn online.'};}
+  }
+  if(profile?.cloudOwnerUid)return {ok:false,msg:'Chưa xác nhận phiên chơi online.'};
+  if(ch!=='world'&&ch!=='nearby')return {ok:false,msg:'Kênh này cần kết nối máy chủ.'};
+  if(ch==='nearby')payload.zoneId=extra.zoneId||'';
+  if(kind==='system')payload.name='Thiên Đạo';
+  if(kind==='gm')payload.name='GM';
+  const existing=readJson(MOCK_CHAT_KEY,null),arr=Array.isArray(existing)&&existing.length?existing:defaultMockChatMessages(now);
+  arr.push({id:'wc_'+now,...payload});writeJson(MOCK_CHAT_KEY,arr.slice(-120));
+  if(kind==='player')_lastChatSentAt=now;
+  return {ok:true,mode:'mock',message:payload};
+}
+export function broadcastSystemEvent(text){return sendWorldChatV2(null,text,'system').catch(()=>{});}
+// No client-generated party system messages: membership changes are shown by party HUD.
+export function pushPartyChatEvent(){return Promise.resolve({ok:false});}
 // ===== 6. PHÚC LỢI: ĐIỂM DANH 7 NGÀY & QUÀ ONLINE =====
 export function canClaimCheckin(profile) {
   ensureOnlineState(profile);

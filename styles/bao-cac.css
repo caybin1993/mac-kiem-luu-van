@@ -1,0 +1,52 @@
+/* Bảo Các · thiết kế riêng, ngọc sẫm, góc kim cổ và tiên phẩm nổi trên nền linh quang. */
+#phone-shell .modal-sheet.bao-cac-sheet{width:96%;max-width:820px;max-height:94%;border-radius:5px;border:2px solid #bc9b60;background:#0a2427;box-shadow:0 0 0 3px #254d46,0 0 0 4px #938157,0 12px 44px #000c;position:relative}
+#phone-shell .bao-cac-sheet .modal-header{background:linear-gradient(90deg,#153e38,#21564a 48%,#14332f);border-bottom:2px solid #957548;padding:9px 14px}
+#phone-shell .bao-cac-sheet .modal-header h2{font-size:17px;letter-spacing:1px;color:#fff0c5;text-shadow:1px 2px #10241c}
+#phone-shell .bao-cac-sheet .modal-close-btn{background:#173b34;border:1px solid #d0b37a;color:#f7dda3}
+#phone-shell .bao-cac-body{min-height:0;overflow:auto;padding:12px;background:radial-gradient(ellipse at 65% 0,#24443a,#0d2329 65%);color:#eee9d4}
+.bc-shop{display:grid;gap:10px;min-width:0}
+.bc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 9px;border-bottom:1px solid #ad92524f}
+.bc-tabs{display:flex;gap:5px}
+.bc-tabs button,.bc-actions button,.bc-base button{font:inherit;cursor:pointer;color:#deebdc;border:1px solid #668b76;background:#173b36;padding:8px 12px;border-radius:3px;font-weight:700}
+.bc-tabs button[aria-selected=true]{color:#fff0bb;background:linear-gradient(#356658,#19483d);border-color:#cfb477;box-shadow:inset 0 -2px #b89b62}
+.bc-wallet{color:#b7cfc2;white-space:nowrap;font-size:11px}.bc-wallet span,.bc-wallet b{color:#e5cb90;font-size:13px}
+.bc-layout{display:grid;grid-template-columns:minmax(145px,0.85fr) minmax(0,2.15fr);gap:10px;align-items:start}
+.bc-catalog{display:grid;gap:7px}
+.bc-card{display:flex;align-items:center;text-align:left;gap:7px;padding:6px;color:#dddcc8;background:linear-gradient(100deg,#1b3935,#132b30);border:1px solid #52756a;border-radius:3px;min-width:0;cursor:pointer;min-height:68px}
+.bc-card.selected{border:1px solid #f1cf85;box-shadow:inset 0 0 0 1px #846947;background:linear-gradient(100deg,#39574a,#213e36)}
+.bc-card img{width:52px;height:52px;object-fit:contain;image-rendering:pixelated;display:block;flex-shrink:0;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--bc-accent) 36%,transparent))}
+.bc-card span{display:grid;gap:5px;min-width:0}.bc-card b{font-size:11px;line-height:1.3}.bc-card small{color:#e5cc8c;font-size:10px}
+.bc-feature{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;background:linear-gradient(155deg,#203d37,#101e2a 70%);border:1px solid #ae925b;padding:10px;min-width:0;box-shadow:inset 0 0 0 3px #0e2427}
+.bc-feature:before,.bc-feature:after{content:"";position:absolute;width:17px;height:17px;pointer-events:none;border-color:#f1d79a;border-style:solid}
+.bc-feature:before{top:-1px;left:-1px;border-width:3px 0 0 3px}.bc-feature:after{bottom:-1px;right:-1px;border-width:0 3px 3px 0}
+.bc-art{position:relative;isolation:isolate;min-width:0;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle,color-mix(in srgb,var(--bc-accent) 18%,#102628),#13252d 50%,#0c2027 78%);border:1px solid #78927b57}
+.bc-moon{position:absolute;z-index:-1;width:72%;aspect-ratio:1;border:1px solid color-mix(in srgb,var(--bc-accent) 40%,transparent);border-radius:50%;box-shadow:0 0 0 7px #ffffff05,0 0 0 8px #c5ac6c20,0 0 35px #0003}
+.bc-moon:after{content:"";position:absolute;inset:12%;border:1px dashed #d6b8784a;border-radius:50%}
+.bc-art img{width:94%;height:94%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--bc-accent) 45%,transparent));animation:bc-float 3.4s ease-in-out infinite}
+@keyframes bc-float{0%,100%{transform:translateY(1px)}50%{transform:translateY(-5px)}}
+.bc-element{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);color:var(--bc-accent);background:#0d282adc;border:1px solid #60766c;padding:3px 9px;font-size:10px;white-space:nowrap}
+.bc-info{display:grid;gap:7px;min-width:0}.bc-kicker{color:#c1b079;font-size:10px;letter-spacing:.8px}.bc-info h3{font-size:19px;line-height:1.17;color:#f4db9b;margin:0;text-shadow:1px 2px #111c1b}.bc-info p{font-size:11px;color:#c0d0c9;line-height:1.45;margin:0}.bc-rule{font-size:10px;color:#91b6a6;border-top:1px solid #a38b553f;padding-top:7px}
+.bc-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.bc-actions .bc-buy{flex:1;color:#182e27;background:linear-gradient(#e6d3a0,#b5ce9a);border:1px solid #f4dda1;box-shadow:inset 0 -2px #79936b;padding:9px 5px;min-height:35px}.bc-actions button:disabled{opacity:.55;cursor:not-allowed}
+.bc-confirm{font-size:11px;color:#efdaa4}.bc-base{font-size:10px;line-height:1.4;color:#b2c8b9}.bc-base button{padding:3px 5px;margin:3px 0 0;font-size:10px;color:#f1d38f}.bc-message{color:#8fe3bb;font-size:11px;line-height:1.35}.bc-message.bad{color:#ffb0a0}
+#phone-shell #btn-bao-cac{display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:1px 4px;white-space:nowrap;color:#f7dda0}
+#btn-bao-cac img{width:19px;height:19px;object-fit:contain;image-rendering:pixelated}
+@media(max-width:520px){#phone-shell #btn-bao-cac span{display:none}#phone-shell #btn-bao-cac{min-width:26px}.bc-layout{grid-template-columns:1fr}.bc-feature{grid-row:1;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:8px;padding:8px}.bc-catalog{grid-template-columns:repeat(3,minmax(0,1fr))}.bc-card{display:grid;justify-items:center;text-align:center;gap:2px;padding:4px 2px}.bc-card img{width:47px;height:47px}.bc-card b{font-size:10px}.bc-info h3{font-size:16px}.bc-info{gap:5px}.bc-tabs button{padding:7px 9px}.bc-wallet{font-size:9px}}
+@media(max-height:450px) and (orientation:landscape){#phone-shell .bao-cac-body{padding:8px}.bc-art{max-height:200px}.bc-card{min-height:53px}.bc-card img{height:40px;width:40px}.bc-shop{gap:6px}.bc-top{padding-bottom:4px}.bc-feature{padding:8px}.bc-info{gap:5px}}
+@media(prefers-reduced-motion:reduce){.bc-art img{animation:none}}
+
+/* Tiên Ngọc — đồng tiền tím riêng, không dùng icon hai tiền tệ cũ. */
+.bc-gem{display:inline-block;width:13px;height:16px;vertical-align:-3px;clip-path:polygon(50% 0,91% 26%,91% 72%,50% 100%,9% 72%,9% 26%);background:conic-gradient(from 45deg at 45% 42%,#ad86fa 0deg,#4e288e 85deg,#a45fff 155deg,#7043c1 220deg,#e5d5ff 265deg,#9b72ef 315deg,#ad86fa 360deg);filter:drop-shadow(0 0 3px #b897ff);border:1px solid #dcc2ff}
+.bc-wallet{display:flex;align-items:center;gap:5px;color:#ded3f6;flex-wrap:nowrap}
+.bc-wallet>span{color:#e5d5ff;white-space:nowrap}.bc-wallet b{color:#e5d5ff}
+.bc-topup-btn{background:linear-gradient(#8060b4,#4d3678);color:#fbecff;border:1px solid #c5a1eb;font:inherit;font-weight:700;padding:6px 9px;border-radius:3px;cursor:pointer;white-space:nowrap}
+.bc-topup-btn.secondary{background:#193a37;border-color:#70958b;color:#d4e5d9}
+.bc-topup-panel{display:grid;gap:10px;padding:12px;border:1px solid #b19865;background:radial-gradient(ellipse at 22% 0,#423859,#182d34 42%,#142a2b 100%);box-shadow:inset 0 0 0 3px #101f2a}
+.bc-topup-head{display:flex;gap:12px;align-items:center}.bc-topup-head h3{font-size:20px;color:#efdba4;margin:0 0 5px}.bc-topup-head p{font-size:11px;color:#cdd6d1;line-height:1.5;margin:0}
+.bc-gem-large{display:grid;place-items:center;min-width:56px;height:56px;border:1px solid #b59cc26b;background:radial-gradient(#8a65ba5e,#23353e 70%);border-radius:50%}.bc-gem-large .bc-gem{height:41px;width:32px}
+.bc-topup-note{font-size:11px;color:#eed5ad;background:#282a38;padding:7px 9px;border-left:2px solid #c5a1eb;line-height:1.4}
+.bc-packs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.bc-pack{display:grid;justify-items:center;gap:4px;padding:10px 3px;border:1px solid #8e7ca9;border-radius:3px;background:linear-gradient(145deg,#3b3652,#162931);color:#e5d6ff;font:inherit;cursor:pointer;min-width:0}
+.bc-pack .bc-gem{width:24px;height:30px}.bc-pack b{font-size:19px;color:#ffecd0}.bc-pack span,.bc-pack small{font-size:10px;white-space:nowrap}.bc-pack small{color:#c0a6e6}.bc-pack.selected{border-color:#f6dba1;background:linear-gradient(145deg,#63516e,#253b40);box-shadow:inset 0 0 0 1px #d2b786}.bc-pack:disabled{opacity:.55;cursor:not-allowed}
+.bc-topup-confirm{display:flex;gap:7px;align-items:center;flex-wrap:wrap;color:#e8d6ff;font-size:11px}.bc-topup-confirm span{margin-right:auto}
+.bc-history{display:grid;gap:5px;font-size:11px;color:#c0cfc7}.bc-history>b{color:#d9c492}.bc-history>div{display:flex;justify-content:space-between;gap:6px;border-top:1px solid #a2996740;padding-top:5px}.bc-history strong.plus{color:#98edc3}.bc-history strong.minus{color:#e0b4ff}
+@media(max-width:520px){.bc-wallet{gap:3px}.bc-wallet>span{font-size:9px}.bc-wallet b{font-size:12px}.bc-topup-btn{padding:5px 6px}.bc-topup-panel{padding:9px}.bc-topup-head h3{font-size:17px}.bc-packs{grid-template-columns:repeat(2,minmax(0,1fr))}.bc-topup-head p{font-size:10px}.bc-gem-large{min-width:46px;height:46px}.bc-gem-large .bc-gem{height:32px;width:25px}}

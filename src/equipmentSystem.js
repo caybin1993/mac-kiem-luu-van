@@ -1,3 +1,4 @@
+import {releaseRules} from './releaseRuntime.js';
 import {defaultWeaponLoot} from './weaponLoot.js';
 import {GEAR_STAT_DEFS} from './gearStats.js';
 export const EQUIPMENT_SLOTS=['head','body','boots','back','weapon','weapon2','treasure','bracer','belt','ring'];
@@ -7,8 +8,8 @@ export const RARITY_REALMS=[0,0,2,5,8,10,11,13,14];
 export const rarityCap=realm=>RARITY_REALMS.reduce((n,r,i)=>realm>=r?i:n,0);
 let runtimeRules;
 export function runtimeEquipmentRules(){return runtimeRules??={...defaultEquipmentRules(),weaponLoot:defaultWeaponLoot()};}
-export const equipmentRules=p=>p?._studioSandbox?(p._equipmentRules?.enabled?p._equipmentRules:null):runtimeEquipmentRules();
-export const equipmentEnhanceRules=p=>p?._studioSandbox||p?.gearBalanceVersion===2?equipmentRules(p):null;
+export const equipmentRules=p=>p?._studioSandbox?(p._equipmentRules?.enabled?p._equipmentRules:null):releaseRules(p)?.equipment||runtimeEquipmentRules();
+export const equipmentEnhanceRules=p=>p?._studioSandbox||releaseRules(p)||p?.gearBalanceVersion===2?equipmentRules(p):null;
 const seeds=[
  ['kim','Bạch Hổ Chiến Khải','#f2d581',{atkPct:.035},{critAdd:3},{skillDmgAdd:.07}],
  ['moc','Thanh Long Linh Bào','#77dba2',{hpPct:.05},{defPct:.04},{hpPct:.09}],

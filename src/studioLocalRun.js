@@ -1,3 +1,5 @@
+import {attachPowerCurve} from './powerCurve.js';
+import {attachRealmProgression} from './realmProgression.js';
 import {STARTER_CHARACTER_MAP} from './starterCharacters.js';
 import {RARITY_REALMS,rarityCap} from './equipmentSystem.js';
 import {COSTUME_MATERIALS} from './gearCostume.js';
@@ -86,6 +88,7 @@ export function createLocalRunSession(state,config){
    const g=rollGear(profile.realmIdx+1,config.gearRank,{template});profile.bag.push(g);if(!equipFromBag(profile,g.uid))throw Error('Không thể mặc bộ thử.');
   }
  }
+ attachRealmProgression(profile,run.project.realmProgression);attachPowerCurve(profile,run.project.powerCurve);
  if(run.project.skillProgression?.enabled)Object.defineProperty(profile,'_skillProgression',{value:run.project.skillProgression,configurable:true});
  return {...run,config,map,profile,content,combat,character,warnings:v.warnings};
 }

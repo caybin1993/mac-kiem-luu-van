@@ -1,3 +1,6 @@
+import {repaintAsset} from './mapRepaint.js';
+import {landscapeThumbnail} from './seamlessTerrain.js';
+import {ZONES} from './data.js';
 const layout = {
   frost:[0,0],ember:[1,0],dragon:[2,0],
   tea:[0,1],sakura:[1,1],mine:[2,1],
@@ -65,8 +68,8 @@ export function atlasDetail(z,p,world,quest){
   const bosses=z.spawns.filter(b=>b.boss);
   const marks=[s.here?'Vị trí hiện tại':s.visited?'Đã khám phá':'Chưa khám phá',z.safe?'An toàn':bosses.length?'Có yêu vương':'Khu săn quái'];
   if(s.quest)marks.push('Chính tuyến');
-  const art=terrainArt[z.baseMap]||terrainArt.pine;
-  return `<div class="atlas-detail-art" style="background-image: linear-gradient(90deg,rgba(10,26,32,.04),rgba(10,26,32,.21)),url('assets/${art}')"></div>
+  const art=landscapeThumbnail(z,ZONES)||`assets/${repaintAsset(z.id)?.slice(7)||terrainArt[z.baseMap]||terrainArt.pine}`;
+  return `<div class="atlas-detail-art" style="background-image: linear-gradient(90deg,rgba(10,26,32,.04),rgba(10,26,32,.21)),url('${art}')"></div>
     <div class="atlas-detail-copy">
       <strong id="atlas-selection-name">${z.name}</strong>
       <span class="atlas-tier">${z.tier}</span>

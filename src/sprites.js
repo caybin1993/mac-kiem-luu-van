@@ -216,8 +216,10 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     tintOnly = null,
     mountId = null,
     mountLv = 1,
+    mountSkin = null,
     wingId = null,
     wingLv = 1,
+    wingSkin = null,
     wingAction = {},
     scale = 2,
     showWeapon = true,
@@ -316,7 +318,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
 
     if (!tintOnly) {
       if (activeMount) {
-        drawMountInWorld(ctx, activeMount, walkPhase, isMoving, mountDir, aimAngle, mountLv);
+        drawMountInWorld(ctx, activeMount, walkPhase, isMoving, mountDir, aimAngle, mountLv, mountSkin);
       } else {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
         ctx.beginPath();
@@ -361,7 +363,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
       if (activeWing) {
         ctx.save();
         ctx.translate(rideX, rideY - (activeMount ? 2 : bob) - 4);
-        drawWingsInWorld(ctx, activeWing, walkPhase, isMoving, mountDir, wingLv, {...wingAction,attacking});
+        drawWingsInWorld(ctx, activeWing, walkPhase, isMoving, mountDir, wingLv, {...wingAction,attacking},wingSkin);
         ctx.restore();
       }
     }
@@ -439,7 +441,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
 
     if (!tintOnly) {
       if (mountId) {
-        drawMountInWorld(ctx, mountId, walkPhase, isMoving, dirMode, aimAngle, mountLv);
+        drawMountInWorld(ctx, mountId, walkPhase, isMoving, dirMode, aimAngle, mountLv, mountSkin);
       } else {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
         ctx.beginPath();
@@ -480,7 +482,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
       if (wingId && dirMode !== 'up') {
         ctx.save();
         ctx.translate(rideX, rideY - (mountId ? 2 : bob));
-        drawWingsInWorld(ctx, wingId, walkPhase, isMoving, dirMode, wingLv, {...wingAction,attacking});
+        drawWingsInWorld(ctx, wingId, walkPhase, isMoving, dirMode, wingLv, {...wingAction,attacking},wingSkin);
         ctx.restore();
       }
 
@@ -510,7 +512,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     if (!tintOnly && wingId && dirMode === 'up') {
       ctx.save();
       ctx.translate(rideX, rideY - (mountId ? 2 : bob));
-      drawWingsInWorld(ctx, wingId, walkPhase, isMoving, dirMode, wingLv, {...wingAction,attacking});
+      drawWingsInWorld(ctx, wingId, walkPhase, isMoving, dirMode, wingLv, {...wingAction,attacking},wingSkin);
       ctx.restore();
     }
     ctx.restore();
@@ -523,7 +525,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
 
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
-  if(mountId && !defeatProgress){drawMountInWorld(ctx,mountId,walkPhase,isMoving,dirMode,aimAngle,mountLv);ctx.translate(0,-26-Math.sin(walkPhase*.75)*2.8);}
+  if(mountId && !defeatProgress){drawMountInWorld(ctx,mountId,walkPhase,isMoving,dirMode,aimAngle,mountLv,mountSkin);ctx.translate(0,-26-Math.sin(walkPhase*.75)*2.8);}
 
   // Shadow
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';

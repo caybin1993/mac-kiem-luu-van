@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {visibleChatMessages,chatCollection} from '../src/onlineFeatures.js';
+const mock={auth:{currentUser:{uid:'playerA'}},db:{},dbMod:{collection:(_, ...path)=>path.join('/'),doc:(_, ...path)=>path.join('/'),query:(path,...q)=>({path,q}),where:(...a)=>a,limit:n=>n,getDoc:async()=>({data:()=>({zoneId:'tea'})}),getDocs:async q=>({docs:q.path==='sparkParties'?[{id:'partyA'}]:q.path==='sparkGuilds'?[{id:'guildA'}]:[]})}};
+assert.equal(await chatCollection(mock,'world'),'world_chat_v3');
+assert.equal(await chatCollection(mock,'whisper'),'chatInbox/playerA/messages');
+assert.equal(await chatCollection(mock,'nearby',{zoneId:'tea'}),'zoneChat/tea/messages');
+await assert.rejects(()=>chatCollection(mock,'nearby',{zoneId:'mine'}));
+assert.equal(await chatCollection(mock,'party'),'sparkParties/partyA/chat');
+assert.equal(await chatCollection(mock,'sect'),'sparkGuilds/guildA/chat');
+mock.dbMod.getDocs=async()=>({docs:[]});await assert.rejects(()=>chatCollection(mock,'party'));
+assert.deepEqual(visibleChatMessages([{uid:'bad'},{uid:'ok'},{name:'old blocked'},{uid:'x',deleted:true}],{blockedPlayers:['bad','old blocked']}),[{uid:'ok'}]);
+console.log('PASS: scoped chat paths, unjoined groups and mismatched map rejected, blocked/deleted messages hidden');

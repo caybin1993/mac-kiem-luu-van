@@ -1,3 +1,4 @@
+import {baoSprite} from './baoCac.js';
 // Ten immortal swords. Legacy IDs and combat stats remain unchanged.
 export const FLIGHT_SWORDS = {
   fox:    { core:'#edfff0', edge:'#4ee7a9', dark:'#146452', gold:'#e8dc88', shape:'jade',   width:105, effect:'Thanh Diệp Lưu Quang', detail:'Lá linh ngọc, phù văn Mộc hệ và dải gió lục bảo.' },
@@ -121,11 +122,11 @@ function fallbackBlade(id){
   line(g,[[-30,-7],[10,-8],[50,-6]],p.core,1);
   bladeCache.set(id,c);return c;
 }
-export function drawBlade(g,id,x,y,w){
-  const icon=atlasBlade(id);g.save();g.imageSmoothingEnabled=false;
+export function drawBlade(g,id,x,y,w,skin=null){
+  const custom=baoSprite(skin),icon=custom||atlasBlade(id);g.save();g.imageSmoothingEnabled=false;
   if(icon){
     // Atlas tip points NE. Rotate its source by +45° to horizontal; the world applies aim separately.
-    g.translate(x,y);g.rotate(Math.PI/4);const size=w*.97;g.drawImage(icon,-size/2,-size/2,size,size);
+    g.translate(x,y);g.rotate(Math.PI/4);const size=w*(custom?1.18:.97);g.drawImage(icon,-size/2,-size/2,size,size);
   }else{const b=fallbackBlade(id),h=w*b.height/b.width;g.drawImage(b,x-w/2,y-h/2,w,h);}
   g.restore();
 }
@@ -207,7 +208,7 @@ function ornament(g,id,w,phase,tier,moving){
   if(tier===3){g.globalAlpha=.65;for(let i=0;i<4;i++){const a=phase*.42+i*TAU/4;star(g,Math.cos(a)*w*.53,Math.sin(a)*22,5,p.core);}}
   g.restore();
 }
-export function drawFlyingSword(g,id,phase,moving,angle=0,level=1){
+export function drawFlyingSword(g,id,phase,moving,angle=0,level=1,skin=null){
   const p=flightSpec(id),tier=flightTier(level),m=flyMetrics(id,phase),w=p.width+(clamp(level,1,10)-1)*1.4;
   g.save();
   floorAura(g,p,w,phase,tier);
@@ -220,9 +221,9 @@ export function drawFlyingSword(g,id,phase,moving,angle=0,level=1){
   drawFlightAuraSprite(g,id,moving?-w*.19:0,0,w*1.18,.64+.11*Math.sin(phase*.8),Math.sin(phase*.55)*.12);
   if(moving){
     g.save();g.translate(-w*.4,0);ribbon(g,w*.52+16,phase*.7,8,p,.85);g.restore();
-    if(id==='void'&&tier>=2){g.save();g.translate(-15,2);g.globalAlpha=.23;drawBlade(g,id,0,0,w);g.translate(-14,1);g.globalAlpha=.13;drawBlade(g,id,0,0,w);g.restore();}
+    if(id==='void'&&tier>=2){g.save();g.translate(-15,2);g.globalAlpha=.23;drawBlade(g,id,0,0,w,skin);g.translate(-14,1);g.globalAlpha=.13;drawBlade(g,id,0,0,w,skin);g.restore();}
   }
-  g.save();g.imageSmoothingEnabled=false;drawBlade(g,id,0,0,w);g.restore();
+  g.save();g.imageSmoothingEnabled=false;drawBlade(g,id,0,0,w,skin);g.restore();
   ornament(g,id,w,phase,tier,moving);
   g.restore();
 }

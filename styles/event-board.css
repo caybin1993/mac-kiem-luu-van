@@ -1,0 +1,87 @@
+/* Khung Thiên Cơ: độc lập với các bảng khác, phù hợp cả màn dọc và ngang. */
+#phone-shell .modal-sheet.event-board-sheet{width:96%;max-width:960px;max-height:94%;border:1px solid #ac945e;border-radius:5px;background:#091c20;box-shadow:0 0 0 3px #1f3836,0 0 0 4px #6b7050,0 14px 50px #000b;position:relative;}
+#phone-shell .event-board-sheet .modal-header{background:linear-gradient(100deg,#142c2b,#1d3d37 55%,#142b2c);border-bottom:1px solid #9a8855;padding:8px 13px;}
+#phone-shell .event-board-sheet .modal-header h2{color:#f3d69a;font-size:15px;letter-spacing:.6px;}
+#phone-shell .event-board-sheet .modal-close-btn{background:#292b25;border-color:#ba9861;color:#f3d69a;}
+#phone-shell .event-board-body{padding:12px;background:radial-gradient(ellipse at 75% 0%,#20403c 0%,#0c2226 50%,#081b21 100%);overflow:auto;min-height:0;}
+.ev-board{display:grid;gap:10px;min-width:0;color:#e8e7d5;font-size:12px;}
+.ev-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:1px 2px 4px;border-bottom:1px solid #9b8b514c;}
+.ev-top>div:first-child{display:grid;gap:2px;}
+.ev-eyebrow{color:#9eb8a5;font-size:9px;letter-spacing:1.6px;}
+.ev-top strong{color:#f0d6a0;font-family:Georgia,serif;font-size:23px;letter-spacing:.6px;line-height:1.05;}
+.ev-clock{display:grid;gap:3px;text-align:right;color:#b0c5ba;font-size:10px;}
+.ev-clock b{color:#e6c991;font-size:14px;font-variant-numeric:tabular-nums;}
+.ev-group-title{display:flex;align-items:center;gap:10px;color:#d9bd81;letter-spacing:.4px;font-size:12px;}
+.ev-group-title::after{content:'';height:1px;flex:1;background:linear-gradient(90deg,#b09b645c,transparent);}
+.ev-count{color:#a0e5bc;background:#264b39;border:1px solid #558165;padding:2px 6px;letter-spacing:0;font-size:10px;}
+.ev-ribbon{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
+.ev-tab{position:relative;isolation:isolate;border:1px solid #71694d;background:#142e30;color:#f1e4cb;text-align:left;min-width:0;min-height:76px;padding:7px;cursor:pointer;overflow:hidden;border-radius:3px;}
+.ev-tab::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#071c20ed 2%,#091e26aa 70%,#122c3b36);z-index:-1;}
+.ev-tab.is-current{border-color:#e8ce8b;box-shadow:inset 0 0 0 1px #94784c,0 0 9px #c4aa583d;}
+.ev-tab.is-current::after{background:linear-gradient(90deg,#183830dd,#0f2429a1 70%,#10232c14);}
+.ev-tab:focus-visible,.ev-action:focus-visible{outline:2px solid #f4df9d;outline-offset:2px;}
+.ev-tab-copy{display:grid;gap:5px;align-content:center;height:100%;position:relative;}
+.ev-tab-copy b{font-size:12px;line-height:1.2;text-shadow:0 1px 2px #000;}
+.ev-tab-copy small{font-size:11px;color:#e6d5b5;line-height:1;font-variant-numeric:tabular-nums;}
+.ev-status{display:inline-flex;width:max-content;max-width:100%;font-size:10px;font-weight:700;line-height:1.1;border:1px solid #78846e;background:#344d3d;color:#bfe9bc;padding:3px 6px;border-radius:2px;}
+.ev-status.open{background:#264f3f;border-color:#6ba078;color:#d0f8c8;}.ev-status.waiting{background:#463d27;border-color:#967345;color:#f5d398;}.ev-status.ready{background:#6b4e24;border-color:#e9c679;color:#ffe9a7;}.ev-status.done,.ev-status.locked{background:#263638;border-color:#647879;color:#aed0c1;}
+.ev-art{position:absolute;inset:0;z-index:-2;image-rendering:pixelated;background-size:cover;background-position:center;}
+.ev-art-jade{background-image:url('../assets/ui/event-jade.png');}.ev-art-thunder{background-image:url('../assets/ui/event-thunder.png');}.ev-art-herb{background-image:url('../assets/ui/event-herb.png');}.ev-art-tower{background-image:url('../assets/ui/event-tower.png');}.ev-art-arena{background-image:url('../assets/ui/arena-hero-banner.jpg');image-rendering:auto;}
+.ev-feature{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;border:1px solid #736b4b;padding:4px;background:#0a1b20;box-shadow:inset 0 0 0 1px #2c4d44;}
+.ev-hero{position:relative;isolation:isolate;min-height:235px;overflow:hidden;display:flex;align-items:end;background:#142827;border:1px solid #667454;}
+.ev-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#07171d05 0%,#07191f66 45%,#07191ff5 92%),linear-gradient(90deg,#091b2370,transparent);z-index:-1;}
+.ev-hero-copy{display:grid;gap:6px;padding:14px;max-width:100%;}
+.ev-hero h3{font-family:Georgia,serif;font-size:clamp(20px,3.2vw,32px);color:#ffe0a0;margin:0;line-height:1.08;text-shadow:0 2px 4px #000;}
+.ev-hero p{color:#dfdfd0;font-size:12px;margin:0;line-height:1.45;max-width:38ch;text-shadow:0 1px 3px #000;}
+.ev-timing{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:10px;row-gap:3px;padding-top:7px;border-top:1px solid #c9b17b68;margin-top:4px;}
+.ev-timing small,.ev-timing span{font-size:10px;color:#d4c5a7;}.ev-timing b{color:#fff4cd;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:1px;}
+.ev-detail{min-width:0;display:flex;flex-direction:column;gap:8px;padding:9px 10px;background:linear-gradient(170deg,#152f30,#102327);}
+.ev-section-label{color:#d6bb7b;font-weight:700;font-size:11px;display:flex;align-items:center;gap:6px;}.ev-section-label::after{content:'';height:1px;flex:1;background:#a48e514d;}
+.ev-objective{font-size:12px;line-height:1.4;color:#e7ecde;}.ev-progress-text{display:flex;justify-content:space-between;gap:6px;color:#b9d0be;font-size:10px;}.ev-progress-text b{color:#d9f0c3;font-variant-numeric:tabular-nums;}
+.ev-progress{height:6px;border:1px solid #6e7959;background:#14201e;overflow:hidden;}.ev-progress i{display:block;height:100%;background:linear-gradient(90deg,#4c9873,#d9ce72);}
+.ev-rewards{display:flex;align-items:flex-start;gap:9px;flex-wrap:wrap;}.ev-reward{display:grid;gap:4px;justify-items:center;min-width:54px;}.ev-reward>div{position:relative;width:43px;height:43px;border:1px solid #b69c60;background:radial-gradient(#2c4443,#10212b);box-shadow:inset 0 0 0 2px #12292c;display:grid;place-items:center;}.ev-reward img{width:32px;height:32px;object-fit:contain;image-rendering:pixelated;}.ev-reward b{position:absolute;right:2px;bottom:1px;color:#fff1cc;text-shadow:0 1px 2px #000;font-size:11px;}.ev-reward small{color:#b4c4b7;font-size:9px;text-align:center;}
+.ev-note{font-size:10px;color:#a7b8b1;line-height:1.5;margin:0;}.ev-action{margin-top:auto;min-height:34px;border:1px solid #d7bd7a;border-radius:3px;background:linear-gradient(#487f61,#27543e);box-shadow:inset 0 0 0 2px #183c30;color:#fff1c5;font-weight:700;letter-spacing:.5px;cursor:pointer;padding:6px 10px;}.ev-action:disabled{border-color:#5c665b;background:#253837;color:#92a398;box-shadow:none;cursor:default;}.ev-notice{color:#f3d38c;font-size:11px;line-height:1.3;}.ev-notice:empty{display:none;}
+.ev-permanent .ev-tab{min-height:58px;}.ev-permanent .ev-tab-copy{gap:4px;}
+.ev-hero .ev-art-thunder{background-image:url('../assets/thunder-boss/frame-0.png'),url('../assets/ui/event-thunder.png');background-size:auto 95%,cover;background-position:right center,center;background-repeat:no-repeat}
+.ev-test-boss{margin-top:0;background:linear-gradient(#605482,#332748);border-color:#ad9bdb;box-shadow:inset 0 0 0 2px #302347;color:#ece2ff}
+.ev-art-tomb{background-image:url('../assets/sword-tomb/map.jpg');background-position:center top}
+.ev-hero .ev-art-tomb{background-image:url('../assets/sword-tomb/master-0.png'),url('../assets/sword-tomb/map.jpg');background-size:auto 95%,cover;background-position:right center,center 12%;background-repeat:no-repeat}
+.ev-tomb-bestiary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.ev-tomb-bestiary>div{display:grid;justify-items:center;gap:3px;padding:3px 1px;background:radial-gradient(#29483e,#11282d);border:1px solid #81856470;min-width:0}
+.ev-tomb-bestiary img{width:48px;height:48px;object-fit:contain;image-rendering:pixelated}
+.ev-tomb-bestiary span{font-size:9px;text-align:center;color:#e4d3a7;line-height:1.25}
+.ev-dungeon-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.ev-dungeon-modes button{background:#193435;border:1px solid #63786b;color:#d7e3d6;padding:6px 2px;font-size:10px;cursor:pointer}
+.ev-dungeon-modes button[aria-pressed=true]{background:#365848;border-color:#e1c687;color:#fff0c9}
+.ev-dungeon-modes button:disabled{opacity:.45;cursor:default}
+.ev-dungeon-reward{font-size:10px;display:flex;flex-wrap:wrap;gap:4px 9px;line-height:1.4;color:#b0cdc2}
+.ev-dungeon-reward b{color:#ebd49b}
+#phone-shell .dungeon-art{background:linear-gradient(0deg,#111d30,transparent 90%),url('../assets/sword-tomb/map.jpg') center 10%/cover;filter:none}
+.qm-event-icon{width:1.4em;height:1.4em;object-fit:contain;image-rendering:pixelated;vertical-align:middle;}
+#phone-shell:not([data-display="landscape"]) .ev-ribbon{grid-template-columns:repeat(2,minmax(0,1fr));}#phone-shell:not([data-display="landscape"]) .ev-feature{grid-template-columns:1fr;}#phone-shell:not([data-display="landscape"]) .ev-hero{min-height:180px;}
+@media(max-width:550px) and (orientation:portrait){.ev-board{gap:8px;}.ev-top strong{font-size:20px;}.ev-tab{min-height:58px;}.ev-tab-copy{gap:3px;}.ev-hero-copy{padding:10px;}.ev-detail{padding:8px;}}
+@media(max-height:520px) and (orientation:landscape){#phone-shell .modal-sheet.event-board-sheet{max-width:min(930px,95vw)!important;max-height:96%!important;}#phone-shell .event-board-body{padding:7px;}.ev-board{gap:6px;}.ev-top strong{font-size:18px;}.ev-tab{min-height:56px;padding:5px;}.ev-tab-copy{gap:3px;}.ev-tab-copy b{font-size:11px;}.ev-hero{min-height:155px;}.ev-hero-copy{padding:9px;}.ev-hero h3{font-size:23px;}.ev-detail{gap:5px;padding:7px;}.ev-permanent .ev-tab{min-height:45px;}.ev-timing b{font-size:18px;}}
+/* Màn ngang: ưu tiên thấy cả hai nhóm hoạt động không phải cuộn trên desktop. */
+#phone-shell[data-display="landscape"] .event-board-body{padding:8px;}
+#phone-shell[data-display="landscape"] .ev-board{gap:6px;}
+#phone-shell[data-display="landscape"] .ev-top strong{font-size:19px;}
+#phone-shell[data-display="landscape"] .ev-tab{min-height:58px;padding:5px 7px;}
+#phone-shell[data-display="landscape"] .ev-tab-copy{gap:3px;}
+#phone-shell[data-display="landscape"] .ev-hero{min-height:190px;}
+#phone-shell[data-display="landscape"] .ev-hero-copy{padding:10px;gap:4px;}
+#phone-shell[data-display="landscape"] .ev-detail{padding:7px;gap:5px;}
+#phone-shell[data-display="landscape"] .ev-reward>div{width:36px;height:36px;}
+#phone-shell[data-display="landscape"] .ev-reward img{width:27px;height:27px;}
+#phone-shell[data-display="landscape"] .ev-note{line-height:1.3;}
+#phone-shell[data-display="landscape"] .ev-permanent .ev-tab{min-height:44px;}
+.ev-top strong,.ev-hero h3{font-family:inherit;font-weight:800;letter-spacing:.4px;}
+#phone-shell:not([data-display="landscape"]) .ev-board{gap:6px;}
+#phone-shell:not([data-display="landscape"]) .ev-top strong{font-size:17px;}
+#phone-shell:not([data-display="landscape"]) .ev-tab{min-height:55px;padding:5px;}
+#phone-shell:not([data-display="landscape"]) .ev-tab-copy{gap:3px;}
+#phone-shell:not([data-display="landscape"]) .ev-hero{min-height:155px;}
+#phone-shell:not([data-display="landscape"]) .ev-hero-copy{padding:9px;gap:4px;}
+#phone-shell:not([data-display="landscape"]) .ev-detail{gap:5px;padding:7px;}
+#phone-shell:not([data-display="landscape"]) .ev-reward>div{width:36px;height:36px;}
+#phone-shell:not([data-display="landscape"]) .ev-reward img{width:27px;height:27px;}
+#phone-shell:not([data-display="landscape"]) .ev-note{line-height:1.3;}

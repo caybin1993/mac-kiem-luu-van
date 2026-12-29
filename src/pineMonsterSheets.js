@@ -5,6 +5,35 @@
 //   - pine_bandit_4x2.png (Sơn Tặc Tùng Lâm)
 // Layout: Row 0 (cols 0..3) = Walk/Idle, Row 1 (cols 0..3) = Attack
 
+// Bộ tạo hình chibi riêng, giữ nguyên kind và nhiệm vụ; bộ 4x2 cũ dùng dự phòng.
+export const PINE_CHIBI_SIZES=Object.freeze({wolf:78,ape:76,wolfBoss:126,bandit:76,golem:92});
+const chibiFrames=new Map();
+function pineKey(e,zoneId){
+  if(!e||zoneId!=='pine'||e.studioMonster?.animation)return null;
+  const key=e.customAssetKey==='pine_son_tac_tung_lam'?'bandit':e.customAssetKey==='pine_lao_tung_moc_khoi'?'golem':e.kind;
+  return Object.hasOwn(PINE_CHIBI_SIZES,key)?key:null;
+}
+function chibiImage(key,index){
+  if(typeof Image!=='function')return null;
+  const id=key+'-'+index;
+  if(!chibiFrames.has(id)){
+    const im=new Image();
+    im.src='assets/monsters/pine-chibi/'+id+'.png?v=20261229pine2';
+    chibiFrames.set(id,im);
+  }
+  const im=chibiFrames.get(id);
+  return im.complete&&im.naturalWidth>0?im:null;
+}
+export function preloadPineChibi(){
+  for(const key of Object.keys(PINE_CHIBI_SIZES))for(let i=0;i<3;i++)chibiImage(key,i);
+}
+export function getPineChibiFrame(e,time=0,zoneId=''){
+  const key=pineKey(e,zoneId);
+  if(!key)return null;
+  const index=e.dead?0:e.attackAnim>0?2:e.cast?(e.cast.left<e.cast.total*.3?2:0):e.moving?(Math.floor((e.walkAnim||time)*8)%2):0;
+  return chibiImage(key,index)||chibiImage(key,0);
+}
+
 const VER = '20261227pine1';
 const SHEETS = {
   wolf: `assets/monsters/pine_wolf_4x2.png?v=${VER}`,
@@ -65,6 +94,8 @@ export function preloadPineMonsterSheets() {
 preloadPineMonsterSheets();
 
 export function getPineMonsterSize(enemy, zoneId = '') {
+  const key=pineKey(enemy,zoneId);
+  if(key&&chibiImage(key,0))return PINE_CHIBI_SIZES[key];
   if (!enemy || zoneId !== 'pine') return 0;
   if (enemy.kind === 'wolfBoss') return 112;
   if (enemy.kind === 'wolf') return 84;

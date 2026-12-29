@@ -1,3 +1,4 @@
+import {releaseRules} from './releaseRuntime.js';
 import {WEAPONS,REALMS} from './data.js';
 import {FIVE,weaponElement,rootType,rulesFor,rootDefenseElements} from './elementSystem.js';
 
@@ -60,7 +61,7 @@ export function validateSkillProgression(c,project=null){if(c===undefined)return
  if(c.archivedExtras&&(!obj(c.archivedExtras)||Object.keys(c.archivedExtras).length>1000||Object.entries(c.archivedExtras).some(([id,sk])=>!idOk(id)||!obj(sk)||sk.id!==id||!Object.hasOwn(WEAPONS,sk.weaponId)||!safeText(sk.name,70))))errors.push('Kho kỹ năng lưu trữ không hợp lệ.');
  return errors;
 }
-export function progressionFor(p){return p?._studioSandbox&&p._skillProgression?.enabled?p._skillProgression:null;}
+export function progressionFor(p){const c=p?._studioSandbox?p._skillProgression:releaseRules(p)?.skillProgression;return c?.enabled?c:null;}
 const runtimeSkill=s=>s?.timeline?.length?{...s,vfxEditor:true,vfxLayered:true}:s;
 export function studySkills(p,wid){const base=WEAPONS[wid]?.skills||[],c=progressionFor(p);return c?[...base,...Object.values(c.extras).filter(s=>s.weaponId===wid).map(runtimeSkill)]:base;}
 export function studySkill(p,wid,id){const base=WEAPONS[wid]?.skills.find(s=>s.id===id);if(base)return base;const s=progressionFor(p)?.extras[id];return s?.weaponId===wid?runtimeSkill(s):null;}

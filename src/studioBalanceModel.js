@@ -1,3 +1,5 @@
+import {STEADY_POWER} from './powerCurve.js';
+import {ASCENSION_PROGRESSION,realmCapFromConfig} from './realmProgression.js';
 import {allMapIds,getMap,copy,LOCKED_MAPS,validateProject,effectiveMapMonster,rollStudioLoot,lootMode,isLootRowEligible} from './studioWorldModel.js';
 import {runtimeMonster} from './studioCombatModel.js';
 import {buildLabProfile,seededRandom} from './studioLabModel.js';
@@ -6,7 +8,7 @@ import {computeStats} from './state.js';
 import {rollGearAffixes,STAT_SCALE} from './gearStats.js';
 import {ROLE_STATS} from './frontier.js';
 
-export const BALANCE_PRESETS={gentle:{label:'Dễ tiếp cận',difficulty:.82},standard:{label:'Cân bằng',difficulty:1},hard:{label:'Thử thách',difficulty:1.2}};
+export const BALANCE_PRESETS={gentle:{label:'Dễ tiếp cận',difficulty:.82},standard:{label:'Cân bằng',difficulty:1},hard:{label:'Thử thách',difficulty:1.2},steady:{label:'Tu tiên bền vững · Lực chiến chậm',difficulty:1},ascension:{label:'Phi Thăng 80–100 giờ',difficulty:1},journey:{label:'Tu tiên dài hạn',difficulty:1}};
 const lateIds=['dawnSealTerrace','glassTideBasin','emberBellMonastery','voidInkArchive','originPrismCourt'];
 const slots=['weapon','body','head','boots','back','treasure'];
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -20,18 +22,20 @@ const roleTime={normal:1,agile:.85,ranged:.92,elite:1.35,boss:1};
 const roleHit={normal:1,agile:.76,ranged:1.05,elite:1.22,boss:1};
 export function benchmarkProfile(p,m,weapon='sword'){
  const realm=m.realmTier,late=stage(m),ids=monsterIds(m),levels=ids.map(id=>runtimeMonster(p,id)?.lv||1).sort((a,b)=>a-b);
- const gearLevel=Math.max(1,Math.floor((levels[Math.floor(levels.length/2)]||1)/2));
+ const gearLevel=p.powerCurve?Math.max(1,Math.round(1+realm*2.25)+late):Math.max(1,Math.floor((levels[Math.floor(levels.length/2)]||1)/2));
  const rarity=realm===0?0:realm<=3?1:realm<=7?2:realm<=11?3:4;
  const mastery=Math.min(12,1+Math.floor(realm*.82)+Math.floor(late/2));
  const profile=buildLabProfile(p,{realm,weapon,mastery});
+ profile._elementRules=p.elements;profile._equipmentRules=p.equipment;profile._weaponBalance=p.weaponBalance;
  const gearCount=realm===0?0:realm<=2?2:realm<=4?4:6;
- const rng=seededRandom(20261227+realm*103+gearLevel);
+ const rng=seededRandom(20261227+(p.powerCurve?0:realm*103+gearLevel));
  const enhance=Math.min(10,Math.max(0,Math.floor((realm-2)/2)+late));
  for(const slot of slots.slice(0,gearCount)){
   profile.equipment[slot]={uid:'balance_'+slot,slot,weaponType:slot==='weapon'?weapon:undefined,level:gearLevel,rarityIdx:rarity,stats:rollGearAffixes(slot,gearLevel,rarity,RARITIES[rarity].mult,rng)};
   profile.slotEnhance[slot]=enhance;
  }
- return {profile,stats:computeStats(profile),gearLevel,rarity,gearCount,enhance,mastery,realm,late};
+ const stats=computeStats(profile);stats.basicRating=p.weaponBalance?.enabled?p.weaponBalance.weapons[weapon]?.basic||1:1;
+ return {profile,stats,gearLevel,rarity,gearCount,enhance,mastery,realm,late};
 }
 function maxAttackPower(s){
  if(s.studioMonster){
@@ -45,7 +49,7 @@ function hitExpected(st,s){
  const def=s.boss||s.studioMonster||s.studioBalanced?s.def||0:0;
  const mit=Math.max(0,def*(1-(st.armorPen||0)/100))*.25;
  const crit=Math.max(1.15,(st.critMult||1.65)-(s.critResist||0)*((st.critMult||1.65)-1));
- const raw=Math.max(1,st.atk-mit)*(1+(st.armorPen||0)*.008)*(1-Math.min(.65,s.dmgRed||0));
+ const raw=Math.max(1,st.atk*(st.basicRating||1)-mit)*(1+(st.armorPen||0)*.008)*(1-Math.min(.65,s.dmgRed||0));
  const regular=Math.max(8*STAT_SCALE,Math.round(raw)),critical=Math.max(8*STAT_SCALE,Math.round(raw*crit));
  return regular*(1-st.crit/100)+critical*st.crit/100;
 }
@@ -56,9 +60,13 @@ export function evaluateMonster(st,s){
 }
 export function targets(m,s,preset='standard'){
  const r=m.realmTier,late=stage(m),d=BALANCE_PRESETS[preset]?.difficulty||1,role=roleOf(s);
- return {ttk:(s.boss?34+r*1.45+late*3: (5+r*.16+late*.35)*roleTime[role])*d,
-  peakPct:(s.boss?10+r*.25+late*.5:(3+r*.10+late*.10)*roleHit[role])*d,
-  xpRatio:s.boss?.08:.028-Math.min(r,14)*.0008,role};
+ const journey=(preset==='journey'||(preset==='ascension'||preset==='steady')),hpFactor=journey?(s.boss?1.4+r*.065+late*.035:1.55+r*.19+late*.12):1;
+ // Extend encounters and reduce late normal-monster peak damage to limit potion drain; boss attack stays unchanged.
+ const xpFactor=journey?Math.max(.20,.85-r*.047):1;
+ const peakFactor=journey&&!s.boss?Math.max(.5,1-Math.max(0,r-5)*.045-late*.025):1;
+ return {ttk:hpFactor*(s.boss?34+r*1.45+late*3: (5+r*.16+late*.35)*roleTime[role])*d,
+  peakPct:peakFactor*(s.boss?10+r*.25+late*.5:(r<3?1.65+r*.35:2.7+r*.10+late*.10)*roleHit[role])*d,
+  xpRatio:(s.boss?.08:.028-Math.min(r,14)*.0008)*xpFactor,role};
 }
 function balanceMob(st,m,s,preset){
  const t=targets(m,s,preset),cap=REALMS[m.realmTier].xpCap;
@@ -71,13 +79,14 @@ function balanceMob(st,m,s,preset){
  const jade=round((5+m.realmTier*2+stage(m)*3)*(s.boss?4.4:t.role==='elite'?1.25:1));
  return {hp,atk,def,xp,jade};
 }
-function tuneLoot(rows,realm,boss,late){
+function tuneLoot(rows,realm,boss,late,preset){
  if(!Array.isArray(rows))return rows;
  return rows.map(r=>{
   // Retain tuned gates, guaranteed forge materials, caps, pity and first-kill rows.
   if(r.firstKillOnly||r.pity||r.dailyCap||r.minRealm||r.weather||r.timeOfDay||r.weight!==undefined)return r;
   let chance=r.chance;
-  if(r.itemId==='gear')chance=boss?100:32+realm*.65;
+  if(r.itemId==='gear')chance=(preset==='journey'||(preset==='ascension'||preset==='steady'))?(boss?70-Math.min(realm,14)*1.5:Math.max(4,11-realm*.5)):boss?100:20+realm*.5;
+  else if((preset==='journey'||(preset==='ascension'||preset==='steady'))&&r.itemId==='chest')chance=Math.min(chance,2);
   else if(!boss){
    if(r.itemId==='hpPot')chance=22-realm*.6;
    if(r.itemId==='mpPot')chance=9+realm*.35;
@@ -92,14 +101,22 @@ function tuneLoot(rows,realm,boss,late){
 export function proposeWorldBalance(input,preset='standard',realmFilter=null){
  if(!Object.hasOwn(BALANCE_PRESETS,preset))throw Error('Mức độ khó không hợp lệ.');
  const p=copy(input);
+ if(realmFilter===null){if((preset==='ascension'||preset==='steady'))p.realmProgression=copy(ASCENSION_PROGRESSION);else delete p.realmProgression;if(preset==='steady')p.powerCurve=copy(STEADY_POWER);else delete p.powerCurve;}
  for(const id of allMapIds(p)){
   const m=getMap(p,id);if(!hunt(m)||realmFilter!==null&&m.realmTier!==realmFilter)continue;
   const {stats}=benchmarkProfile(p,m),monsters={};
   for(const mid of monsterIds(m))monsters[mid]=balanceMob(stats,m,runtimeMonster(p,mid),preset);
   m.balance={version:1,preset,monsters};m.recommendedCp=stats.cp;
-  if(m.loot&&lootMode(m.loot,'__map__')==='independent')m.loot.map=tuneLoot(m.loot.map,m.realmTier,false,stage(m));
-  if(m.loot)for(const [mid,rows] of Object.entries(m.loot.monsters))if(lootMode(m.loot,mid)==='independent')m.loot.monsters[mid]=tuneLoot(rows,m.realmTier,!!runtimeMonster(p,mid)?.boss,stage(m));
+  if(m.loot&&lootMode(m.loot,'__map__')==='independent')m.loot.map=tuneLoot(m.loot.map,m.realmTier,false,stage(m),preset);
+  if(m.loot)for(const [mid,rows] of Object.entries(m.loot.monsters))if(lootMode(m.loot,mid)==='independent')m.loot.monsters[mid]=tuneLoot(rows,m.realmTier,!!runtimeMonster(p,mid)?.boss,stage(m),preset);
   p.maps[id]=m;
+ }
+ // Global binh khí policy is only changed in a full-world proposal. Scoped map edits cannot change other zones.
+ if((preset==='journey'||(preset==='ascension'||preset==='steady'))&&realmFilter===null&&p.equipment?.weaponLoot?.enabled){
+  const w=p.equipment.weaponLoot;
+  w.rates={normal:1.5,elite:6,boss:18,dungeon:35,worldboss:50,apex:55};
+  w.pity={normal:100,elite:20,boss:8,dungeon:5,worldboss:3,apex:3};
+  w.rarityWeights=[35,45,20];
  }
  for(const q of Object.values(p.content?.quests||{})){
   if(!q.id.startsWith('studio_region_'))continue;const m=getMap(p,q.mapId);if(!m||realmFilter!==null&&m.realmTier!==realmFilter)continue;
@@ -151,7 +168,7 @@ export function auditWorldBalance(p,{kills=1000,seed=20261227,weapon='sword',rea
    ms.push({id:mid,name:s.name,role:t.role,lv:s.lv,hp:s.hp,atk:s.atk,def:s.def||0,xp:s.xp,gold:s.jade,ttk:pct(v.ttk),targetTtk:pct(t.ttk),peakPct:pct(v.peakPct),targetPeak:pct(t.peakPct),loot,warnings});
    if(warnings.length)mapIssues.push(...warnings.map(w=>s.name+': '+w));
   }
-  const cap=REALMS[m.realmTier].xpCap,questXp=qs.reduce((n,q)=>n+q.rewardXp,0),questRatio=100*questXp/cap;
+  const cap=realmCapFromConfig(p.realmProgression,m.realmTier),questXp=qs.reduce((n,q)=>n+q.rewardXp,0),questRatio=100*questXp/cap;
   checks+=2;
   if(qs.length&&questRatio>35)mapIssues.push('Thưởng nhiệm vụ vượt 35% Tu Vi cảnh giới');
   if(qs.some(q=>q.realm!==m.realmTier||q.rewardXp<0||q.rewardGold<0))mapIssues.push('Điều kiện hoặc thưởng nhiệm vụ không hợp lệ');
@@ -161,4 +178,11 @@ export function auditWorldBalance(p,{kills=1000,seed=20261227,weapon='sword',rea
   issues.push(...mapIssues.map(x=>m.name+': '+x));
  }
  return {maps,checks,lootRolls,seed,kills,weapon,validation,issues,huntMaps:maps.filter(m=>!m.protected).length,monsters:maps.reduce((n,m)=>n+(m.monsters?.length||0),0),passingMaps:maps.filter(m=>!m.protected&&!m.issues.length).length};
+}
+
+// Compare the same character/loadout with and without the optional curve.
+export function auditPowerCurve(project,weapon='sword'){
+ if(!project.powerCurve)return [];
+ const maps=allMapIds(project).map(id=>getMap(project,id)).filter(hunt);
+ return REALMS.flatMap(r=>{const m=maps.find(m=>m.realmTier===r.id);if(!m)return [];const b=benchmarkProfile(project,m,weapon),raw=Object.create(b.profile);Object.defineProperty(raw,'_powerCurve',{value:null});const before=computeStats(raw),after=b.stats;return [{realm:r.id,name:r.name,gearLevel:b.gearLevel,before:before.cp,after:after.cp,hp:after.maxHp,atk:after.atk,def:after.def,mp:after.maxMp}];});
 }

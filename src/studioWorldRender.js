@@ -2,13 +2,13 @@
 const cache=new Map(),tinted=new Map();
 export function studioImage(id){
  if(!id||typeof Image==='undefined')return null;
- if(!cache.has(id)){const i=new Image();i.src='/'+id;cache.set(id,i);}
+ if(!cache.has(id)){const i=new Image();i.src=new URL('../'+id,import.meta.url).href;cache.set(id,i);}
  const i=cache.get(id);return i.complete&&i.naturalWidth>0?i:null;
 }
 export async function loadStudioImage(id){
  if(!id)return null;if(cache.has(id)){const v=cache.get(id);if(v.complete&&v.naturalWidth)return v;}
  const i=cache.get(id)||new Image();cache.set(id,i);
- return new Promise((resolve,reject)=>{i.addEventListener('load',()=>resolve(i),{once:true});i.addEventListener('error',()=>reject(Error('Không đọc được ảnh '+id)),{once:true});if(!i.src)i.src='/'+id;if(i.complete){if(i.naturalWidth)resolve(i);else reject(Error('Không đọc được ảnh '+id));}});
+ return new Promise((resolve,reject)=>{i.addEventListener('load',()=>resolve(i),{once:true});i.addEventListener('error',()=>reject(Error('Không đọc được ảnh '+id)),{once:true});if(!i.src)i.src=new URL('../'+id,import.meta.url).href;if(i.complete){if(i.naturalWidth)resolve(i);else reject(Error('Không đọc được ảnh '+id));}});
 }
 export function drawStudioDecoration(ctx,d){
  const i=studioImage(d.asset);if(!i)return;

@@ -22,14 +22,14 @@
           ".read": "auth != null",
           "$enemyId": {
             ".write": "auth != null",
-            ".validate": "newData.hasChildren(['hp', 'maxHp', 'dead', 'at']) && newData.child('hp').isNumber() && newData.child('maxHp').isNumber() && newData.child('dead').isBoolean()"
+            ".validate": "newData.hasChildren(['hp', 'maxHp', 'dead', 'at']) && newData.child('hp').isNumber() && newData.child('maxHp').isNumber() && newData.child('dead').isBoolean() && newData.child('at').isNumber() && newData.child('maxHp').val() > 0 && newData.child('hp').val() >= 0 && newData.child('hp').val() <= newData.child('maxHp').val()"
           }
         },
         "bossDrops": {
           ".read": "auth != null",
           "$dropId": {
-            ".write": "auth != null",
-            ".validate": "newData.hasChildren(['bossName', 'xp', 'jade', 'byUid', 'at']) && newData.child('xp').isNumber() && newData.child('jade').isNumber()"
+            ".write": "auth != null && (!data.exists() || data.child('byUid').val() == auth.uid)",
+            ".validate": "newData.hasChildren(['bossName', 'xp', 'jade', 'byUid', 'at']) && newData.child('byUid').val() == auth.uid && newData.child('xp').isNumber() && newData.child('xp').val() >= 0 && newData.child('xp').val() <= 50000000 && newData.child('jade').isNumber() && newData.child('jade').val() >= 0 && newData.child('jade').val() <= 500000 && newData.child('at').isNumber()"
           }
         },
         "appearance": {
@@ -44,7 +44,8 @@
     "pvpRooms": {
       "$roomCode": {
         ".read": "auth != null",
-        ".write": "auth != null"
+        ".write": "auth != null && ((!data.exists() && newData.child('host/uid').val() == auth.uid) || (data.exists() && (!newData.exists() && (data.child('host/uid').val() == auth.uid || data.child('guest/uid').val() == auth.uid))) || (data.exists() && newData.exists() && (data.child('host/uid').val() == auth.uid || data.child('guest/uid').val() == auth.uid || (!data.child('guest').exists() && newData.child('guest/uid').val() == auth.uid))))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['code', 'host']) && newData.child('code').isString() && newData.child('code').val().length <= 8 && newData.child('host').hasChildren(['uid', 'hp', 'maxHp']) && newData.child('host/uid').isString() && newData.child('host/hp').isNumber() && newData.child('host/maxHp').isNumber() && newData.child('host/maxHp').val() > 0 && newData.child('host/hp').val() >= 0 && newData.child('host/hp').val() <= newData.child('host/maxHp').val() && (!newData.child('guest').exists() || (newData.child('guest').hasChildren(['uid', 'hp', 'maxHp']) && newData.child('guest/uid').isString() && newData.child('guest/hp').isNumber() && newData.child('guest/maxHp').isNumber() && newData.child('guest/maxHp').val() > 0 && newData.child('guest/hp').val() >= 0 && newData.child('guest/hp').val() <= newData.child('guest/maxHp').val())))"
       }
     }
   }

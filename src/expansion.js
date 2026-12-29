@@ -75,7 +75,7 @@ export function drawMonsterAnimated(ctx, spr, e, time, w, h, body=null) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(e.facing * (strike * 9 - wind * 4 - hurt * 5), -bob);
-  ctx.rotate(dying ? -e.facing * d * 1.1 : moving ? Math.sin(phase * 5) * .055 : -e.facing * wind * .10);
+  ctx.rotate(dying ? -e.facing * d * 1.1 : e.stablePose?0:moving ? Math.sin(phase * 5) * .055 : -e.facing * wind * .10);
   ctx.scale(e.facing * sx, sy);
   if (dying) ctx.globalAlpha = 1 - d * .92;
   const tint = e.variant || '';

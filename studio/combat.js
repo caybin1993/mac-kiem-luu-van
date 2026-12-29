@@ -7,6 +7,8 @@ import {studioImage,loadStudioImage} from '/src/studioWorldRender.js';
 import {gameAssets,preloadGameAssets} from '/src/assets.js';
 import {ZONES,REALMS} from '/src/data.js';
 import {getMonsterSprite} from '/src/sprites.js';
+import {monsterArtKey,tryGetCustomMonsterImage} from '/src/archetypeSprites.js';
+import {BOSS_ANIMATION_NAMES,bossAnimationSpec} from '/src/bossAnimationSheets.js';
 import {frontierSprite} from '/src/frontierArt.js';
 import {getSkillIconUrl} from '/src/skillIcons.js';
 import {confirmModal,openAssetPicker,attachOverflowMenu,createStudioSync,initQuickPalette} from '/studio/shared.js';
@@ -59,6 +61,7 @@ const playerSheetPresets=[
  ['playerNamSide','Nam tu sĩ · 3/4 ngang','assets/player_nam_side_4x3.png']
 ].map(([kind,name,asset])=>{const a=makeAnimation('preset:'+kind,asset);a.name=name;a.cols=4;a.rows=3;a.clips.idle.frames=[0,1,2,3];a.clips.move.frames=[4,5,6,7];a.clips.attack.frames=[8,9,10,11];a.clips.cast.frames=[8,9,10,11];a.clips.hurt.frames=[0];a.clips.death.frames=[0];a.clips.spawn.frames=[0];return {...a,kind,group:'player'};});
 const presets=[...playerSheetPresets,...sheetSets.flatMap(([file,cols,rows,kinds])=>kinds.map((kind,row)=>{const a=makeAnimation('preset:'+kind,'assets/monsters/'+file),n=row*cols;a.name=STOCK_MONSTERS.get(kind)?.name||[...STOCK_MONSTERS.values()].find(m=>m.spriteKey===kind)?.name||kind;a.cols=cols;a.rows=rows;const frames=(k,v)=>a.clips[k].frames=v;frames('idle',cols===12?[n,n+1,n+2,n+3]:[n]);frames('move',cols===12?[n+4,n+5,n+6,n+7]:[n+1,n+2]);frames('attack',cols===12?[n+8,n+9,n+10,n+11]:[n+3]);frames('cast',a.clips.attack.frames.slice());frames('hurt',[n]);frames('death',[n]);frames('spawn',[n]);return {...a,kind,group:'monster'};}))];
+presets.push(...Object.keys(BOSS_ANIMATION_NAMES).map(kind=>({...bossAnimationSpec(kind),kind,group:'monster'})));
 const stockRows=view==='animation'?presets:view==='monster'?[...STOCK_MONSTERS.values()].sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name,'vi')):STOCK_SKILLS.map(s=>({...s,id:s.sourceId}));
 function stock(){return stockRows;}
 const toast=(s,bad=false)=>{const el=$('toast');el.textContent=s;el.className='show'+(bad?' bad':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.className='',4500);};
@@ -312,20 +315,26 @@ function render(){if(!project)return;setVfxSheetOverrides(combat().vfxOverrides)
 
 
 let freezeTime=0;
+// Repeat one-shot boss clips in the editor only, with a short pause at the end.
+const bossPreviewTime=(a,k,t)=>{const c=a?.clips?.[k];return a?.asset?.includes('/boss-anim/')&&c&&!c.loop&&c.frames.length>1?t%(c.frames.length/c.fps+.4):t;};
 function paint(t){requestAnimationFrame(paint);if(!project)return;const d=data();if(!d)return;g.fillStyle='#101b1b';g.fillRect(0,0,760,420);g.strokeStyle='#1d2e2d';g.lineWidth=1;for(let gx=0;gx<760;gx+=32){g.beginPath();g.moveTo(gx,0);g.lineTo(gx,420);g.stroke();}for(let gy=0;gy<420;gy+=32){g.beginPath();g.moveTo(0,gy);g.lineTo(760,gy);g.stroke();}g.imageSmoothingEnabled=false;if(playing)freezeTime=(t-started)/1000;const time=Math.max(0,freezeTime);sheetBox=null;
  g.fillStyle='#82998c';g.font='12px system-ui';g.textAlign='center';
  if(view==='animation'){
   const i=studioImage(d.asset);if(!i||!Number.isInteger(d.cols)||!Number.isInteger(d.rows)||d.cols<1||d.rows<1||d.cols>32||d.rows>32){$('stage-note').textContent='Chọn hoặc nhập ảnh để xem lưới.';return;}
   const maxW=480,maxH=355,scale=Math.min(maxW/i.naturalWidth,maxH/i.naturalHeight),w=i.naturalWidth*scale,h=i.naturalHeight*scale,x=12,y=(420-h)/2;sheetBox={x,y,w,h};g.drawImage(i,x,y,w,h);g.strokeStyle='#809d8ac0';g.lineWidth=1;for(let c=0;c<=d.cols;c++){g.beginPath();g.moveTo(x+c*w/d.cols,y);g.lineTo(x+c*w/d.cols,y+h);g.stroke();}for(let r=0;r<=d.rows;r++){g.beginPath();g.moveTo(x,y+r*h/d.rows);g.lineTo(x+w,y+r*h/d.rows);g.stroke();}
-  const c=d.clips[clip],idx=animationFrame(c,time);for(let n=0;n<d.cols*d.rows;n++){const xx=x+(n%d.cols)*w/d.cols,yy=y+Math.floor(n/d.cols)*h/d.rows;if(c.frames.includes(n)){g.fillStyle='#7ec5a826';g.fillRect(xx,yy,w/d.cols,h/d.rows);}if(idx===n){g.strokeStyle='#ffe1a0';g.lineWidth=2;g.strokeRect(xx+1,yy+1,w/d.cols-2,h/d.rows-2);}if(w/d.cols>21&&h/d.rows>16){g.fillStyle='#16282ae0';g.fillRect(xx,yy,22,15);g.fillStyle='#e4d7b3';g.font='10px monospace';g.textAlign='left';g.fillText(n,xx+2,yy+11);}}
-  drawAnimation(g,d,clip,time,620,220,160,facing);g.textAlign='center';g.fillStyle='#d6c49a';g.font='13px system-ui';g.fillText(CLIP_NAMES[clip]+'  ·  Khung '+idx,620,355);$('stage-note').textContent=i.naturalWidth+' × '+i.naturalHeight+' px · '+d.cols+' × '+d.rows+' ô';document.querySelectorAll('[data-frame]').forEach(b=>b.classList.toggle('active',Number(b.textContent)===idx));
+  const c=d.clips[clip],pt=bossPreviewTime(d,clip,time),idx=animationFrame(c,pt);for(let n=0;n<d.cols*d.rows;n++){const xx=x+(n%d.cols)*w/d.cols,yy=y+Math.floor(n/d.cols)*h/d.rows;if(c.frames.includes(n)){g.fillStyle='#7ec5a826';g.fillRect(xx,yy,w/d.cols,h/d.rows);}if(idx===n){g.strokeStyle='#ffe1a0';g.lineWidth=2;g.strokeRect(xx+1,yy+1,w/d.cols-2,h/d.rows-2);}if(w/d.cols>21&&h/d.rows>16){g.fillStyle='#16282ae0';g.fillRect(xx,yy,22,15);g.fillStyle='#e4d7b3';g.font='10px monospace';g.textAlign='left';g.fillText(n,xx+2,yy+11);}}
+  drawAnimation(g,d,clip,pt,620,220,160,facing);g.textAlign='center';g.fillStyle='#d6c49a';g.font='13px system-ui';g.fillText(CLIP_NAMES[clip]+'  ·  Khung '+idx,620,355);$('stage-note').textContent=i.naturalWidth+' × '+i.naturalHeight+' px · '+d.cols+' × '+d.rows+' ô';document.querySelectorAll('[data-frame]').forEach(b=>b.classList.toggle('active',Number(b.textContent)===idx));
  }else if(view==='monster'){
   const m=isCustom()?d:makeMonster('studio_Read',d.id),source=STOCK_MONSTERS.get(m.sourceId),kind=source?.spriteKey||source?.id,anim=combat().animations[m.animationId]||combat().animations[presetAnimId(kind)]||presets.find(a=>a.kind===kind),isSpirit=!!(source?.mapId&&ZONES[source.mapId]?.spirit);
   g.strokeStyle='#7d9a8960';g.beginPath();g.ellipse(380,285,110,22,0,0,Math.PI*2);g.stroke();
   let note='Dùng hình gốc trong game';
-  if(drawAnimation(g,anim,clip,time,380,230,Math.min(220,m.size*2.4),facing)){
+  const stockTemplate=ZONES[source?.mapId]?.spawns?.find(x=>x.catalogId===source.id);
+  const stockAuthored=!isCustom()&&source?.mapId!=='pine'&&monsterArtKey(stockTemplate);
+  const bossKey=stockTemplate?.customAssetKey,bossAnim=bossAnimationSpec(bossKey);
+  const activeAnim=combat().animations[m.animationId]||(bossAnim&&(combat().animations[presetAnimId(bossKey)]||bossAnim))||anim;
+  if((bossAnim||!stockAuthored)&&drawAnimation(g,activeAnim,clip,bossPreviewTime(activeAnim,clip,time),380,230,Math.min(220,m.size*2.4),facing)){
    note='Sprite sheet · '+CLIP_NAMES[clip];
-  }else if(anim){
+  }else if(anim&&!stockAuthored){
    note='Đang tải sprite sheet…';
    g.fillText(note,380,215);
   }else if(!gameAssets.ready&&gameAssetsState==='loading'){
@@ -335,9 +344,13 @@ function paint(t){requestAnimationFrame(paint);if(!project)return;const d=data()
    try{
     const frontSpr=frontierSprite(kind,Math.floor(time*4)%(isSpirit?3:2));
     const stockSpr=gameAssets.ready?gameAssets.monsters[kind]:null;
-    const spr=frontSpr||stockSpr||getMonsterSprite(kind);
+    const template=ZONES[source?.mapId]?.spawns?.find(x=>x.catalogId===source.id);
+    const key=monsterArtKey(template),authored=tryGetCustomMonsterImage(key);
+    const spr=authored||frontSpr||stockSpr||getMonsterSprite(kind,template);
+    if(authored&&key!==template.customAssetKey)g.filter=template.variant||"none";
     g.save();g.translate(380,230);g.scale(facing,1);const h=Math.min(220,m.size*2.4),w=h*spr.width/spr.height;g.drawImage(spr,-w/2,-h*.65,w,h);g.restore();
-    note=(frontSpr||stockSpr)?'Hình gốc trong game':gameAssetsState==='error'?'Lỗi tải ảnh game · Hình tạm':'Chưa có sprite gốc · Hình tạm';
+    g.filter='none';
+    note=authored?(key===template.customAssetKey?'Sprite riêng 16-bit':'Sprite biến thể theo chủng loại'):(frontSpr||stockSpr)?'Hình gốc trong game':gameAssetsState==='error'?'Lỗi tải ảnh game · Hình tạm':'Chưa có sprite gốc · Hình tạm';
    }catch{note='Hình ảnh nạp trong game';g.fillText(note,380,215);}
   }
   g.fillStyle='#e9d9af';g.font='600 17px Segoe UI, system-ui, sans-serif';g.textAlign='center';g.fillText(d.name,380,54);g.fillStyle='#44574e';g.fillRect(272,76,216,8);g.fillStyle='#b25c4b';g.fillRect(272,76,216,8);$('stage-note').textContent=note;

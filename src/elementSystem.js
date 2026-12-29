@@ -1,3 +1,4 @@
+import {releaseRules} from './releaseRuntime.js';
 // Ngũ Hành: immutable identifiers; no flat-stat scaling and no transient combat state in saves.
 export const ELEMENTS = Object.freeze({
   kim:{name:'Kim',color:'#e5c980'},moc:{name:'Mộc',color:'#88d297'},
@@ -102,7 +103,7 @@ export function validateElementRules(r) {
   }}
   return errors;
 }
-export function rulesFor(profile){return profile?._elementRules||DEFAULT;}
+export function rulesFor(profile){return profile?._elementRules||releaseRules(profile)?.elements||DEFAULT;}
 export function normalizeRoot(value){return FIVE.includes(value)?value:'none';}
 export function chooseRoot(profile,id){if(!FIVE.includes(id)||normalizeRoot(profile.lingGen)!=='none')return false;profile.lingGen=id;return true;}
 export function rootBonus(profile){

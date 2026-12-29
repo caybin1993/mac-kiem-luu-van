@@ -1,3 +1,4 @@
+import {bloodlinePanelHtml,triggerBloodlineVfx} from './bloodlineVisual.js';
 import { PETS,BLOODLINES,TALENTS,normalizeDepth,selectPet,awakenBlood,levelBlood,levelTalent,resetTalents,talentPoints } from './cultivationDepth.js';
 import { REALMS } from './data.js';
 import {saveProfile} from './state.js';
@@ -27,8 +28,8 @@ export function syncPetCombatUi(world,root=document){
  const active=world.profile.depth?.activePet,info=petCombatStatus(world,active);
  const hud=root.querySelector?.('#pet-battle-hud');
  if(hud){
-  hud.classList.toggle('hidden',!info);
-  if(info){
+  hud.classList.add('hidden');
+  if(false){
    const img=hud.querySelector('img'),src=petPortrait(active);
    if(img&&img.getAttribute('src')!==src)img.setAttribute('src',src);
    hud.querySelector('[data-pet-hud-name]').textContent=info.name;
@@ -53,8 +54,8 @@ export function renderDepthPanel(body,p,tab,world,rerender,onRefreshHud){
   <div class="ui-card"><b>Linh Sủng</b><small style="display:block;color:#9ab5aa">Tự bảo vệ chủ nhân bằng 3 kỹ năng. Khi tử trận, linh sủng tự hồi sinh sau thời gian chờ.</small></div>
   ${PETS.map(a=>petCard(a,d,p,world,realm)).join('')}
   `;
- else if(tab==='blood')body.innerHTML+=`<div class="ui-card"><b>Huyết Mạch</b><small style="display:block;color:#9ab5aa">Thức tỉnh một huyết mạch, nâng tối đa 5 tầng và chuyển đổi huyết mạch đã mở.</small></div>${BLOODLINES.map(a=>{const lv=d.bloodlines[a.id],active=d.activeBlood===a.id;return `<div class="ui-card"><b style="color:${a.color}">${a.name} ${lv?'· Tầng '+lv:''}</b><div style="font-size:11px">${a.desc} · ${realm(a.realm)}</div><small>${lv?'Nâng cấp: '+120*lv+' ngọc và '+lv+' linh thảo':'Thức tỉnh: 160 ngọc + 2 Cửu Diệp Liên'}</small><div class="ui-row"><button class="ui-btn-sm red" data-blood="${a.id}" ${active||(!lv&&p.realmIdx<a.realm)?'disabled':''}>${active?'Đang kích hoạt':lv?'Kích hoạt':'Thức tỉnh'}</button><button class="ui-btn-sm" data-blood-up="${a.id}" ${!lv||lv>=5||p.realmIdx<a.realm+lv?'disabled':''}>Nâng tầng</button></div></div>`}).join('')}`;
+ else if(tab==='blood')body.innerHTML+=bloodlinePanelHtml(p,d);
  else body.innerHTML+=`<div class="ui-card"><div class="ui-row"><b>Điểm Thiên Phú còn lại: ${talentPoints(p)}</b><button class="ui-btn-sm" data-reset-talent>Hoàn điểm · 80 Ngọc</button></div><small>Mỗi mốc cảnh giới cấp 2 điểm.</small></div>${TALENTS.map(t=>`<div class="ui-card ui-row"><div><b>${t.name}</b> · ${d.talents[t.id]}/${t.max}<div style="font-size:11px">${t.desc}</div></div><button class="ui-btn-sm red" data-talent="${t.id}" ${!talentPoints(p)||d.talents[t.id]>=t.max?'disabled':''}>+1</button></div>`).join('')}`;
- const bind=(selector,fn)=>body.querySelectorAll(selector).forEach(b=>b.onclick=()=>{const res=fn(b);world.onLootLog(res.msg);if(res.ok){saveProfile(p);onRefreshHud?.();}rerender();});
+ const bind=(selector,fn)=>body.querySelectorAll(selector).forEach(b=>b.onclick=()=>{const res=fn(b);world.onLootLog(res.msg);if(res.ok){if(b.dataset.blood||b.dataset.bloodUp)triggerBloodlineVfx(world,b.dataset.blood||b.dataset.bloodUp);saveProfile(p);onRefreshHud?.();}rerender();});
  bind('[data-pet]',b=>selectPet(p,b.dataset.pet));bind('[data-blood]',b=>awakenBlood(p,b.dataset.blood));bind('[data-blood-up]',b=>levelBlood(p,b.dataset.bloodUp));bind('[data-talent]',b=>levelTalent(p,b.dataset.talent));bind('[data-reset-talent]',()=>resetTalents(p));
 }

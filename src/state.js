@@ -1,3 +1,7 @@
+import {releaseRules} from './releaseRuntime.js';
+import {baoCollection} from './baoCac.js';
+import {powerCurveFor,curveCombat,steadyCombatPower} from './powerCurve.js';
+import {realmForProfile,offlineXpPerHour} from './realmProgression.js';
 import {normalizeWeaponPity} from './weaponLoot.js';
 import {equipmentRules,equipmentEnhanceRules,SLOT_NAMES,balancedEnhance,rarityCap,RARITY_REALMS} from './equipmentSystem.js';
 import {rollGearAffixes} from './gearStats.js';
@@ -320,6 +324,7 @@ export function createDefaultProfile(custom = {}) {
     xp: 0,
     jade: 45,
     nguyenBao: 150,
+    baoCac: baoCollection(null),
     kills: 0,
     beastKills: {},
     chronicle: createChronicleState(),
@@ -407,6 +412,7 @@ export function loadProfile() {
 export function normalizeLoadedProfile(p) {
   try {
     if (!p || typeof p !== "object") return null;
+    p.baoCac=baoCollection(p);
     p.items ??= {};
     if (!p.mounts) p.mounts = { unlocked: [], equipped: null, mounted: true, levels: {} };
     if (!p.wings) p.wings = { unlocked: [], equipped: null, levels: {} };
@@ -504,8 +510,8 @@ export function loadAccountLocalProfile(uid) {
 }
 
 export function saveProfile(profile) {
-  if (profile?._studioSandbox === true) return;
-  if(profile?._guestLocal===true){saveGuestProfile(profile);return;}
+  if (profile?._studioSandbox === true) return false;
+  if(profile?._guestLocal===true)return saveGuestProfile(profile);
   try {
     profile.lastSeenAt = Date.now();
     const owner = !isAdminPanelAllowed() ? (profile.cloudOwnerUid || null) : null;
@@ -521,13 +527,16 @@ export function saveProfile(profile) {
       roster.slots[idx] = profile;
       writeRosterRaw(roster, owner);
     }
+    return true;
   } catch {
-    // Ignore storage quota errors
+    // Callers that grant rewards can detect storage failure.
+    return false;
   }
 }
 
 export function computeStats(profile) {
-  const realm = REALMS[profile.realmIdx] || REALMS[0];
+  const realm = realmForProfile(profile);
+  const curve=powerCurveFor(profile);
   const weapon = WEAPONS[profile.weaponId] || WEAPONS.sword;
   const mast = profile.mastery[profile.weaponId] || { level: 1, hits: 0 };
 
@@ -732,9 +741,15 @@ export function computeStats(profile) {
   if(lineage.mp)maxMp=Math.round(maxMp*(1+lineage.mp));
   if(lineage.def)def=Math.round(def*(1+lineage.def));
   const finalCrit = Math.min(isAdminPanelAllowed() ? 100 : 80, cappedCrit + (setBonus.critAdd || 0) + (lineage.crit||0));
-  const finalSkillDmgMult = skillDmgMult + (setBonus.skillDmgAdd || 0) + (lineage.skill||0);
+  let finalSkillDmgMult = skillDmgMult + (setBonus.skillDmgAdd || 0) + (lineage.skill||0);
 
-  const baseCP = (atk * 8) + (maxHp * 0.9) + (def * 6) + (maxMp * 1.2);
+  // The optional Studio curve compresses stacked effective stats only at the final calculation layer.
+  if(curve)({maxHp,maxMp,atk,def,hpRegen,skillDmgMult:finalSkillDmgMult}=curveCombat(curve,{maxHp,maxMp,atk,def,hpRegen,skillDmgMult:finalSkillDmgMult},STAT_SCALE));
+  // CP is derived, not a damage multiplier; retain the historical scale for legacy saves.
+  const balance=profile._studioSandbox?profile._weaponBalance:releaseRules(profile)?.weaponBalance;const basicRating=balance?.enabled?(balance.weapons[weapon.id]?.basic||1):1;
+  const cadenceRating=Math.max(.8,Math.min(1.2,Math.sqrt(.42/weapon.atkCd*basicRating)));
+  const defenseRating=Math.min(1.25,1/Math.sqrt(clampedDmgTakenMult));
+  const baseCP = (atk * 8 * cadenceRating) + (maxHp * 0.9 * defenseRating) + (def * 6) + (maxMp * 1.2);
   const pctCP =
     atk * (
       finalCrit * 0.03
@@ -751,7 +766,7 @@ export function computeStats(profile) {
     + hpRegen * 3
     + moveSpd * 1.5;
 
-  const cp = Math.round((baseCP + pctCP) * realmMult);
+  const cp = curve?steadyCombatPower({atk,maxHp,maxMp,def,hpRegen,moveSpd,cadenceRating,crit:finalCrit,critMult:1.65+cappedCritDmg/100,armorPen:cappedArmorPen,skillDmgMult:finalSkillDmgMult,cdMult:clampedCdMult,dmgTakenMult:clampedDmgTakenMult,dodge:cappedDodge,lifesteal:cappedLifesteal}):Math.round((baseCP + pctCP) * realmMult);
 
   return {
     maxHp,
@@ -772,7 +787,7 @@ export function computeStats(profile) {
     lifesteal: cappedLifesteal,
     hpRegenMult,
     chillOnHit,
-    realmMult,
+    realmMult:curve?1:realmMult,
     cp,
     realm,
     weapon,
@@ -981,7 +996,7 @@ export function calcGearCompare(profile, candidate) {
     ...profile,
     equipment: { ...profile.equipment, [targetSlot]: candidate }
   };
-  for(const key of ['_studioSandbox','_equipmentRules','_elementRules','_weaponBalance','_skillProgression'])if(key in profile)simProfile[key]=profile[key];
+  for(const key of ['_studioSandbox','_equipmentRules','_elementRules','_weaponBalance','_skillProgression','_realmProgression','_powerCurve'])if(key in profile)simProfile[key]=profile[key];
   const nextSt = computeStats(simProfile);
   const curItem = profile.equipment[targetSlot];
   const curStats = (curItem && curItem.stats) || {};
@@ -1145,7 +1160,7 @@ export function captureOfflineCultivation(profile, now = Date.now()) {
 
 export function getOfflineCultivationGain(profile) {
   const cappedSec = Math.min(8 * 3600, Math.max(0, Number(profile.offlinePendingSec) || 0));
-  const xp = Math.floor((cappedSec / 3600) * 1440);
+  const xp = Math.floor((cappedSec / 3600) * offlineXpPerHour(profile));
   return { minutes: Math.floor(cappedSec / 60), xp };
 }
 

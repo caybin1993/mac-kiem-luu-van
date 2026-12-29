@@ -4,7 +4,7 @@ import { formatNumber } from './progressionFeedback.js';
 import { getGearIconUrl, getWeaponArtUrl } from './itemArt.js';
 import { fetchWorldChatMessages, sendWorldChatMessage, addFriendDirect, invokeOnlineGame } from './firebaseService.js?v=20261229outfit1';
 import { saveProfile } from './state.js?v=20261227guest1';
-import { submitTicket } from './onlineFeatures.js?v=20261227b';
+import { submitTicket } from './onlineFeatures.js?v=20261229secure1';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fmtTime = (ts) => {
@@ -21,9 +21,13 @@ export function renderWorldChatModal({ world, bodyEl, titleEl }) {
   const renderMsgs = (list) => {
     const box = bodyEl.querySelector('#chat-msg-list');
     if (!box) return;
+    const blocked = new Set(Array.isArray(world.profile?.blockedPlayers) ? world.profile.blockedPlayers : []);
+    const visible = blocked.size
+      ? list.filter((m) => !blocked.has(m.uid) && !blocked.has(m.name))
+      : list;
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-    box.innerHTML = list.length
-      ? list.map((m) => `
+    box.innerHTML = visible.length
+      ? visible.map((m) => `
           <div class="chat-msg-row ${m.name === world.profile.name ? 'is-me' : ''}">
             <div class="chat-msg-meta">
               <b>${esc(m.name)}</b>
@@ -271,7 +275,7 @@ export function openPlayerContextMenu({ world, target, clientX, clientY } = {}) 
   });
 }
 
-export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
+export function renderPartyHud({ el, world, state, onOpenParty, onOpenPartyChat, onAction }) {
   if (!el || !world) return;
   const party = state?.party || null;
   const meUid = state?.me?.uid || '';
@@ -294,15 +298,11 @@ export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
   const collapsed = Boolean(world._partyHudCollapsed);
 
   if (!party && !hasInvites) {
-    el.innerHTML = `
-      <button type="button" class="party-hud-pill" data-phud="open" title="Mở Tổ Đội (Tiên Hội)">
-        <span class="party-hud-ico">🛡</span>
-        <span>Tổ Đội <b>0/4</b></span>
-      </button>
-    `;
-    el.querySelector('[data-phud="open"]')?.addEventListener('click', () => onOpenParty?.());
+    el.innerHTML = '';
+    el.classList.add('hidden');
     return;
   }
+  el.classList.remove('hidden');
 
   el.innerHTML = `
     <div class="party-hud-card ${collapsed ? 'is-collapsed' : ''}">
@@ -324,8 +324,9 @@ export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
             `).join('')}
           </div>
           <div class="party-hud-foot">
+            <button type="button" class="party-hud-mini-btn" data-phud="chat" title="Mở kênh Chat Đội">💬 Đội</button>
             <button type="button" class="party-hud-mini-btn" data-phud="open">Quản lý</button>
-            <button type="button" class="party-hud-mini-btn is-red" data-phud="leave">Rời đội</button>
+            <button type="button" class="party-hud-mini-btn is-red" data-phud="leave">Rời</button>
           </div>
         ` : ''}
         ${incomingInvites.slice(0, 2).map((inv) => `
@@ -342,9 +343,10 @@ export function renderPartyHud({ el, world, state, onOpenParty, onAction }) {
   `;
 
   el.querySelectorAll('[data-phud="open"]').forEach((b) => b.addEventListener('click', () => onOpenParty?.()));
+  el.querySelector('[data-phud="chat"]')?.addEventListener('click', () => onOpenPartyChat?.());
   el.querySelector('[data-phud="toggle"]')?.addEventListener('click', () => {
     world._partyHudCollapsed = !world._partyHudCollapsed;
-    renderPartyHud({ el, world, state, onOpenParty, onAction });
+    renderPartyHud({ el, world, state, onOpenParty, onOpenPartyChat, onAction });
   });
   el.querySelector('[data-phud="leave"]')?.addEventListener('click', () => onAction?.('partyLeave', {}));
   el.querySelectorAll('[data-phud-accept]').forEach((b) => {

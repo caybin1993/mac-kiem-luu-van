@@ -30,7 +30,8 @@ for(const [id,q] of Object.entries(p.content.quests)){
  const {rewardXp,rewardGold,...rest}=q,{rewardXp:oldXp,rewardGold:oldGold,...prior}=old.content.quests[id];
  assert.deepEqual(rest,prior);assert(rewardXp>0&&rewardGold>0);
 }
-assert.deepEqual(proposeWorldBalance(p),p);
+const actualPreset=allMapIds(p).map(id=>getMap(p,id)).find(m=>m.balance)?.balance.preset||'standard';
+assert.deepEqual(proposeWorldBalance(p,actualPreset),p);
 const g=proposeWorldBalance(p,'gentle',0),h=proposeWorldBalance(p,'hard',0);
 const m=allMapIds(p).map(id=>getMap(p,id)).find(m=>m.realmTier===0&&m.balance);
 const mid=Object.keys(m.balance.monsters)[0];assert(getMap(g,m.id).balance.monsters[mid].hp<getMap(h,m.id).balance.monsters[mid].hp);

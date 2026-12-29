@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 const ctx=new Proxy({}, {get(o,k){return k==='measureText'?s=>({width:String(s).length*6}):k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):k in o?o[k]:()=>{};},set(o,k,v){o[k]=v;return true;}});
 const canvas=()=>({width:450,height:800,getContext:()=>ctx,toDataURL:()=> 'data:image/png;base64,',parentElement:{getBoundingClientRect:()=>({width:420,height:800})}});
 const storage=new Map();
-const env=vm.createContext({console,Math,Date,JSON,Number,Array,Map,Set,window:{devicePixelRatio:1},document:{createElement:()=>canvas()},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},Image:class {},setTimeout,clearTimeout});
+const env=vm.createContext({console,Math,Date,JSON,Number,Array,Map,Set,URL,window:{devicePixelRatio:1},document:{createElement:()=>canvas()},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},Image:class {},setTimeout,clearTimeout});
 const cache=new Map();
-function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file});cache.set(file,m);return m;}
-const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s)));await entry.evaluate();
+function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file,initializeImportMeta(meta){meta.url='file:///'+file.replace(/\\/g,'/');}});cache.set(file,m);return m;}
+const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s.split('?')[0])));await entry.evaluate();
 const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace;
 const model=ns('studioWorldModel'),data=ns('data'),state=ns('state');
 const p=model.emptyProject();for(const id of Object.keys(model.BASE))p.maps[id]=model.fromBase(id);
@@ -350,10 +350,10 @@ for(const id of region.REGION_MAP_IDS){
  const m=rp.maps[id],source=model.BASE[m.terrainSource],fakeImg={width:600,height:700};
  regionAssets.frontierMaps[m.terrainSource]=fakeImg;
  rw.loadZone(id,true);rw.render();
- assert.equal(rw.zone.id,id);assert.equal(rw.zoneBgArt,fakeImg);assert.equal(rw.zoneBgKey,id);
- const holder={};entry.namespace.GameWorld.prototype.buildObstacles.call(holder,source);
- assert.equal(rw.obstacles.length,holder.obstacles.length+m.colliders.length);
- assert.deepEqual(JSON.parse(JSON.stringify(rw.obstacles.slice(0,holder.obstacles.length))),JSON.parse(JSON.stringify(holder.obstacles)));
+ assert.equal(rw.zone.id,id);assert.equal(rw.zoneBgArt,'landscape');assert.equal(rw.zoneBgKey,id);
+ const designed=ns('seamlessTerrain').landscapeLayout(rw.zone,ns('data').ZONES);
+ assert.equal(rw.obstacles.length,designed.obstacles.length+m.colliders.length);
+ assert.deepEqual(JSON.parse(JSON.stringify(rw.obstacles.slice(0,designed.obstacles.length))),JSON.parse(JSON.stringify(designed.obstacles)));
  const walk=rw.terrainField('walk'),fly=rw.terrainField('fly');
  for(const c of m.colliders){assert(!walk.free(c));assert.equal(fly.free(c),c.flyPassable);}
  const route=new nav.Navigator(rw.zone,rw.obstacles,'walk',walk);
@@ -400,7 +400,7 @@ dw.studioCombat=dp.combat;dw.resize();
 for(const id of demon.DEMON_MAP_IDS){
  const m=dp.maps[id]||model.getMap(dp,id),srcKey=m.terrainSource||model.BASE[id]?.studio?.terrainSource,img={width:600,height:700};
  if(srcKey)regionAssets.frontierMaps[srcKey]=img;
- dw.loadZone(id,true);dw.render();if(srcKey)assert.equal(dw.zoneBgArt,img);
+ dw.loadZone(id,true);dw.render();if(srcKey)assert.equal(dw.zoneBgArt,'landscape');
  const walk=dw.terrainField('walk'),fly=dw.terrainField('fly'),naver=new nav.Navigator(dw.zone,dw.obstacles,'walk',walk);
  for(const a of [...m.portals,...m.spawnRules])assert(naver.plan(m.spawn,a).length,id+' '+a.editorId);
  for(const c of m.colliders){assert(!walk.free(c));assert.equal(fly.free(c),c.flyPassable);}

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {BOSS_ANIMATION_NAMES,BOSS_CLIPS,BOSS_CELL,bossAnimationFrame,bossAnimationSpec,drawBossSheet} from '../src/bossAnimationSheets.js';
+import {BOSS_SKILL_STYLES} from '../src/legacyBossSkills.js';
+import {ZONES} from '../src/data.js';
+import {emptyCombat,runtimeMonster,baseAnimEditId} from '../src/studioCombatModel.js';
+import {decode} from './build-boss-animation-sheets.mjs';
+const keys=Object.keys(BOSS_ANIMATION_NAMES);assert.equal(keys.length,10);assert.deepEqual(keys,Object.keys(BOSS_SKILL_STYLES));
+let bytes=0,unique=0;
+for(const key of keys){const spec=bossAnimationSpec(key),b=fs.readFileSync(new URL('../'+spec.asset,import.meta.url));bytes+=b.length;const {w,h,pixels}=decode(b);assert.equal(w,3*BOSS_CELL);assert.equal(h,6*BOSS_CELL);const hashes=new Set();for(let frame=0;frame<18;frame++){const cell=Buffer.alloc(BOSS_CELL*BOSS_CELL*4);let opaque=0,edge=0;for(let y=0;y<BOSS_CELL;y++)for(let x=0;x<BOSS_CELL;x++){const i=((Math.floor(frame/3)*BOSS_CELL+y)*w+(frame%3)*BOSS_CELL+x)*4,j=(y*BOSS_CELL+x)*4;pixels.copy(cell,j,i,i+4);if(cell[j+3]){opaque++;if(x===0||y===0||x===BOSS_CELL-1||y===BOSS_CELL-1)edge++;}}assert(opaque>180&&opaque<BOSS_CELL**2*.85,key+' frame '+frame+' empty/solid');assert.equal(edge,0,key+' frame '+frame+' has edge bleed');if(frame>=3)hashes.add(createHash('sha256').update(cell).digest('hex'));}assert.equal(hashes.size,15,key+' repeated action frames');unique+=hashes.size;for(const clip of Object.keys(BOSS_CLIPS))assert(spec.clips[clip].frames.every(i=>i>=0&&i<18));}
+const examples=[[{},'idle',0],[{moving:true,walkAnim:0},'move',3],[{attackAnim:.28},'attack',6],[{attackAnim:.01},'attack',8],[{cast:{left:1,total:1}},'cast',9],[{cast:{left:.1,total:1}},'cast',11],[{hitFlash:.16},'hurt',12],[{hitFlash:.01},'hurt',14],[{dead:true,deathAnim:.7},'death',15],[{dead:true,deathAnim:.01},'death',17]];
+for(const s of Object.values(ZONES).flatMap(z=>z.spawns||[]).filter(s=>keys.includes(s.customAssetKey))){const c=emptyCombat(),a=bossAnimationSpec(s.customAssetKey);a.id=baseAnimEditId(s.customAssetKey);a.clips.move.fps=10;c.animations[a.id]=a;const original=runtimeMonster({combat:emptyCombat()},s.catalogId),edited=runtimeMonster({combat:c},s.catalogId);assert.equal(edited.bossAnimationOverride.clips.move.fps,10);assert.equal(edited.studioMonster,original.studioMonster);const {bossAnimationOverride,...rest}=edited;assert.deepEqual(rest,original,'Studio animation edit changed combat data');}
+for(const [e,clip,index] of examples)assert.deepEqual([bossAnimationFrame(e).clip,bossAnimationFrame(e).index],[clip,index]);
+globalThis.Image=class {complete=true;naturalWidth=384;naturalHeight=768;};const calls=[];const ctx={save(){},restore(){},scale(...v){calls.push(v);},drawImage(...v){calls.push(v);},globalAlpha:1};assert(drawBossSheet(ctx,keys[0],{facing:-1,dead:true,deathAnim:.01},0,92));assert.deepEqual(calls[0],[-1,1]);assert.deepEqual(calls[1].slice(1,5),[256,640,128,128]);assert.equal(bossAnimationSpec('../invalid'),null);
+console.log(`PASS: ${keys.length} boss sheets, ${unique} unique action frames, ${Math.round(bytes/1024)} KiB, state selection and flipX`);

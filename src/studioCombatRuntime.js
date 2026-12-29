@@ -1,5 +1,6 @@
 import {animationFrame,frameRect,makeCast,castHits,makeSkill,timelineHits,castForHit} from './studioCombatModel.js';
 import {studioImage} from './studioWorldRender.js';
+import {bossAnimationFrame} from './bossAnimationSheets.js';
 import {computeStats} from './state.js';
 import {rulesFor,skillElement} from './elementSystem.js';
 import {petThreatTarget,damagePet} from './petCombat.js';
@@ -10,6 +11,7 @@ export function drawAnimation(ctx,a,clip,t,x,y,height,facing=1,layers=null){
  const w=height*sw/sh;layers?.before?.();ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x),Math.round(y));ctx.scale((a.facing==='left'?-1:1)*facing,1);ctx.drawImage(i,sx,sy,sw,sh,-w*a.anchorX,-height*a.anchorY,w,height);ctx.restore();layers?.after?.();return true;
 }
 export function drawStudioMonster(ctx,e){const a=e.studioMonster?.animation;if(!a)return false;const k=e.dead?'death':e.hitFlash>0?'hurt':e.cast?'cast':e.attackAnim>0?'attack':e.moving?'move':(e._studioAge||0)<a.clips.spawn.frames.length/a.clips.spawn.fps?'spawn':'idle';return drawAnimation(ctx,a,k,e.dead?Math.max(0,a.clips.death.frames.length/a.clips.death.fps-e.deathAnim):e._studioAnimTime||0,0,0,e.studioMonster.size,e.facing||1);}
+export function drawBossStudioOverride(ctx,e,time,height){const a=e.bossAnimationOverride;if(!a)return false;const {clip,progress}=bossAnimationFrame(e,time),c=a.clips[clip];if(!c?.frames.length)return false;return drawAnimation(ctx,a,clip,progress*c.frames.length/c.fps,0,0,height,e.facing||1);}
 export function drawStudioCast(ctx,c,impact=false,progress=0,animations=null,showArea=true){
  const s=c.skill;if(showArea){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.angle);ctx.beginPath();
  if(s.shape==='line')ctx.rect(c.form==='line'?-12:0,-s.width/2,s.length+(c.form==='line'?12:0),s.width);

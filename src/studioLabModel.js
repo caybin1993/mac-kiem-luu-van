@@ -1,3 +1,5 @@
+import {attachPowerCurve} from './powerCurve.js';
+import {attachRealmProgression} from './realmProgression.js';
 import {allMapIds,getMap,rollStudioLoot,lootMode,isLootRowEligible} from './studioWorldModel.js';
 import {combatMonsterCatalog,getCombat} from './studioCombatModel.js';
 import {getContent,contentRates,lootItems} from './studioContentModel.js';
@@ -68,7 +70,7 @@ export function buildLabProfile(p,params={},character={}){
  profile.mastery[cfg.weapon].hits=0;
  for(const k of Object.keys(profile.equipment))profile.equipment[k]=null;
  const gear=getContent(p).items[cfg.gearId];if(gear)profile.equipment[gear.slot]=studioGear(gear,'lab');
- profile.bag=[];profile.mounts={unlocked:["fox"],equipped:"fox",mounted:false,levels:{fox:1}};profile.autoPotion=false;for(const k of ["hp","mp"])if(profile.autoHeal?.[k])profile.autoHeal[k].enabled=false;Object.defineProperty(profile,'_studioSandbox',{value:true});
+ profile.bag=[];profile.mounts={unlocked:["fox"],equipped:"fox",mounted:false,levels:{fox:1}};profile.autoPotion=false;for(const k of ["hp","mp"])if(profile.autoHeal?.[k])profile.autoHeal[k].enabled=false;Object.defineProperty(profile,'_studioSandbox',{value:true});attachRealmProgression(profile,p.realmProgression);attachPowerCurve(profile,p.powerCurve);
  return profile;
 }
 export function labQuery(c){return new URLSearchParams({lab:'1',monster:c.monsterId,realm:String(c.realm),weapon:c.weapon,mastery:String(c.mastery),gear:c.gearId,skill:c.skillId,seconds:String(c.seconds),mode:c.mode}).toString();}

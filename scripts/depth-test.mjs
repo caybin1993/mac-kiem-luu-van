@@ -6,7 +6,7 @@ const ctx=new Proxy({}, {get(o,k){return k==='measureText'?s=>({width:String(s).
 const canvas=()=>({width:450,height:800,getContext:()=>ctx,toDataURL:()=> 'data:image/png;base64,',parentElement:{getBoundingClientRect:()=>({width:420,height:800})}});
 const storage=new Map(),env=vm.createContext({console,Math,Date,JSON,Number,Array,Map,Set,window:{devicePixelRatio:1},document:{createElement:()=>canvas()},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},Image:class {},setTimeout,clearTimeout});
 const cache=new Map();function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file});cache.set(file,m);return m;}
-const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s)));await entry.evaluate();
+const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s.split('?')[0])));await entry.evaluate();
 const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace,S=ns('state'),D=ns('cultivationDepth');
 const p=S.createDefaultProfile({name:'Depth test'});p.realmIdx=10;p.jade=20000;p.items.herb3=20;p.items.herb4=20;p.items.herb5=20;p.items.herb6=20;p.items.sand=20;
 p.lastSeenAt=Date.now()-3600000;S.captureOfflineCultivation(p);const offline=S.getOfflineCultivationGain(p);assert(offline.xp>=1439);S.saveProfile(p);assert.equal(S.getOfflineCultivationGain(p).xp,offline.xp);assert(S.claimOfflineCultivation(p).ok);assert.equal(S.getOfflineCultivationGain(p).xp,0);

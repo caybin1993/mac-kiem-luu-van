@@ -266,14 +266,14 @@ export function getUiIconUrl(kind) {
 }
 
 // In-world animated Pixel-Art Wing drawer using 64x64 PNG sprites
-export function drawWingsInWorld(ctx, wingId, walkPhase, isMoving, dirMode, wingLv = 1, action = {}) {
-  drawWingVisual(ctx,wingId,walkPhase,isMoving,dirMode,wingLv,action,gameAssets.wings?.[wingId]);
+export function drawWingsInWorld(ctx, wingId, walkPhase, isMoving, dirMode, wingLv = 1, action = {}, skin=null) {
+  drawWingVisual(ctx,wingId,walkPhase,isMoving,dirMode,wingLv,action,gameAssets.wings?.[wingId],skin);
 }
 
 export function getMountMetrics(mountId, dirMode, walkPhase, isMoving) {
   return flyMetrics(mountId,walkPhase);
 }
-export function drawMountInWorld(ctx,mountId,walkPhase,isMoving,dirMode,aimAngle,level=1){
+export function drawMountInWorld(ctx,mountId,walkPhase,isMoving,dirMode,aimAngle,level=1,skin=null){
   if(!mountId)return;
-  drawFlyingSword(ctx,mountId,walkPhase,isMoving,Number.isFinite(aimAngle)?aimAngle:dirMode==='left'?Math.PI:dirMode==='down'?Math.PI/2:0,level);
+  drawFlyingSword(ctx,mountId,walkPhase,isMoving,Number.isFinite(aimAngle)?aimAngle:dirMode==='left'?Math.PI:dirMode==='down'?Math.PI/2:0,level,skin);
 }

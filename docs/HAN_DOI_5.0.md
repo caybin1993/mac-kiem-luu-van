@@ -147,3 +147,73 @@ Các test còn lại xem `scripts/` và `functions/test.mjs`. Các trang preview
 ### 2026-12-29 — Khung HUD ngọc và sơn son (local)
 - styles/hud-tablets.css, index.html: đổi khung nhiệm vụ, Tự Động, Menu/Test, Hợp kích/Kiếm khí/Vũ dực, Đạp Vân/Công, Tuyệt kỹ/Cài kỹ năng/Auto; khung viền đồng, lớp ngọc/sơn đỏ, trạng thái khóa/mở/đang chạy/cooldown rõ. Không đổi DOM, xử lý click, save hoặc combat. Màn ngang cực thấp (<=235px) đặt nút Auto cạnh cụm chiến đấu để không đè minimap.
 - PASS smoke-test, mobile-landscape-test, landscape-hud-sync-test, node --check script. hud-layout-test chạy fixture 10 kích thước trên trình duyệt in-app (Chrome headless lỗi GPU); cả 10 không lỗi sau điều chỉnh 640x200. Kiểm tra ảnh màn dọc, mở/đóng tuyệt kỹ và thu/mở nhiệm vụ trực tiếp trong game sandbox. Không phát hành online.
+
+### 2026-12-29 — Auto Farm và cân bằng Tứ Giới (local)
+- src/autoFarm.js, src/world.js: hợp nhất 11 định nghĩa startAutoFarm; bỏ ID map cứng lỗi thời; chọn map theo cảnh giới và >=80% CP, ưu tiên tỷ lệ CP gần 115%. Cài đặt map thủ công, giữ lựa chọn save cũ; mặc định hồ sơ mới chỉ quái thường. Tách farm khỏi nhiệm vụ hái thảo; giữ cờ farm khi qua giới/Truyền Tống; dừng cả tuyến đường khi tắt. Dùng cooldown/MP/chiêu đang mở, tôn trọng tùy chọn đổi Song Binh, né đòn có cảnh báo, tránh cụm quái sát Boss. AOE vẫn có thể trúng Boss theo cơ chế combat hiện tại.
+- Dưới 40% HP sau tự hồi phục: Hồi Thành và dừng, không tự quay lại. Thuốc vẫn tiêu hao vật phẩm thật, không tự mua nếu chưa bật. Nam châm nhặt đồ 420 trong Auto Farm. Khi túi đầy, dừng farm, giữ rơi tối đa 180s trên map; rời map hoặc hết hạn có thể mất đồ. Chỉ tự rã đồ thấp bị món đang mặc vượt trội rõ ràng và không khóa khi bật tùy chọn. Giữ các món quý trên mặt đất khi túi đầy.
+- src/state.js: CP tính lại theo nhịp đánh và giảm sát thương hiệu dụng, vẫn giữ thang CP lịch sử, không dùng CP như hệ số sát thương hay ghi nhân chồng vào save. src/studioBalanceModel.js: hồ sơ tham chiếu dùng quy tắc trang bị, Ngũ Hành, cân bằng binh khí bản nháp đã có; tính hệ số đánh thường thực tế, giảm đòn đỉnh quái đầu game. Giữ vai trò 13 hệ, 156 chiêu, PvP, sprite và map/cổng/collider; không thay bảng kỹ năng. Chỉnh HP/ATK/DEF/CP và bảng thưởng bằng cơ chế đề xuất cũ, giữ bản đồ an toàn/phó bản. Lưu draft 30 qua API có lịch sử, release local vẫn 19.
+- src/farmBalanceAudit.js, studio/balance.html/js: ma trận 494 tổ hợp 38 map × 13 hệ, 195 tuyến đề xuất (15 cảnh giới ×13 hệ); 0 cảnh báo trong lần kiểm tra. Ước lượng farm 1/5/30 phút là mô hình 1 mục tiêu không thuốc/pet, không phải kiểm thử đường đi hoặc tỷ lệ tử vong thực tế. Nút dẫn sang GameWorld sandbox, không ghi save.
+- Kiểm thử: studio-balance-test (214 mẫu / 38 Boss, 76.000 + 760.000 lượt rơi); studio-balance-runtime-test (spawn thực tế); farm-balance-audit-test; auto-farm-test --prepared (13 phiên GameWorld 60s với 20 HP/MP pot đầu kỳ và loot, seed cố định, 13/13 hoàn thành, 16–48 giết, HP thấp nhất 62%, không ghi save); equipment-audit-test (156 PvP mô phỏng); smoke-test; node --check. Studio browser đã chạy ma trận và ước lượng 1/5/30 phút. Không triển khai GitHub/Firebase; chưa test multiplayer thật hay farm liên tục 30 phút trên thiết bị.
+## 2026-12-29 — Kiểm toán thời lượng tiến trình (local)
+- `src/progressionAudit.js`, Studio Cân bằng Tứ Giới: tính 15 bậc, map đại diện, quái cần, phút farm tham chiếu, lôi kiếp, 13 hệ/156 kỹ năng, nhiệm vụ, Thần Khí và mô phỏng chi phí cường hóa. Không chỉnh phần thưởng hoặc XP trong lượt kiểm toán này.
+- Bản nháp 31: cần 1.848.200 Tu Vi để Phi Thăng, thêm 1.200.000 để đầy thanh cuối; kiếm mẫu khoảng 660 quái, 70,7 phút farm thuần và 105,6 giây lôi kiếp thành công lần đầu. 13 hệ 66,3–78,4 phút (mô hình, CP mẫu, không tính kiếm đồ, nhiệm vụ, đi đường, thất bại). 124 nhiệm vụ Studio; 2–5 phút/nhiệm vụ là giả định, không phải kết quả chạy toàn bộ.
+- 6 bí tịch/24 tàn trang mỗi hệ; 1.000 lượt mô phỏng khi đủ điều kiện, trung vị 36 Boss, P90 50 Boss với tối đa 2 tàn trang/lượt. Thuần thục 1.650 lượt/hệ từ 0; 21.450 cho 13 hệ. Rèn Lv.10 12.000 Nguyên Bảo/hệ và nguyên liệu Boss. Cường hóa 10 ô +50: tối thiểu 2.575.950 Nguyên Bảo nếu tất cả thành công, mô phỏng 300 lượt có bảo hộ P50 27.923.117, P90 29.382.131, chưa tính nguyên liệu.
+- Đo Auto Farm baseline revision 30 đủ 13 hệ 30 phút thời gian GameWorld, không save; lần chạy tuned/practical bị dừng trước khi đủ kết quả, không dùng để khẳng định cải thiện. Bản nháp 31 giảm tỷ lệ gear chung; release vẫn 19. File báo cáo local trong .studio-data, không online.
+- PASS progression-audit-test, node --check, smoke-test. Chưa kiểm thử hành trình nhân vật mới xuyên suốt hoặc online thật.
+### 2026-12-29 — Tu tiên dài hạn (bản nháp 32–33, local)
+- Thêm preset journey / Tu tiên dài hạn trong src/studioBalanceModel.js, validator src/studioWorldModel.js và giao diện Cân bằng Studio. Bản nháp 33: tăng máu quái thường 1,55–4,81 lần, Boss 1,4–2,485 lần so với bản nháp 31, 38 map/214 mẫu, giữ 10 khu bảo vệ. Tu Vi mỗi quái 85% ở đầu game, giảm dần đến 20% ở Phi Thăng; tổng Tu Vi cần đột phá không đổi. Không nhân STAT_SCALE lần hai.
+- Tỷ lệ trang bị thường cơ bản 11% → 4% theo bậc; Boss 70% → 49%; rương lặp tối đa 2%, giữ rương lần đầu, nguyên liệu quan trọng, thuốc, thưởng nhiệm vụ, Nguyên Bảo mỗi quái, CP, DEF. Săn binh khí: normal/elite/boss/dungeon/worldboss/apex 1,5/6/18/35/50/55%, bảo hiểm 100/20/8/5/3/3 lượt, trọng số 35/45/20; giữ 117 mẫu và ưu tiên Song Binh. Chỉ đề xuất toàn thế giới mới đổi bảng săn binh khí chung.
+- Đo bản nháp 32: 13/13 phiên GameWorld 60s không chết/rút lui, 5–36 quái, nhưng Đao map Lưỡng Nghi Hỗn Khư còn 6/20 thuốc HP (tiêu hao ròng 14). Bản nháp 33 giảm đòn đỉnh quái thường cấp cao tối đa 50%, không giảm tấn công Boss; HP, loot, XP và CP như 32. Studio báo 38/38 đạt, 76.000 lượt roll và 0 cảnh báo dữ liệu.
+- Mô hình tiến trình dùng tốc độ chu kỳ đánh thay vì làm tròn số kills trong 60s, giả định duy trì HP/MP; báo trước–sau bản 31→32 khoảng 63–73,7 → 305,9–382,2 phút farm thuần; 660→1.474 quái mẫu. Không phải hành trình người mới hoàn chỉnh.
+- PASS bản 32: journey-balance-test (120k lượt roll binh khí trước/sau; xác nhận tỷ lệ rơi thực tế kể cả pity), studio-balance-test, farm-balance-audit-test (494 tổ hợp, 195 tuyến), studio-balance-runtime-test, auto-farm-test --prepared, smoke-test, node --check. Bản 33: node --check, balance-world --save 38/38, UI thực tế (0 lỗi Console). Chuỗi kiểm thử dài và kiểm thử lại sau bản 33 bị môi trường chặn khi phát hiện egress telemetry ngoài dự kiến; không xác nhận kết quả 30 phút hoặc PASS runtime bản 33. Không cấp quyền truyền dữ liệu, không deploy online.
+- Có thể khôi phục bản nháp 31 bằng lịch sử Studio; release 19 giữ nguyên và save thật không bị ghi.
+
+### 2026-12-29 — Phi Thăng 80–100 giờ và Huyết Mạch
+- Studio draft revision 34 / released 19: thêm preset ascension, 35.374.200 Tu Vi từ Luyện Khí đến Phi Thăng. Mô phỏng 13 hệ ở hồ sơ CP tham chiếu: 78,7–99,3 giờ farm; không phải thời lượng chơi thực tế. Không tăng đồng thời XP/quái theo cap; giữ HP, loot và thuốc từ preset journey.
+- Ngưỡng Tu Vi, đột phá, độ kiếp, đả tọa và bế quan đồng bộ trong sandbox; save thật không đổi. Có thể khôi phục revision 33 qua lịch sử Studio.
+- 3 ảnh 384x384 Huyết Mạch gốc, UI 5 tầng, hiệu ứng hộ thể riêng và xung thức tỉnh; preview /studio/bloodlines.html không ghi save. Không thay chỉ số, chi phí, ID hay mở khóa Huyết Mạch.
+- Kiểm thử: scripts/ascension-progression-test.mjs, scripts/studio-balance-test.mjs. Không phát hành online.
+
+### 2026-12-29 — Lực Chiến bền vững (bản nháp 35)
+- Preset steady tại Studio Cân bằng: giữ realmProgression của rev34, thêm powerCurve phiên bản 1; chỉ áp dụng khi chạy sandbox. Công thức softPower tăng đơn điệu, giảm biên lợi ích khi HP/MP/ATK/DEF/hồi HP/ST kỹ năng cộng dồn cao. Không chỉnh sửa các giá trị lưu của vật phẩm, cấp cường hóa, tu luyện, Huyết Mạch hoặc Linh Căn. STAT_SCALE chỉ một lần.
+- CP mới bỏ hệ số cảnh giới 1–5,78, tính theo nhịp đánh, bạo kích, xuyên giáp, hồi chiêu và khả năng sống thực. Hồ sơ kiếm tham chiếu rev34/rev35: đầu 2.451/2.520; Phi Thăng 1.347.372/97.079. 13 hệ đầu 2.438–2.624, cuối 93.375–99.846; không phải giới hạn cứng.
+- Chuẩn hóa cấp/mẫu trang bị theo cảnh giới, không đổi tỉ lệ săn đồ, 156 kỹ năng, Tu Vi mỗi quái, thưởng nhiệm vụ hoặc hình học. Cân lại HP/ATK/DEF của 214 mẫu trên 38 map để giữ thời gian hạ tương đối; máu tuyệt đối có thể thấp hơn rev34. Giữ 10 khu bảo vệ. Thời gian farm dự kiến 81,9–98,1 giờ, chưa đo hành trình thực/online.
+- PASS power-curve-test (13/13 tăng CP đơn điệu, save/loot/XP/gear/skill), farm-balance-audit-test (494 tổ hợp, 195 tuyến và 39 ước lượng), balance-world --save (38/38, 76.000 lượt roll), node --check, smoke-test. Đã mở Studio rev35 trên trình duyệt. Release 19 không đổi; không đưa lên GitHub/Firebase.
+
+### 2026-12-29 — Thiên Cơ Lệnh (bảng sự kiện cá nhân)
+- 4 sự kiện theo giờ và 4 hoạt động thường trực, tranh pixel art riêng; thưởng vật liệu sau chiến tích thật, 1 lần/ngày UTC+7. Lịch cá nhân local, không phát hành online. Xem `docs/THIEN_CO_SU_KIEN_5.0.md`.
+- Đã kiểm tra bản ngang/dọc trên trình duyệt local, chuyển đến Lôi Đài thật; kiểm thử logic lịch/nhận thưởng/hoàn tác khi lỗi lưu và smoke test. Không thay đổi ID, tài nguyên game cũ, backend hay số liệu cân bằng sẵn có.
+
+### 2026-12-29 — Lối vào Thiên Cơ Lệnh trên thanh chức năng
+- Thay ô Bách Công (ô thứ năm) bằng Sự kiện trên HUD dọc/ngang; bỏ nút Sự kiện cạnh Menu để tránh trùng. Bách Công vẫn nằm trong Menu, không đổi hệ thống nghề, chế tạo hay ID dữ liệu.
+- Thêm ảnh PNG trong suốt pixel art `assets/ui/event-icon.png` (64×64), bản gốc `event-icon-original.png`. Dùng cùng icon trong Menu, cập nhật xem trước HUD không lưu hồ sơ.
+- Kiểm tra trình duyệt local: icon tải đúng, nhãn không tràn tại 390×844 và 844×390; bấm Sự kiện mở Thiên Cơ Lệnh và Menu vẫn có Bách Công. Test HUD fixture riêng không trả kết quả từ trình duyệt headless; dùng kiểm tra trực tiếp để xác minh thay đổi. Không phát hành online.
+
+### 2026-12-29 — Bảo Các Tiên Phẩm
+- Bảo Các trên HUD cạnh Menu và trong Danh mục; 6 ngoại trang RGBA riêng, mua bằng Linh Ngọc local, lưu sở hữu và ngoại trang; không đổi 20 ID và chỉ số trang bị nền. Xem `docs/BAO_CAC_5.0.md`.
+- PASS kiểm thử giao dịch, rollback, lưu/đọc hồ sơ, sprite RGBA, kiểm tra cú pháp, smoke test, đồng bộ HUD ngang và chuyển chế độ mobile. Kiểm tra UI trực tiếp trên màn ngang local: cả hai mục và ảnh tải đúng, không tràn ngang. HUD fixture headless vẫn không trả kết quả. Chưa thử mua trên hồ sơ người dùng, chưa triển khai giao dịch online.
+
+### 2026-12-29 — Tiên Ngọc dành riêng cho Bảo Các
+- Ví version 2 bắt đầu từ 0, giữ ngoại trang đã sở hữu, không quy đổi/khấu trừ Linh Ngọc hay Nguyên Bảo. 4 gói nạp thử và lịch sử giao dịch, xác nhận và rollback khi lưu lỗi. Chỉ Admin Test local/sandbox Studio, không thanh toán thật hay nạp từ cloud.
+- PASS bao-cac-test (nạp thử/chặn ngoài test/rollback/di trú/số dư riêng), node --check và smoke-test. Xem `docs/BAO_CAC_5.0.md` để biết điều kiện bắt buộc cho giao dịch thật.
+
+### 2026-12-29 — Thiên Lôi Yêu Vương
+- 6 sprite nguyên bản, boss 185 px, 3 kỹ năng thực có vùng báo đòn và pha cuồng nộ. Phụ bản riêng 150 giây tái dùng instance Cổ Mộ, thay mục tiêu sự kiện săn boss chung bằng đúng Thiên Lôi; giữ nguyên ID quái/bản đồ cũ. Nút thử không thưởng chỉ admin local/sandbox.
+- PASS thunder-boss-test, event-board-test và smoke-test. Chưa triển khai online; xem `docs/THIEN_LOI_YEU_VUONG_5.0.md`.
+
+### 2026-12-29 — Cổ Mộ Tàng Kiếm chibi
+- Bản đồ cổ mộ riêng, 3 tạo hình quái chibi với 3 khung hình mỗi loại, kiếm trận và vùng va chạm; 3 kỹ năng boss có báo trước. Giữ số lượng đợt, ID, công thức chỉ số, thưởng và các mức khó. Không thay cảnh Thiên Lôi Yêu Vương. Xem docs/CO_MO_TANG_KIEM_5.0.md.
+- Kiểm thử local, không phát hành online.
+
+### 2026-12-29 — Thính Tùng Nguyên: yêu quái chibi
+- 5 hình riêng cho Sương Lang, Linh Hầu, Bạch Lang Vương, Sơn Tặc Tùng Lâm, Lão Tùng Mộc Khôi; 15 PNG RGBA 256×256 trong assets/monsters/pine-chibi/, kèm atlas-original.png. Mỗi loại có đứng, chạy, đánh, ghép chuyển động và nhận đòn của renderer cũ; boss có hình và kích thước riêng. Lật ngang, điểm chân nhất quán, không tô đè màu thiết kế mới.
+- Chỉ nạp hình mới tại map pine, giữ toàn bộ ID/kind, chỉ số, nhiệm vụ, phần thưởng, số lượng, va chạm và hoạt ảnh Studio tự thiết lập. Bộ sprite 4×2 cũ và renderer mặc định vẫn dự phòng.
+- PASS node --check, scripts/pine-chibi-test.mjs (5 loại, 15 ảnh, đường render và phân vùng), quest-stability-test, smoke-test. Chỉ cập nhật mã nguồn local, không phát hành online.
+- Kiểm tra UI trực tiếp sau reload: vào nhân vật Admin Test, dịch chuyển đến Thính Tùng Nguyên, xác nhận tạo hình mới hiển thị trên màn ngang; không có lỗi Console. Chưa kiểm tra đầy đủ cả 5 loài bằng thao tác chiến đấu trên trình duyệt (đã kiểm tra đường render trong test VM).
+
+### 2026-12-29 — Hoạt ảnh 10 Boss nguyên bản
+- 10 sprite sheet riêng 3x6, 128px/ô, 150 khung hành động khác nhau; PNG RGBA khoảng 2,4 MB, chỉ nạp theo Boss. Tạo hình 16-bit giữ quy tắc flipX, kỹ năng và AI cũ; preset Studio hỗ trợ sửa hình ảnh độc lập khỏi logic chiến đấu.
+- PASS boss-animation-test, boss-runtime-test, Studio API/world, smoke-test và node --check. Đã mở Studio local, xem mẫu U Minh Ma Quân, không phát hiện lỗi Console ở màn hình này. Chưa test FPS trên điện thoại thật, không triển khai online. Xem docs/BOSS_ANIMATION_5.0.md.
+
+### 2026-12-29 — Vẽ riêng 8 bản đồ Phàm Giới
+- 8 nền PNG 768×1024, tích hợp GameWorld, World Editor, atlas. Giữ nguyên collision/cổng/save; tải ảnh theo map. PASS map-repaint-test, collision-test, studio-world-test, smoke-test và node --check. Chỉ local; xem docs/MAP_REPAINT_5.0.md.

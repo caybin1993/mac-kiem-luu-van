@@ -1,3 +1,4 @@
+import {releaseRules} from './releaseRuntime.js';
 import {WEAPONS} from './data.js';
 import {STAT_SCALE} from './gearStats.js';
 import {FIVE,OVERCOMES,rootDefenseElements,rulesFor,weaponElement} from './elementSystem.js';
@@ -23,7 +24,7 @@ export function validateWeaponBalance(b){
  if(!object(b.pvp)||typeof b.pvp.enabled!=='boolean'||[['damage',.2,1],['skill',.5,1],['heal',.2,1],['control',.2,1],['advantage',0,.1],['weakness',0,.08],['maxHit',.08,.35],['castGap',.3,2]].some(([k,l,h])=>!finite(b.pvp[k],l,h)))errors.push('Giới hạn PvP không hợp lệ.');
  return errors;
 }
-export function balanceFor(p){return p?._studioSandbox&&p._weaponBalance?.enabled?p._weaponBalance:null;}
+export function balanceFor(p){const b=p?._studioSandbox?p._weaponBalance:releaseRules(p)?.weaponBalance;return b?.enabled?b:null;}
 export function basicFactor(p,wid){return balanceFor(p)?.weapons[wid]?.basic||1;}
 export function pvpRules(p,arena,wid=p?.weaponId){const b=balanceFor(p);return arena&&b?.pvp.enabled?{...b.pvp,damage:b.pvp.damage*(b.weapons[wid]?.pvpPower||1)}:null;}
 export function balancedSkill(p,s,arena=false){

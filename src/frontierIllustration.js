@@ -217,6 +217,20 @@ function terrainLandmarks(g,z,t,r){
  }
 }
 const terrainCache=new Map();
+// Shared original pixel-art landmark brushes. Scale/position are determined by the map designer.
+export function drawTerrainLandmark(g,kind,x,y,s,t,r){
+ if(kind==='flower')flowerTree(g,x,y,s,t,r);
+ else if(kind==='bamboo')bamboo(g,x,y,s,t,r);
+ else if(kind==='crystal')crystal(g,x,y,s,t,r);
+ else if(kind==='mushroom')mushroom(g,x,y,s,t,r);
+ else if(kind==='pillar')pillar(g,x,y,s,t,r);
+ else if(kind==='mesa')desertMesa(g,x,y,s,t,r);
+ else if(kind==='roof')miniRoof(g,x,y,s,t);
+ else if(kind==='pine'){
+  ell(g,x+2*s,y,18*s,5*s,t.dark+'99');rect(g,x-3*s,y-24*s,6*s,24*s,'#584138');
+  for(let q=0;q<4;q++){let yy=y-(12+q*11)*s,w=(21-q*3.3)*s;poly(g,[[x-w,yy],[x-w*.6,yy-9*s],[x,yy-24*s],[x+w*.6,yy-9*s],[x+w,yy]],t.dark);poly(g,[[x-w*.83,yy-2*s],[x,yy-22*s],[x+w*.68,yy-3*s],[x,yy-8*s]],q%2?t.light:mix(t.light,t.base,.5));rect(g,x-w*.45,yy-6*s,w*.45,1.4*s,t.high);}
+ }else rock(g,x,y,s,t,r,true);
+}
 export function drawNewFrontierMap(z,preview=false){
  const toBg=low=>{const sc=Math.min(1,2048/Math.max(z.w,z.h));const bg=document.createElement('canvas');bg.width=Math.max(1,Math.round(z.w*sc));bg.height=Math.max(1,Math.round(z.h*sc));const c=bg.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(low,0,0,bg.width,bg.height);return bg;};
  if(terrainCache.has(z.id)){const low=terrainCache.get(z.id);return preview?low:toBg(low);}

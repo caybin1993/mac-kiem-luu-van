@@ -2,6 +2,7 @@
 // First adopted by Vụ Trà Bình (`tea`), ready for any future hunting map.
 
 const _imgCache = new Map();
+export function primeTiledBiomeImage(src,img){if(img)_imgCache.set(src,img);}
 const _patternCache = new WeakMap();
 
 function seededRng(seed) {

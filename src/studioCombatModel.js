@@ -61,6 +61,8 @@ export function runtimeMonster(project,id){
  const c=getCombat(project),m=c.monsters?.[id]||c.monsters?.[baseMonsterEditId(id)];
  if(!m){
   const s=templates.get(id);if(!s)return undefined;
+  const bossAnim=s.boss&&s.customAssetKey&&c.animations?.[baseAnimEditId(s.customAssetKey)];
+  if(bossAnim)return {...s,bossAnimationOverride:clone(bossAnim)};
   const anim=c.animations?.[baseAnimEditId(s.kind)];
   if(!anim)return s;
   return {...s,studioMonster:{...makeMonster('studio_anim_wrap',id),name:s.name,spriteKind:s.kind,animation:clone(anim),skills:[],phase2Skills:[]}};
@@ -68,7 +70,7 @@ export function runtimeMonster(project,id){
  const s=templates.get(m.sourceId);if(!s)return null;
  const isDirect=Boolean(c.monsters?.[id]);
  const keepId=isDirect?m.id:id;
- const anim=c.animations?.[m.animationId]||c.animations?.[baseAnimEditId(s.kind)]||null;
+ const anim=c.animations?.[m.animationId]||(s.customAssetKey&&c.animations?.[baseAnimEditId(s.customAssetKey)])||c.animations?.[baseAnimEditId(s.kind)]||null;
  return {kind:isDirect?m.id:s.kind,catalogId:keepId,spriteKey:s.kind,name:m.name,lv:m.level,hp:m.hp,atk:m.atk,def:m.def,xp:m.xp,jade:m.jade,count:1,boss:m.role==='boss',catalogRole:m.role,role:m.role,scaleWithStatScale:false,studioMonster:{...clone(m),spriteKind:s.kind,animation:anim?clone(anim):null,skills:m.skillIds.map(k=>c.skills[k]).filter(Boolean),phase2Skills:m.phase2SkillIds.map(k=>c.skills[k]).filter(Boolean)}};
 }
 const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;

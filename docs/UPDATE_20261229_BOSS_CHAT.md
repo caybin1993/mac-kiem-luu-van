@@ -1,0 +1,7 @@
+# Bản sửa 29/12 – Chat an toàn, phó bản và yêu quái
+- Chat: dữ liệu từ kênh cũ không còn được đọc bởi người chơi thường; kênh thế giới mới world_chat_v3; tổ đội và tông môn đọc theo thành viên hiện tại; mật đàm ghi 2 hộp thư theo UID, không dùng tên để cấp quyền; kênh lân cận kiểm tra bản đồ hiện tại từ presence (presence vẫn do client cập nhật). Không giả mạo thông báo hệ thống bằng client; thông báo join/leave thể hiện ở HUD. Cần thử Security Rules với Firebase Emulator và 2+ tài khoản trước khi phát hành, chưa triển khai.
+- Cổ Mộ: từ chối khi đang có thử thách, đấu trường hoặc đã bị hạ gục, không hồi HP/MP hay đổi trial khi bị từ chối.
+- 24 PNG riêng mới, 10 Boss, 14 quái thường. Kiểm kê 100 spawn có customAssetKey: 25 ảnh riêng kể cả ảnh cũ, 75 mẫu dùng 14 chủng loại gốc và màu variant, ưu tiên sheet có sẵn tại map Pine và các map đã làm sprite. Studio xem ảnh thực qua catalog ID.
+- 10 Boss có hai mẫu chiêu luân phiên; phạm vi báo trước, sát thương theo power/atk cũ, không nhân sát thương vùng chồng, tăng số vùng khi cuồng nộ. Hoạt ảnh chạy/đánh/trúng đòn/chết dùng renderer hiện có, không phải sprite sheet nhiều frame mới.
+- Không sửa save, ID quái, bảng loot, CP hoặc STAT_SCALE, không triển khai GitHub/Firebase.
+- Test: scripts/monster-art-security-test.mjs, scripts/boss-runtime-test.mjs, scripts/chat-scope-test.mjs, scripts/tomb-dungeon-test.mjs, scripts/studio-world-test.mjs, smoke-test.

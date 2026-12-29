@@ -1,3 +1,5 @@
+import {validatePowerCurve} from './powerCurve.js';
+import {validRealmProgression} from './realmProgression.js';
 import {validateWeaponLoot} from './weaponLoot.js';
 import {validateEquipmentRules} from './equipmentSystem.js';
 // World Studio schema v1. Values are WORLD PIXELS; existing spawn stats are already scaled.
@@ -9,6 +11,8 @@ import {refreshChronicleCatalog} from './chronicle.js';
 import {validateElementRules} from './elementSystem.js';
 import {validateWeaponBalance} from './weaponBalance.js';
 import {validateSkillProgression} from './skillProgression.js';
+import {MAP_REPAINTS} from './mapRepaint.js';
+import {LANDSCAPES} from './seamlessTerrain.js';
 export const VERSION=1;
 export const copy=v=>JSON.parse(JSON.stringify(v));
 export const BASE=copy(ZONES);
@@ -104,7 +108,7 @@ export function fromBase(id){
   w:z.w,h:z.h,ground:z.ground,spawn:copy(z.spawn),background:null,collisionMode:'inherit',decorations:[],colliders:[],
   portals:withIds(z.portals,'portal'),npcs:withIds(z.npcs,'npc'),resources:withIds(z.props,'resource'),
   spawnRules:z.spawns.map((s,i)=>({editorId:'mob-'+i,monsterId:s.catalogId,count:s.boss?1:s.count,x:null,y:null,radius:90})),
-  weather:'auto',dayNight:'auto',description:z.ambience?.description||z.desc||'',drops:copy(z.drops||[])};
+  weather:'auto',dayNight:'auto',description:z.ambience?.description||z.desc||MAP_REPAINTS[id]?.desc||LANDSCAPES[id]?.[2]||'',drops:copy(z.drops||[])};
 }
 export function newMap(id,name,w=1600,h=1800){
  return {id,name,chapter:'Nhân Giới · Tân Cảnh',realmTier:0,recommendedCp:0,isSafeZone:true,w,h,ground:'#435a40',spawn:{x:Math.round(w/2),y:Math.round(h/2)},background:null,collisionMode:'replace',decorations:[],colliders:[],portals:[],npcs:[],resources:[],spawnRules:[],weather:'auto',dayNight:'auto',description:'',drops:[]};
@@ -172,6 +176,8 @@ export function upgradeLegacyDraftScale(project){
 export function validateProject(project,assetIds=null){
  const errors=[],warnings=[];const err=(id,t)=>errors.push(id+': '+t);const warn=(id,t)=>warnings.push(id+': '+t);
  if(!plain(project)||project.schemaVersion!==VERSION||!plain(project.maps)){return {errors:['Phiên bản cấu hình không hợp lệ.'],warnings};}
+ if(project.realmProgression!==undefined&&!validRealmProgression(project.realmProgression))errors.push('Ngưỡng Tu Vi không hợp lệ.');
+ if(project.powerCurve!==undefined&&!validatePowerCurve(project.powerCurve))errors.push('Cấu hình lực chiến không hợp lệ.');
  errors.push(...validateElementRules(project.elements));
  errors.push(...validateWeaponBalance(project.weaponBalance));
  errors.push(...validateSkillProgression(project.skillProgression,project));
@@ -237,7 +243,7 @@ export function validateProject(project,assetIds=null){
   let total=0; for(const s of z.spawnRules){const t=plain(s)&&runtimeMonster(project,s.monsterId);if(!t||!Number.isInteger(s.count)||!finite(s.count,1,220)||t.boss&&s.count!==1||!(s.x===null&&s.y===null||center(s,z))||!finite(s.radius,0,400)){fail('Điểm sinh quái có mẫu, số lượng hoặc vị trí sai.');continue;}total+=s.count;}
   if(total>500)fail('Tối đa 500 quái trên một bản đồ.');
   if(z.isSafeZone&&total>0)fail('Không được có quái trong vùng an toàn.');
-  if(z.balance!==undefined){const v=z.balance;if(z.isSafeZone||LOCKED_MAPS.has(id)||!plain(v)||v.version!==1||!["gentle","standard","hard"].includes(v.preset)||!plain(v.monsters))fail('Cấu hình cân bằng địa vực không hợp lệ.');else for(const [mid,o] of Object.entries(v.monsters)){if(!z.spawnRules.some(s=>s.monsterId===mid)||!plain(o)||Object.keys(o).some(k=>!['hp','atk','def','xp','jade'].includes(k))||!['hp','atk','def','xp','jade'].every(k=>Number.isInteger(o[k])&&finite(o[k],k==='hp'||k==='atk'?1:0,k==='hp'?1e12:k==='jade'?1e9:1e10)))fail('Chỉ số cân bằng quái sai: '+mid);}}
+  if(z.balance!==undefined){const v=z.balance;if(z.isSafeZone||LOCKED_MAPS.has(id)||!plain(v)||v.version!==1||!["gentle","standard","hard","journey","ascension","steady"].includes(v.preset)||!plain(v.monsters))fail('Cấu hình cân bằng địa vực không hợp lệ.');else for(const [mid,o] of Object.entries(v.monsters)){if(!z.spawnRules.some(s=>s.monsterId===mid)||!plain(o)||Object.keys(o).some(k=>!['hp','atk','def','xp','jade'].includes(k))||!['hp','atk','def','xp','jade'].every(k=>Number.isInteger(o[k])&&finite(o[k],k==='hp'||k==='atk'?1:0,k==='hp'?1e12:k==='jade'?1e9:1e10)))fail('Chỉ số cân bằng quái sai: '+mid);}}
   if(z.drops.some(d=>typeof d!=='string'))fail('ID bảng rơi không hợp lệ.');
   if(z.loot!==undefined){
    const l=z.loot;
