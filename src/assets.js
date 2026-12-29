@@ -3,12 +3,21 @@ import { PLAYER_ACTION_ATLASES, playerActionPack } from './playerActions.js';
 import { FRONTIER_IMAGE_MAPS, FRONTIER_IMAGE_BEASTS } from './frontierAssetManifest.js';
 // Asset Loader + Chroma-Key / Sprite Sheet Slicer for Gemini-generated Pixel Art
 
-function loadImage(src) {
+function loadImage(src, retries = 2) {
   return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Failed to load ${src}`));
-    img.src = src;
+    const attempt = (left) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        if (left > 0) {
+          setTimeout(() => attempt(left - 1), 350);
+        } else {
+          reject(new Error(`Failed to load ${src}`));
+        }
+      };
+      img.src = src;
+    };
+    attempt(retries);
   });
 }
 
@@ -542,7 +551,7 @@ export function loadStarterPreviewPack(id){
  if(previewPacks.has(char.id))return previewPacks.get(char.id);
  const pending=(async()=>{
   const atlas=PLAYER_ACTION_ATLASES.find(a=>a.ids.includes(char.id));
-  const [side,front,back,defeat,actions]=await Promise.all([loadImage('/'+char.side),loadImage('/'+char.front),char.back?loadImage('/'+char.back):null,loadImage('/assets/player_defeat_both_6x2.png'),loadImage('/'+atlas.file)]);
+  const [side,front,back,defeat,actions]=await Promise.all([loadImage(char.side),loadImage(char.front),char.back?loadImage(char.back):null,loadImage('assets/player_defeat_both_6x2.png'),loadImage(atlas.file)]);
   const pack=buildSidePack(side,front,char.gender==='male'?1:0,back,defeat);
   pack.actions=playerActionPack(actions,atlas.ids.indexOf(char.id),sliceGridCell);return pack;
  })().catch(e=>{previewPacks.delete(char.id);throw e;});

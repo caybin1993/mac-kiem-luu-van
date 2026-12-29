@@ -4,10 +4,10 @@ import {WORLD_REALMS,worldGroup,portalRoute} from './worldHierarchy.js';
 import {hierarchyDetail} from './worldHierarchyUI.js';
 import {formatNumber} from './progressionFeedback.js';
 export const REALM_ART={
- mortal:'/assets/realm-atlas/mortal.png',
- frontier:'/assets/realm-atlas/frontier.png',
- spirit:'/assets/realm-atlas/spirit.png',
- demon:'/assets/realm-atlas/demon.png'
+ mortal:'assets/realm-atlas/mortal.png',
+ frontier:'assets/realm-atlas/frontier.png',
+ spirit:'assets/realm-atlas/spirit.png',
+ demon:'assets/realm-atlas/demon.png'
 };
 export const REALM_PIN_LAYOUT={
  village:[13,48,'Làng Thê Hà'],tea:[13,10,'Vụ Trà'],frost:[39,8,'Hàn Nguyệt'],sakura:[64,14,'Lạc Anh'],echo:[86,9,'Hồi Thanh'],

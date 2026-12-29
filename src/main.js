@@ -1789,9 +1789,22 @@ const initialAssets=preloadGameAssets(updateLoadingProgress)
     syncHud();
     setTimeout(hideLoadingOverlay, 240);
   })
-  .catch(() => {
+  .catch((err) => {
+    console.error('[preloadGameAssets] failed, retrying once:', err);
     clearTimeout(_loadingFailsafe);
-    hideLoadingOverlay();
+    setTimeout(() => {
+      preloadGameAssets(updateLoadingProgress)
+        .then(() => {
+          updateLoadingProgress(100, 'Sẵn sàng bước vào tiên đồ!');
+          applyPixelIcons();
+          syncHud();
+          hideLoadingOverlay();
+        })
+        .catch((err2) => {
+          console.error('[preloadGameAssets] retry failed:', err2);
+          hideLoadingOverlay();
+        });
+    }, 1200);
   });
 
 if(isLocalStudioRun)initLocalStudioRun(initialAssets);
