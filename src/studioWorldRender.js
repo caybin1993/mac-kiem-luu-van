@@ -1,5 +1,6 @@
 // Shared renderer: the editor and actual sandbox GameWorld draw identical placements.
 import {withMapSway,signatureMotionKind,reducedMapMotion,drawDecorationGlint} from './mapMotion.js';
+import {drawGuildHQBackground} from './guildHeadquartersArt.js';
 const cache=new Map(),tinted=new Map();
 export function studioImage(id){
  if(!id||typeof Image==='undefined')return null;
@@ -30,6 +31,7 @@ export function drawStudioLayer(ctx,zone,layer,view=null){
  for(const d of zone.studio?.decorations||[])if(d.layer===layer&&(!view||d.x+d.width>view.x&&d.x-d.width<view.x+view.w&&d.y+d.height>view.y&&d.y-d.height<view.y+view.h))drawStudioDecoration(ctx,d);
 }
 export function drawStudioBackground(ctx,z){
+ if(z.studio?.blank&&drawGuildHQBackground(ctx,z))return true;
  if(!z.studio?.background&&!z.studio?.blank)return false;
  ctx.fillStyle=z.ground;ctx.fillRect(0,0,z.w,z.h);
  const i=studioImage(z.studio.background);if(i){ctx.imageSmoothingEnabled=false;ctx.drawImage(i,0,0,z.w,z.h);}

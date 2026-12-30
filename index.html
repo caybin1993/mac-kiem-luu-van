@@ -11,8 +11,7 @@
   <link rel="stylesheet" href="styles/arsenal-library.css?v=20261229skilldesc1" />
   <link rel="stylesheet" href="styles/studio-local-run.css" />
   <link rel="stylesheet" href="styles/world-hierarchy.css" />
-  <link rel="stylesheet" href="styles/realm-atlas.css?v=20261227nogate" />
-  <link rel="stylesheet" href="styles/pixel-frames.css?v=20261229bossbar1" />
+  <link rel="stylesheet" href="styles/realm-atlas.css?v=20261230artfix" />
   <link rel="stylesheet" href="styles/auth-parchment.css?v=20261227auth4" />
   <link rel="stylesheet" href="styles/auth-button-frames.css?v=20261227jade3" />
   <link rel="stylesheet" href="styles/auth-image-buttons.css?v=20261229loginform3" />
@@ -20,10 +19,10 @@
   <link rel="stylesheet" href="styles/hud-bottom-polish.css?v=20261227bottom2" />
   <link rel="stylesheet" href="styles/game-scrollbars.css?v=20261227scroll1" />
   <link rel="stylesheet" href="styles/ling-gen.css" />
-  <link rel="stylesheet" href="styles/mobile-landscape.css?v=20261228landscape1" />
+  <link rel="stylesheet" href="styles/mobile-landscape.css?v=20261230chat" />
   <link rel="stylesheet" href="styles/wardrobe-compact.css?v=20261228compact2" />
   <link rel="stylesheet" href="styles/gear-elements.css?v=20261229elem1" />
-  <link rel="stylesheet" href="styles/field-hud-compact.css?v=20261228utility2" />
+  <link rel="stylesheet" href="styles/field-hud-compact.css?v=20261230chat" />
   <link rel="stylesheet" href="styles/landscape-hud-compact.css?v=20261228wide3" />
   <link rel="stylesheet" href="styles/pet-art.css?v=20261228pets4" />
 <link rel="stylesheet" href="styles/bloodline.css?v=20261229" />
@@ -33,6 +32,11 @@
   <link rel="stylesheet" href="styles/hud-tablets.css?v=20261229tablet1" />
   <link rel="stylesheet" href="styles/event-board.css?v=20261229tomb1" />
   <link rel="stylesheet" href="styles/bao-cac.css?v=20261229bao2" />
+  <link rel="stylesheet" href="styles/feature-icons.css?v=20261230icons1" />
+  <link rel="stylesheet" href="styles/city-npcs.css?v=20261230npc1" />
+  <link rel="stylesheet" href="styles/modal-action-polish.css?v=20261230ui1" />
+  <link rel="stylesheet" href="styles/hud-chat.css?v=20261230panels" />
+  <link rel="stylesheet" href="styles/game-panels.css?v=20261230panels" />
 </head>
 <body>
   <div id="ambient-bg"></div>
@@ -253,7 +257,7 @@
           <!-- Right minimap with compact weather/day-night icon -->
           <div class="hud-top-right">
             <button id="btn-open-map" class="minimap-frame ornate-frame" title="Mở Đại Địa Đồ">
-              <span id="hud-weather-icon" class="minimap-weather-icon" title="Ban Ngày · Thanh Minh" aria-label="Thời tiết">☀️</span>
+              <span id="hud-weather-icon" class="minimap-weather-icon" title="Ban Ngày · Thanh Minh" aria-label="Thời tiết"><img class="feature-icon" src="assets/ui/feature-icons/sun.png" alt="" aria-hidden="true"></span>
               <canvas id="mini-canvas" width="112" height="112" data-shape="round"></canvas>
               <div id="hud-zone-badge" class="zone-strip">Làng Thê Hà</div>
             </button>
@@ -270,10 +274,10 @@
             </button>
           </div>
           <div class="hud-action-group">
-            <button id="btn-auto-hunt" type="button" class="auto-hunt-btn">Tự Động</button>
+            <button id="btn-auto-hunt" type="button" class="auto-hunt-btn"><img class="feature-icon" src="assets/ui/feature-icons/auto.png" alt="" aria-hidden="true"><span class="feature-auto-label">Tự Động</span></button>
             <button id="btn-breakthrough-ready" type="button" class="breakthrough-cta hidden"><img class="px-icon xs" data-px-icon="lightning" alt="" /> Độ Kiếp<i class="cta-dot" aria-hidden="true"></i></button>
-            <button id="btn-hud-chat" type="button" class="hud-settings-btn hud-chat-btn" title="Kênh Chat Thế Giới" aria-label="Chat">💬</button>
-            <button id="btn-bao-cac" type="button" class="hud-settings-btn bc-hud" aria-label="Bảo Các" title="Bảo Các"><img src="assets/bao-cac/bao-long-uyen.png" alt=""><span>Bảo Các</span></button>
+            <button id="btn-hud-chat" type="button" class="hud-settings-btn hud-chat-btn" title="Kênh Chat Thế Giới" aria-label="Chat"><img class="feature-icon" src="assets/ui/chat-icon.png" alt="" aria-hidden="true"></button>
+            <button id="btn-bao-cac" type="button" class="hud-settings-btn bc-hud" aria-label="Bảo Các" title="Bảo Các"><img src="assets/ui/feature-icons/treasure.png" alt=""><span>Bảo Các</span></button>
             <button id="btn-hud-menu" type="button" class="hud-settings-btn hud-menu-inline-btn" title="Mở Danh mục chức năng" aria-label="Menu Danh mục"><img class="px-icon xs" data-px-icon="scroll" alt="" /><span>Menu</span><i id="hud-menu-dot" class="hud-menu-dot hidden" aria-hidden="true"></i></button>
           </div>
         </div>
@@ -315,12 +319,12 @@
         <div class="bottom-action-strip">
           <div class="left-thumb-utils">
             <div class="online-quick-row" aria-label="Tính năng Online">
-              <button id="btn-hud-mail" class="oq-btn" title="Hòm Thư">✉<i id="hud-mail-dot" class="oq-dot hidden"></i></button>
-              <button id="btn-hud-welfare" class="oq-btn" title="Phúc Lợi">🎁<i id="hud-welfare-dot" class="oq-dot hidden"></i></button>
-              <button id="btn-hud-rank" class="oq-btn" title="Bảng Xếp Hạng">🏆</button>
-              <button id="btn-hud-boss" class="oq-btn is-boss hidden" title="Boss Thế Giới">🐉</button>
+              <button id="btn-hud-mail" class="oq-btn" title="Hòm Thư"><img class="feature-icon" src="assets/ui/feature-icons/mail.png" alt="" aria-hidden="true"><i id="hud-mail-dot" class="oq-dot hidden"></i></button>
+              <button id="btn-hud-welfare" class="oq-btn" title="Phúc Lợi"><img class="feature-icon" src="assets/ui/feature-icons/gift.png" alt="" aria-hidden="true"><i id="hud-welfare-dot" class="oq-dot hidden"></i></button>
+              <button id="btn-hud-rank" class="oq-btn" title="Bảng Xếp Hạng"><img class="feature-icon" src="assets/ui/feature-icons/rank.png" alt="" aria-hidden="true"></button>
+              <button id="btn-hud-boss" class="oq-btn is-boss hidden" title="Boss Thế Giới"><img class="feature-icon" src="assets/ui/feature-icons/dragon.png" alt="" aria-hidden="true"></button>
             </div>
-            <button id="btn-chat-fab" type="button" class="chat-fab-btn" title="Mở kênh trò chuyện" aria-label="Mở kênh trò chuyện" aria-expanded="false">
+            <button id="btn-chat-fab" type="button" class="chat-fab-btn" title="Mở kênh trò chuyện" aria-label="Mở kênh trò chuyện" aria-controls="mini-world-chat" aria-expanded="false">
               <img src="assets/ui/chat-icon.png?v=20261227a" alt="" class="chat-fab-img" />
               <i id="hud-chat-dot" class="hud-notif-dot hidden" aria-label="Có tin nhắn mới"></i>
             </button>
@@ -335,7 +339,7 @@
               </div>
               <div class="mk-chat-body">
                 <div id="hud-chat-list" class="mk-chat-list" role="log" aria-live="polite"></div>
-                <button id="mini-chat-open" type="button" class="mk-chat-arrow is-up" title="Mở rộng / Thu nhỏ khung chat" aria-label="Mở rộng khung chat">«</button>
+                <button id="mini-chat-open" type="button" class="mk-chat-arrow is-up" title="Mở rộng / Thu nhỏ khung chat" aria-expanded="false" aria-controls="hud-chat-list" aria-label="Mở rộng khung chat">↑</button>
               </div>
               <div id="hud-chat-whisper-row" class="mk-chat-whisper hidden">
                 <input id="hud-chat-target" type="text" maxlength="24" placeholder="Tên người nhận..." aria-label="Tên người nhận mật đàm" />
@@ -369,13 +373,13 @@
           <!-- Right Thumb Combat Cluster -->
           <div class="combat-cluster">
             <div class="auto-farm-corner-row">
-              <button id="btn-auto-farm" type="button" class="auto-hunt-btn auto-farm-corner-btn" title="Auto Farm Quái">Auto</button>
+              <button id="btn-auto-farm" type="button" class="auto-hunt-btn auto-farm-corner-btn" title="Auto Farm Quái"><img class="feature-icon" src="assets/ui/feature-icons/auto.png" alt="" aria-hidden="true"><span class="feature-auto-label">Auto</span></button>
             </div>
             <div class="skill-arc-row legend-row" id="legend-row" hidden><button class="skill-btn ult-btn legend-btn legend-rank-1" data-skill="6"><span class="sk-icon" id="sk-icon-6"></span><span class="sk-key">7</span><div class="sk-cd-mask" id="sk-cd-6"></div><span class="skill-lock">◆</span><span class="legend-mark">天</span></button><button class="skill-btn ult-btn legend-btn legend-rank-2" data-skill="7"><span class="sk-icon" id="sk-icon-7"></span><span class="sk-key">8</span><div class="sk-cd-mask" id="sk-cd-7"></div><span class="skill-lock">◆</span><span class="legend-mark">聖</span></button><button class="skill-btn ult-btn legend-btn legend-rank-3" data-skill="8"><span class="sk-icon" id="sk-icon-8"></span><span class="sk-key">9</span><div class="sk-cd-mask" id="sk-cd-8"></div><span class="skill-lock">◆</span><span class="legend-mark">神</span></button><button class="skill-btn ult-btn legend-btn legend-rank-4" data-skill="9"><span class="sk-icon" id="sk-icon-9"></span><span class="sk-key">0</span><div class="sk-cd-mask" id="sk-cd-9"></div><span class="skill-lock">◆</span><span class="legend-mark">極</span></button></div>
             <div class="skill-arc-row advanced-row">
               <div class="legend-split-wrap">
-                <button id="btn-legend-toggle" class="legend-toggle" aria-expanded="false" title="Mở tuyệt kỹ Thiên Giai đến Vô Thượng">Tuyệt kỹ <span>▴</span></button>
-                <button id="btn-skill-edit" class="skill-edit-btn" title="Chỉnh kỹ năng (Phím K)" aria-label="Chỉnh kỹ năng">⚙<i id="skill-edit-dot" class="skill-edit-dot hidden" aria-hidden="true"></i></button>
+                <button id="btn-legend-toggle" class="legend-toggle" aria-expanded="false" title="Mở tuyệt kỹ Thiên Giai đến Vô Thượng"><img class="feature-icon" src="assets/ui/feature-icons/cultivation.png" alt="" aria-hidden="true"><b class="feature-legend-label">Tuyệt kỹ </b></button>
+                <button id="btn-skill-edit" class="skill-edit-btn" title="Chỉnh kỹ năng (Phím K)" aria-label="Chỉnh kỹ năng"><img class="feature-icon" src="assets/ui/feature-icons/settings.png" alt="" aria-hidden="true"><i id="skill-edit-dot" class="skill-edit-dot hidden" aria-hidden="true"></i></button>
               </div>
               <button class="skill-btn ult-btn advanced-btn" data-skill="4"><span class="sk-icon" id="sk-icon-4"></span><span class="sk-key">5</span><div class="sk-cd-mask" id="sk-cd-4"></div><span class="skill-lock">◆</span></button>
               <button class="skill-btn ult-btn advanced-btn" data-skill="5"><span class="sk-icon" id="sk-icon-5"></span><span class="sk-key">6</span><div class="sk-cd-mask" id="sk-cd-5"></div><span class="skill-lock">◆</span></button>
@@ -480,6 +484,9 @@
     </main>
   </div>
 
-  <script type="module" src="src/main.js?v=20261230sync1"></script>
+  <link rel="stylesheet" href="styles/interrealm.css">
+  <link rel="stylesheet" href="styles/pixel-frames.css?v=20261230skinslot">
+  <link rel="stylesheet" href="styles/palace.css?v=20261230allpanels">
+  <script type="module" src="src/main.js?v=20261230vtb4-local-difficulty-02"></script>
 </body>
 </html>

@@ -3,6 +3,9 @@ import { computeStats, saveProfile } from './state.js';
 import {totalQuestProgress} from './dailyProgress.js';
 import { formatNumber } from './progressionFeedback.js';
 import { VILLAGE_NPCS_META } from './arena.js';
+import {cityNpcIdentity} from './cityNpcArt.js';
+import {cityOrderBadge,hasReadyCityOrder} from './cityOrders.js';
+import {renderCityNpcOrders,bindCityOrders} from './cityOrdersUI.js';
 import { sound } from './audio.js';
 
 export const NPC_SIDE_QUESTS = {
@@ -413,6 +416,7 @@ export const CITY_NPC_SIDE_QUESTS = {
 };
 
 export function getCityQuestPack(zoneId = 'village') {
+  if(zoneId==='ma_mon_quan')return {zoneId,cityName:'Ma Môn Quan',npcs:{}};
   if (zoneId === 'village' || !CITY_NPC_SIDE_QUESTS[zoneId]) {
     return { zoneId: 'village', cityName: 'Làng Thê Hà', npcs: NPC_SIDE_QUESTS };
   }
@@ -421,7 +425,7 @@ export function getCityQuestPack(zoneId = 'village') {
 
 export function getActiveNpcSideQuest(profile, npcId, zoneId = 'village') {
   const pack = getCityQuestPack(zoneId);
-  const def = pack.npcs[npcId] || NPC_SIDE_QUESTS[npcId];
+  const def = pack.npcs[npcId];
   if (!def) return null;
   const store = ensureNpcSideQuests(profile);
   const idx = def.chain.findIndex((q) => !store.claimed[q.id]);
@@ -432,13 +436,16 @@ export function getActiveNpcSideQuest(profile, npcId, zoneId = 'village') {
 }
 
 export function getNpcBadge(profile, npcId, zoneId = 'village') {
+  const local=cityOrderBadge(profile,zoneId,npcId);
   const state = getActiveNpcSideQuest(profile, npcId, zoneId);
-  if (!state || state.doneAll) return '';
-  return state.ready ? '?' : '!';
+  if(local==='?'||state?.ready)return '?';
+  if (!state || state.doneAll) return local;
+  return local||'!';
 }
 
 export function hasClaimableSideQuest(profile) {
   if (!profile) return false;
+  if(hasReadyCityOrder(profile))return true;
   for (const npcId of Object.keys(NPC_SIDE_QUESTS)) {
     const s = getActiveNpcSideQuest(profile, npcId, 'village');
     if (s && !s.doneAll && s.ready) return true;
@@ -486,6 +493,7 @@ function rewardChips(q) {
 
 export function renderNpcSideQuestList(profile, zoneId = 'village') {
   const pack = getCityQuestPack(zoneId);
+  if(!Object.keys(pack.npcs).length)return '';
   const entries = Object.keys(pack.npcs)
     .map((npcId) => ({ npcId, s: getActiveNpcSideQuest(profile, npcId, pack.zoneId) }))
     .sort((a, b) => {
@@ -497,17 +505,18 @@ export function renderNpcSideQuestList(profile, zoneId = 'village') {
       <div class="sq-section-head">📜 Phụ Tuyến · ${entries.length} NPC ${pack.cityName}</div>
       <div class="side-quest-list">
         ${entries.map(({ npcId, s }) => {
-          const meta = VILLAGE_NPCS_META[npcId] || { roleColor: '#ffe3a0' };
+          const art=cityNpcIdentity(pack.zoneId,npcId);
+          const meta = art || VILLAGE_NPCS_META[npcId] || { roleColor: '#ffe3a0' };
           if (s.doneAll) {
             return `<div class="side-quest-card is-done">
-              <div class="sq-top"><b style="color:${meta.roleColor}">${s.def.role} ${s.def.npcName}</b><span class="sq-step">Hoàn tất ${s.total}/${s.total}</span></div>
-              <small>Đã hoàn thành toàn bộ chuỗi nhiệm vụ phụ của ${s.def.npcName}.</small>
+              <div class="sq-top"><b style="color:${meta.roleColor}">${art?"["+art.role+"]":s.def.role} ${art?.name||s.def.npcName}</b><span class="sq-step">Hoàn tất ${s.total}/${s.total}</span></div>
+              <small>Đã hoàn thành toàn bộ chuỗi nhiệm vụ phụ của ${art?.name||s.def.npcName}.</small>
             </div>`;
           }
           const pct = Math.max(0, Math.min(100, Math.round((s.progress / s.quest.goal) * 100)));
           return `<div class="side-quest-card ${s.ready ? 'is-ready' : ''}">
             <div class="sq-top">
-              <b style="color:${meta.roleColor}">${s.def.role} ${s.def.npcName}</b>
+              <b style="color:${meta.roleColor}">${art?"["+art.role+"]":s.def.role} ${art?.name||s.def.npcName}</b>
               <span class="sq-step">Bước ${s.index}/${s.total}</span>
             </div>
             <div class="sq-title">${s.quest.title} (${formatNumber(s.progress)}/${formatNumber(s.quest.goal)})</div>
@@ -527,9 +536,19 @@ export function renderNpcSideQuestList(profile, zoneId = 'village') {
 export function renderNpcDialogModal({ world, npcId, zoneId = 'village', bodyEl, titleEl, closeModal, onRefreshHud, openModalType }) {
   const p = world.profile;
   const pack = getCityQuestPack(zoneId);
-  const def = pack.npcs[npcId] || NPC_SIDE_QUESTS[npcId];
-  const meta = VILLAGE_NPCS_META[npcId] || { role: '', roleColor: '#ffe3a0', title: npcId, modal: 'cultivation' };
+  const art=cityNpcIdentity(zoneId,npcId);
+  const original=pack.npcs[npcId];
+  const def=original&&art?{...original,npcName:art.name,role:'['+art.role+']'}:original;
+  const meta = art || VILLAGE_NPCS_META[npcId] || { role: '', roleColor: '#ffe3a0', title: npcId, modal: 'cultivation' };
+  const refresh=()=>renderNpcDialogModal({world,npcId,zoneId,bodyEl,titleEl,closeModal,onRefreshHud,openModalType});
+  const localOrders=renderCityNpcOrders(p,zoneId,npcId);
   if (!def) {
+    if(art){
+      titleEl.textContent=art.name+' · '+pack.cityName;
+      bodyEl.innerHTML=`<div class="npc-dialog-card"><div class="npc-dialog-head city-npc-head"><img class="city-npc-portrait" src="${art.src}" alt=""><div><span class="npc-role-pill" style="color:${art.roleColor}">${art.role}</span><h3>${art.name}</h3></div></div><p class="npc-greeting">Chào đạo hữu! Ta phụ trách công việc tại ${pack.cityName}. Hãy nhận lệnh và trở về báo cáo khi hoàn thành.</p>${localOrders}<div class="npc-dialog-actions"><button id="city-npc-service" class="npc-service-btn">${npcId==='merchant'?'Mở hành trang':'Bảng nhiệm vụ'}</button></div></div>`;
+      bodyEl.querySelector('#city-npc-service').onclick=()=>openModalType(npcId==='merchant'?'bag':'quests');
+      bindCityOrders({world,bodyEl,closeModal,onRefreshHud,rerender:refresh,npcId});return;
+    }
     openModalType(meta.modal || 'cultivation');
     return;
   }
@@ -539,7 +558,8 @@ export function renderNpcDialogModal({ world, npcId, zoneId = 'village', bodyEl,
 
   bodyEl.innerHTML = `
     <div class="npc-dialog-card ${pack.zoneId === 'demonCity' ? 'is-demon' : ''}">
-      <div class="npc-dialog-head">
+      <div class="npc-dialog-head ${art?'city-npc-head':''}">
+        ${art?`<img class="city-npc-portrait" src="${art.src}" alt="">`:''}
         <span class="npc-role-pill" style="color:${meta.roleColor};border-color:${meta.roleColor}">${def.role}</span>
         <h3>${def.npcName}</h3>
       </div>
@@ -561,6 +581,7 @@ export function renderNpcDialogModal({ world, npcId, zoneId = 'village', bodyEl,
             </div>
           `}
       </div>
+      ${localOrders}
       <div class="npc-dialog-actions">
         <button type="button" class="npc-service-btn" id="npc-open-service">${def.serviceLabel}</button>
         ${npcId === 'swordmaster' ? `<button type="button" class="npc-service-btn is-gold" id="npc-open-arena">⚔️ Đấu Lôi Đài 1v1</button>` : ''}
@@ -580,4 +601,5 @@ export function renderNpcDialogModal({ world, npcId, zoneId = 'village', bodyEl,
   bodyEl.querySelector('#npc-open-arena')?.addEventListener('click', () => {
     openModalType('arena');
   });
+  bindCityOrders({world,bodyEl,closeModal,onRefreshHud,rerender:refresh,npcId});
 }

@@ -4,10 +4,10 @@ import {WORLD_REALMS,worldGroup,portalRoute} from './worldHierarchy.js';
 import {hierarchyDetail} from './worldHierarchyUI.js';
 import {formatNumber} from './progressionFeedback.js';
 export const REALM_ART={
- mortal:'assets/realm-atlas/mortal.png',
- frontier:'assets/realm-atlas/frontier.png',
- spirit:'assets/realm-atlas/spirit.png',
- demon:'assets/realm-atlas/demon.png'
+ mortal:'/assets/realm-atlas/mortal.png',
+ frontier:'/assets/realm-atlas/frontier.png',
+ spirit:'/assets/realm-atlas/spirit.png',
+ demon:'/assets/realm-atlas/demon.png'
 };
 export const REALM_PIN_LAYOUT={
  village:[13,48,'Làng Thê Hà'],tea:[13,10,'Vụ Trà'],frost:[39,8,'Hàn Nguyệt'],sakura:[64,14,'Lạc Anh'],echo:[86,9,'Hồi Thanh'],
@@ -58,8 +58,8 @@ export function realmAtlasMap(maps,realm,selected,current,visited=[],quest=null,
     <span class="realm-atlas-name">${esc(c.label)}</span>
   </button>`;
  }).join('');
- return `<div class="realm-art-frame"><i class="realm-frame-corner nw" aria-hidden="true"></i><i class="realm-frame-corner ne" aria-hidden="true"></i><i class="realm-frame-corner sw" aria-hidden="true"></i><i class="realm-frame-corner se" aria-hidden="true"></i><div class="realm-landscape realm-art-${realm}" style="--atlas-rows:${extraRows};--art-percent:${artPercent}%;--realm-art:url('${REALM_ART[realm]}')" aria-label="Bản đồ ${realmName(realm)}">
-   <div class="realm-landscape-art"></div>
+ return `<div class="realm-art-frame"><i class="realm-frame-corner nw" aria-hidden="true"></i><i class="realm-frame-corner ne" aria-hidden="true"></i><i class="realm-frame-corner sw" aria-hidden="true"></i><i class="realm-frame-corner se" aria-hidden="true"></i><div class="realm-landscape realm-art-${realm}" style="--atlas-rows:${extraRows};--art-percent:${artPercent}%" aria-label="Bản đồ ${realmName(realm)}">
+   ${REALM_ART[realm]?`<img class="realm-landscape-art" src="${REALM_ART[realm]}" alt="" aria-hidden="true" draggable="false">`:''}
    <svg class="realm-atlas-lines ${showRoutes?'':'routes-hidden'}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
    ${pins||'<div class="realm-no-maps">Chưa có bản đồ trong phiên bản này.</div>'}
  </div></div>`;

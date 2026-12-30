@@ -5,6 +5,7 @@ import { formatNumber } from './progressionFeedback.js';
 import { getWeaponArtUrl } from './itemArt.js';
 import { drawCharacterSprite } from './sprites.js';
 import { renderRealtimePvpPanel } from './arenaPvp.js';
+import {cityNpcIdentity,cityNpcImage} from './cityNpcArt.js';
 
 export const VILLAGE_SIZE = 1800;
 export const ARENA_W = 960;
@@ -304,8 +305,9 @@ function drawBespokeNpc(ctx, id, x, y, bob, time) {
   ctx.restore();
 }
 
-export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '') {
-  const meta = VILLAGE_NPCS_META[npc.id] || { role: '', roleColor: '#ffe3a0', title: npc.name };
+export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '', zoneId = 'village') {
+  const regional=cityNpcIdentity(zoneId,npc.id);
+  const meta = regional?{...regional,role:'['+regional.role+']',title:regional.name}:VILLAGE_NPCS_META[npc.id] || { role: '', roleColor: '#ffe3a0', title: npc.name };
   const x = Math.round(npc.x);
   const y = Math.round(npc.y);
   const bob = Math.sin(time * 2.6 + x * 0.03) * 1.8;
@@ -317,19 +319,20 @@ export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '
   ctx.ellipse(x, y + 18, 17, 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const cell = getVillageNpcCell(npc.id);
+  const cell = regional?cityNpcImage(zoneId,npc.id):getVillageNpcCell(npc.id);
   if (cell) {
     const drawH = 62;
-    const drawW = Math.round((cell.width / cell.height) * drawH);
+    const drawW = Math.round(((cell.naturalWidth||cell.width) / (cell.naturalHeight||cell.height)) * drawH);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cell, Math.round(x - drawW / 2), Math.round(y + 18 - drawH + bob), drawW, drawH);
   } else {
-    drawBespokeNpc(ctx, npc.id, x, y, bob, time);
+    if(regional)drawCharacterSprite(ctx,x,y,{hat:'topknot',robe:zoneId==='demonCity'||zoneId==='ma_mon_quan'?'crimson':'jade',weapon:'sword',showWeapon:false,dirMode:'down',facing:1,scale:1.8});
+    else drawBespokeNpc(ctx, npc.id, x, y, bob, time);
   }
 
   // Compact two-line ornate nameplate
   const roleTxt = meta.role || '';
-  const nameTxt = overrideTitle || npc.title || meta.title || npc.name;
+  const nameTxt = regional?.name || overrideTitle || npc.title || meta.title || npc.name;
   ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
   const rw = roleTxt ? ctx.measureText(roleTxt).width : 0;
   ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';

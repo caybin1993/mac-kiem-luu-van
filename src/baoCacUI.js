@@ -1,18 +1,22 @@
 import { BAO_ITEMS,BAO_PACKS,baoItem,baoArtUrl,baoCollection,baoBase,buyBao,equipBao,creditBaoTest,canBaoTest } from './baoCac.js';
 import { saveProfile } from './state.js';
+import { drawWardrobeAvatar } from './wardrobe.js';
 import { formatNumber } from './progressionFeedback.js?v=20261226p';
 
 const gem='<i class="bc-gem" aria-hidden="true"></i>';
 export function renderBaoCac({world,bodyEl,titleEl,onRefreshHud}){
   const p=world.profile;
-  let kind='sword',id=BAO_ITEMS[0].id,confirming=false,msg='',error=false,topup=false,packId=null;
+  let kind=world._baoOpenCharacter?'character':'sword',id=BAO_ITEMS.find(i=>i.kind===kind).id;
+  let confirming=false,msg='',error=false,topup=false,packId=null;
+  world._baoOpenCharacter=false;
   titleEl.textContent='Bảo Các · Tiên Phẩm';
   const currency=n=>formatNumber(Number.isFinite(n)?n:0);
   function render(){
     const item=baoItem(id),s=baoCollection(p),owned=s.owned.includes(id),active=s.equipped[kind]===id;
-    const base=baoBase(p,kind),online=!!p.cloudOwnerUid,test=canBaoTest(p),canBuy=test&&!online;
+    const character=kind==='character',base=character?null:baoBase(p,kind);
+    const online=!!p.cloudOwnerUid,test=canBaoTest(p),canBuy=test&&!online;
     bodyEl.innerHTML=`<section class="bc-shop">
-      <div class="bc-top"><div class="bc-tabs" role="tablist" aria-label="Loại tiên phẩm"><button role="tab" aria-selected="${!topup&&kind==='sword'}" data-bc-cat="sword">Phi Kiếm</button><button role="tab" aria-selected="${!topup&&kind==='wing'}" data-bc-cat="wing">Vũ Dực</button></div><div class="bc-wallet">${gem}<span><b>${currency(online?0:s.balance)}</b> Tiên Ngọc</span><button class="bc-topup-btn" data-bc-topup>${topup?'Về Các':'＋ Nạp'}</button></div></div>
+      <div class="bc-top"><div class="bc-tabs" role="tablist" aria-label="Loại tiên phẩm"><button role="tab" aria-selected="${!topup&&kind==='sword'}" data-bc-cat="sword">Phi Kiếm</button><button role="tab" aria-selected="${!topup&&kind==='wing'}" data-bc-cat="wing">Vũ Dực</button><button role="tab" aria-selected="${!topup&&character}" data-bc-cat="character">Ngoại trang</button></div><div class="bc-wallet">${gem}<span><b>${currency(online?0:s.balance)}</b> Tiên Ngọc</span><button class="bc-topup-btn" data-bc-topup>${topup?'Về Các':'＋ Nạp'}</button></div></div>
       ${topup?`<section class="bc-topup-panel">
         <div class="bc-topup-head"><div class="bc-gem-large">${gem}</div><div><h3>Nạp Tiên Ngọc</h3><p>Chỉ dùng Tiên Ngọc để mua tiên phẩm trong Bảo Các. Không quy đổi từ Linh Ngọc hoặc Nguyên Bảo.</p></div></div>
         <div class="bc-topup-note">${test?'CHẾ ĐỘ KIỂM THỬ LOCAL · Không thanh toán tiền thật.':'Cổng nạp chính thức chưa kết nối. Chưa thể thanh toán.'}</div>
@@ -23,15 +27,18 @@ export function renderBaoCac({world,bodyEl,titleEl,onRefreshHud}){
       </section>`:`<div class="bc-layout">
         <div class="bc-catalog" aria-label="Tiên phẩm">${BAO_ITEMS.filter(i=>i.kind===kind).map(i=>`<button class="bc-card ${i.id===id?'selected':''}" data-bc-item="${i.id}" aria-pressed="${i.id===id}" style="--bc-accent:${i.color}"><img src="${baoArtUrl(i.id)}" alt=""><span><b>${i.name}</b><small>${s.equipped[kind]===i.id?'Đang chọn':s.owned.includes(i.id)?'Đã sở hữu':gem+' '+currency(i.price)}</small></span></button>`).join('')}</div>
         <article class="bc-feature" style="--bc-accent:${item.color}">
-          <div class="bc-art"><div class="bc-moon"></div><img src="${baoArtUrl(id)}" alt="${item.name}"><span class="bc-element">${item.element}</span></div>
+          <div class="bc-art"><div class="bc-moon"></div>${character?`<canvas class="bc-character-preview" width="160" height="206" aria-label="Xem trước ${item.name} trên nhân vật"></canvas>`:`<img src="${baoArtUrl(id)}" alt="${item.name}">`}<span class="bc-element">${item.element}</span></div>
           <div class="bc-info"><div class="bc-kicker">Tiên phẩm · Ngoại trang</div><h3>${item.name}</h3><p>${item.desc}</p><div class="bc-rule">Giữ nguyên chỉ số và cấp của trang bị gốc.</div>
-          ${online?'<p class="bc-message">Giao dịch online chưa mở.</p>':owned?`<div class="bc-actions"><button data-bc-equip class="bc-buy">${active?'Về ngoại hình gốc':'Sử dụng ngoại trang'}</button></div>`:confirming?`<div class="bc-confirm">Mua với <b>${currency(item.price)} Tiên Ngọc</b>?</div><div class="bc-actions"><button data-bc-buy class="bc-buy">Xác nhận mua</button><button data-bc-cancel>Hủy</button></div>`:`<div class="bc-actions"><button class="bc-buy" data-bc-confirm ${!canBuy||s.balance<item.price?'disabled':''}>${gem} ${currency(item.price)} Tiên Ngọc · Mua</button></div>`}
+          ${online?'<p class="bc-message">Giao dịch online chưa mở.</p>':owned?`<div class="bc-actions">${character
+            ?'<button data-bc-wardrobe class="bc-buy">Đến ô Ngoại trang</button>'
+            :`<button data-bc-equip class="bc-buy">${active?'Về ngoại hình gốc':'Sử dụng ngoại trang'}</button>`}</div>`:confirming?`<div class="bc-confirm">Mua với <b>${currency(item.price)} Tiên Ngọc</b>?</div><div class="bc-actions"><button data-bc-buy class="bc-buy">Xác nhận mua</button><button data-bc-cancel>Hủy</button></div>`:`<div class="bc-actions"><button class="bc-buy" data-bc-confirm ${!canBuy||s.balance<item.price?'disabled':''}>${gem} ${currency(item.price)} Tiên Ngọc · Mua</button></div>`}
           ${!online&&!owned&&s.balance<item.price?`<div class="bc-base">Thiếu ${currency(item.price-s.balance)} Tiên Ngọc. <button data-bc-missing>Nạp Tiên Ngọc</button></div>`:!owned&&!canBuy?'<div class="bc-base">Giao dịch chính thức chưa mở.</div>':''}
-          ${!base?`<div class="bc-base">Cần trang bị ${kind==='sword'?'phi kiếm':'vũ dực'} gốc để hiện ngoại trang. <button data-bc-base>Đến Ngự Kiếm</button></div>`:kind==='sword'&&!p.mounts?.mounted?'<div class="bc-base">Ngoại trang sẽ hiện khi ngự kiếm.</div>':''}
+          ${character?'<div class="bc-base">Mặc vào ô Ngoại trang trong Trang bị.</div>':!base?`<div class="bc-base">Cần trang bị ${kind==='sword'?'phi kiếm':'vũ dực'} gốc để hiện ngoại trang. <button data-bc-base>Đến Ngự Kiếm</button></div>`:kind==='sword'&&!p.mounts?.mounted?'<div class="bc-base">Ngoại trang sẽ hiện khi ngự kiếm.</div>':''}
           ${msg?`<div role="status" class="bc-message ${error?'bad':''}">${msg}</div>`:''}</div>
         </article>
       </div>`}
     </section>`;
+    if(character)drawWardrobeAvatar(bodyEl.querySelector('.bc-character-preview'),p,id);
     bodyEl.querySelectorAll('[data-bc-cat]').forEach(b=>b.onclick=()=>{kind=b.dataset.bcCat;id=BAO_ITEMS.find(i=>i.kind===kind).id;topup=false;packId=null;confirming=false;msg='';render();});
     bodyEl.querySelectorAll('[data-bc-item]').forEach(b=>b.onclick=()=>{id=b.dataset.bcItem;confirming=false;msg='';render();});
     bodyEl.querySelectorAll('[data-bc-pack]').forEach(b=>b.onclick=()=>{packId=b.dataset.bcPack;msg='';render();});
@@ -47,6 +54,10 @@ export function renderBaoCac({world,bodyEl,titleEl,onRefreshHud}){
     on('[data-bc-buy]',()=>finish(buyBao(p,id,saveProfile)));
     on('[data-bc-equip]',()=>finish(equipBao(p,active?null:id,kind,saveProfile)));
     on('[data-bc-base]',()=>world.onOpenModal?.('mounts'));
+    on('[data-bc-wardrobe]',()=>{
+      world._bagOpenCharacter=true;
+      world.onOpenModal?.('bag');
+    });
   }
   render();
 }

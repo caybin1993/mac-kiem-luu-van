@@ -1,0 +1,22 @@
+.interrealm-panel *{box-sizing:border-box}
+.interrealm-panel{margin:auto;max-width:860px;padding:14px;background:#09151b;color:#e1ebe5;font:15px/1.55 system-ui}
+.interrealm-panel header,.interrealm-panel article,.interrealm-panel section{border:1px solid #355052;background:#10252b;padding:15px;margin-bottom:12px;border-radius:8px}
+.interrealm-panel header{background:linear-gradient(90deg,#081820 10%,#09182089),url(/assets/map-village.jpg) center/cover}
+.interrealm-panel a,.interrealm-panel strong,.interrealm-panel h1,.interrealm-panel h2{color:#ffda93}
+.interrealm-panel h1,.interrealm-panel h2,.interrealm-panel p{margin:4px 0 10px}
+.interrealm-panel h2{font-size:18px}
+.interrealm-panel button,.interrealm-panel input,.interrealm-panel select{font:inherit;max-width:100%;min-height:42px;color:inherit;background:#19353b;border:1px solid #507073;padding:7px 10px;border-radius:5px;margin:3px 3px 3px 0}
+.interrealm-panel input[type=number]{width:104px}
+.interrealm-panel button{cursor:pointer}
+.interrealm-panel button:hover,.interrealm-panel .on{background:#ecc688;color:#13242b}
+.interrealm-panel nav,.interrealm-panel .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px}
+.interrealm-panel nav{grid-template-columns:repeat(3,1fr)}
+.interrealm-panel nav button{padding:5px;font-size:14px}
+.interrealm-panel small,.interrealm-panel output{color:#99e2cb}
+.interrealm-panel output{display:block;position:sticky;top:0;background:#09151b;padding:7px;z-index:2}
+.interrealm-panel label{display:inline-flex;flex-direction:column;margin-right:6px}
+.interrealm-panel article{background:#112029}
+.interrealm-panel summary{cursor:pointer}
+.interrealm-panel b{color:#a7eed8}
+.interrealm-panel.in-game { max-width: none; padding: 8px; }
+.interrealm-panel.in-game nav { position: static; }

@@ -67,8 +67,6 @@
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen #hud-bottom .nav-tab-btn{min-height:0!important;height:100%!important;min-width:0!important;padding:1px!important;gap:0!important;}
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen #hud-bottom .nav-tab-btn :is(img,.px-icon){width:clamp(14px,5dvh,23px)!important;height:clamp(14px,5dvh,23px)!important;}
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen #hud-bottom .nav-tab-btn b{font-size:clamp(7px,1.3vw,10px)!important;line-height:11px!important;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
-#phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen #mini-world-chat:not([data-chat-state="closed"]){position:fixed!important;left:calc(var(--ls-l) + var(--ls-leftw) + 5px)!important;right:auto!important;top:auto!important;bottom:calc(var(--ls-b) + var(--hud-nav-h) + 5px)!important;width:min(300px,calc(100vw - var(--ls-l) - var(--ls-r) - var(--ls-leftw) - var(--ls-rightw) - 12px))!important;max-height:calc(100dvh - var(--ls-t) - var(--ls-b) - var(--hud-nav-h) - 10px)!important;overflow:auto!important;z-index:50;pointer-events:auto;}
-#phone-shell[data-mobile-landscape="true"] #mini-world-chat .mk-chat-list{max-height:clamp(24px,20dvh,100px)!important;min-height:0!important;}
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .loot-feed{left:calc(var(--ls-l) + var(--ls-leftw) + 6px)!important;right:auto!important;bottom:calc(var(--ls-b) + var(--hud-nav-h) + 5px)!important;width:auto!important;max-width:calc(100% - var(--ls-leftw) - var(--ls-rightw) - 24px)!important;max-height:30px!important;overflow:hidden!important;pointer-events:none;}
 #phone-shell[data-mobile-landscape="true"] #game-screen .combo-status{top:calc(var(--ls-t) + 90px)!important;left:var(--ls-l)!important;right:auto!important;pointer-events:none;}
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .modal-sheet{max-height:96%!important;max-width:min(850px,96vw)!important;}
@@ -77,7 +75,6 @@
  #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .hud-top-v4 .char-hud-card{grid-template-columns:minmax(0,1fr)!important;}
  #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .hud-top-v4 .profile-mini{display:none!important;}
  #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .hud-top-v4 .char-auto-pot-btn img{display:none!important;}
- #phone-shell[data-mobile-landscape="true"] #game-screen #mini-world-chat .mk-chat-tab{font-size:9px!important;padding:1px!important;}
 }
 /* Neutralize legacy container-query proportions in the mobile-only layout. */
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .hud-top-v4{width:100%!important;max-width:none!important;}

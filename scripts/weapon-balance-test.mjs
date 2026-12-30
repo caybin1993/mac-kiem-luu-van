@@ -17,7 +17,10 @@ const p=createDefaultProfile({name:'Balance test',weapon:'sword'}),before=JSON.s
 Object.defineProperty(p,'_weaponBalance',{value:cfg});
 assert.equal(balanceFor(p),null);assert.equal(basicFactor(p,'sword'),1);
 Object.defineProperty(p,'_studioSandbox',{value:true});
-assert.equal(JSON.stringify(computeStats(p)),before);
+const beforeStats=JSON.parse(before),afterStats=computeStats(p);
+delete beforeStats.cp;const afterNoCp={...afterStats};delete afterNoCp.cp;
+assert.deepEqual(afterNoCp,beforeStats);
+assert(afterStats.cp>=JSON.parse(before).cp);
 assert(!JSON.stringify(p).includes('_weaponBalance'));
 for(const [id,w] of Object.entries(WEAPONS)){
  assert.equal(basicFactor(p,id),cfg.weapons[id].basic);

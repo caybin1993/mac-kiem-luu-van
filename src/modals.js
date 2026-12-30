@@ -17,7 +17,7 @@ import { ADVANCED_RECIPES, ADVANCED_ITEM_NAMES, DUNGEON_MODES } from './cultivat
 import { renderDepthPanel } from './cultivationDepthUI.js';
 import { spiritAtlasMarkup } from './spiritAtlas.js';
 import { sectMarkup, joinSect, donateSect, equipFormation, fightSectBoss, fightSectWar } from './sect.js';
-import { wardrobeMarkup, drawWardrobeAvatar } from './wardrobe.js?v=20261228compact2';
+import { wardrobeMarkup, drawWardrobeAvatar, bindWardrobeSkins } from './wardrobe.js?v=20261230skins';
 import { skillPreviewMarkup, bindSkillPreview } from './skillPreview.js?v=20261226q';
 import { skillLoadoutMarkup, bindSkillLoadout, dualLoadoutMarkup, bindDualLoadout, replaceDualWeapon, normalizeDualSkillConfig, swapDualWeaponsConfig } from './skillLoadout.js';
 import { hasWeaponLevels, getUnlockedWeaponLevel, getActiveWeaponLevel, setActiveWeaponLevel, getWeaponLevelIconUrl, getWeaponLevelInfo, MAX_WEAPON_VISUAL_LEVEL, FORGE_MATERIALS, getForgeStatus, forgeWeaponLevel } from './weaponLevels.js';
@@ -28,6 +28,8 @@ import { renderAdminPanel } from './adminTest.js';
 import { renderGardenModal } from './garden.js';
 import { renderArenaModal, getVillageMapImage } from './arena.js';
 import { renderNpcSideQuestList, claimNpcSideQuest, renderNpcDialogModal, getNpcBadge, hasClaimableSideQuest } from './npcSideQuests.js';
+import {renderCityOrderBoard,bindCityOrders} from './cityOrdersUI.js';
+import {cityNpcIdentity} from './cityNpcArt.js';
 import { getQuestHubAlertFlags, renderDailyActivityBar, renderDemonQuestsPanel, renderChallengesPanel, claimDailyMilestone, claimDemonQuest, claimChallengeQuest } from './questHub.js';
 import { renderSetBonusMarkup } from './gameplayDepth.js';
 import { renderFriendsModal, invokeWelfare, upgradeGuestToAccount } from './firebaseService.js?v=20261229outfit1';
@@ -44,7 +46,7 @@ import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20
 import { mortalAtlasMarkup, atlasDetail, atlasNeighbors } from './atlas.js';
 import {worldGroup} from './worldHierarchy.js';
 import {hierarchyDiagram,hierarchyDistrict,hierarchyDetail} from './worldHierarchyUI.js';
-import {realmAtlasMarkup,activateRealmDestination} from './realmAtlas.js';
+import {realmAtlasMarkup,activateRealmDestination} from './realmAtlas.js?v=20261230artfix';
 import { frontierSprite, frontierPreview } from './frontierArt.js';
 import {
   WEAPONS,
@@ -103,6 +105,7 @@ import {
   applyLoadoutPreset,
   saveCurrentToPreset,
   getActiveQuest,
+  MAX_CHARACTER_SLOTS,
   saveProfile
 } from './state.js?v=20261229batch1';
 import { getGearIconUrl, getMountIconUrl, getWingIconUrl, getWeaponArtUrl, getOrbIconUrl, getUiIconUrl } from './itemArt.js';
@@ -139,10 +142,15 @@ function fmtStats(stats) {
   return formatGearStats(stats);
 }
 
-export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, onRefreshHud }) {
-  const p = world.profile;
-  ensureDailyProgress(p);
-  const st = computeStats(p);
+const paperPanels = new Set(['workshop','interrealm','quests','npc','chronicle','mail','welfare','serverEvents','giftcode','forge']);
+const inkPanels = new Set(['events','menu','weapons','inheritance','arena','arenaResult','worldBoss','rank','map','region']);
+
+export function styleGamePanel(type,bodyEl,titleEl) {
+  const sheet=bodyEl.closest('.modal-sheet');
+  if(sheet){
+    sheet.dataset.artFrame=paperPanels.has(type)?'paper':inkPanels.has(type)?'ink':'jade';
+    sheet.dataset.panel=type;
+  }
   bodyEl.classList.toggle("atlas-body",type==="map");
   bodyEl.classList.toggle("wardrobe-body",type==="bag");
   bodyEl.classList.toggle("arsenal-body",type==="weapons");
@@ -155,10 +163,18 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   bodyEl.closest('.modal-sheet')?.classList.toggle('event-board-sheet',type==='events');
   bodyEl.classList.toggle('bao-cac-body',type==='baoCac');
   bodyEl.closest('.modal-sheet')?.classList.toggle('bao-cac-sheet',type==='baoCac');
+}
+
+export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, onRefreshHud }) {
+  const p = world.profile;
+  ensureDailyProgress(p);
+  const st = computeStats(p);
+  styleGamePanel(type,bodyEl,titleEl);
   if(type==='baoCac'){renderBaoCac({world,bodyEl,titleEl,onRefreshHud});return;}
   if(type==='events'){renderEventBoard({world,bodyEl,titleEl,closeModal,onRefreshHud});return;}
   titleEl.textContent = MODAL_TITLES[type] || 'Thông Tin';
   if(type==='menu'){
+    const switchUnavailable = world._studioRun || MAX_CHARACTER_SLOTS <= 1;
     const nextRealm = REALMS[p.realmIdx + 1];
     const canBreak = Boolean(nextRealm && p.xp >= st.realm.xpCap);
     const offlineReady = (getOfflineCultivationGain(p)?.xp || 0) > 0;
@@ -171,35 +187,47 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     const welfareDot = Boolean(document.getElementById('hud-welfare-dot') && !document.getElementById('hud-welfare-dot').classList.contains('hidden'));
     const hasAnyAlert = canBreak || offlineReady || questReady || dailyReady || sideQuestReady || hubAlerts.any || mailDot || welfareDot;
     const tiles = [
-      { id: 'baoCac', icon: '<img class="qm-event-icon" src="assets/bao-cac/bao-long-uyen.png" alt="">', label: 'Bảo Các', dot: false },
+      { id: 'baoCac', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/treasure.png" alt="" aria-hidden="true">', label: 'Bảo Các', dot: false },
       { id: 'events', icon: '<img class="qm-event-icon" src="assets/ui/event-icon.png?v=20261229a" alt="">', label: 'Sự kiện', dot: false },
-      { id: 'bag', icon: '🎒', label: 'Túi Đồ', dot: false },
-      { id: 'weapons', icon: '⚔', label: 'Binh Khí', dot: false },
-      { id: 'cultivation', icon: '🧘', label: 'Tu Hành', dot: canBreak || offlineReady },
-      { id: 'mounts', icon: '🪽', label: 'Phi Kiếm', dot: false },
-      { id: 'quests', icon: '📜', label: 'Nhiệm Vụ', dot: questReady || dailyReady || sideQuestReady || hubAlerts.any },
-      { id: 'workshop', icon: '⚗', label: 'Bách Công', dot: false },
-      { id: 'character', icon: '👤', label: 'Nhân Vật', dot: false },
-      { id: 'friends', icon: '💬', label: 'Đồng Đạo', dot: false },
-      { id: 'welfare', icon: '🚩', label: 'Hoạt Động', dot: welfareDot },
-      { id: 'rank', icon: '🏆', label: 'Xếp Hạng', dot: false },
-      { id: 'giftcode', icon: '🎁', label: 'Mã Quà', dot: false },
-      { id: 'mail', icon: '✉', label: 'Hộp Thư', dot: mailDot }
+      { id: 'bag', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/bag.png" alt="" aria-hidden="true">', label: 'Túi Đồ', dot: false },
+      { id: 'weapons', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/weapons.png" alt="" aria-hidden="true">', label: 'Binh Khí', dot: false },
+      { id: 'cultivation', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/cultivation.png" alt="" aria-hidden="true">', label: 'Tu Hành', dot: canBreak || offlineReady },
+      { id: 'mounts', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/flying-sword.png" alt="" aria-hidden="true">', label: 'Phi Kiếm', dot: false },
+      { id: 'quests', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/quest.png" alt="" aria-hidden="true">', label: 'Nhiệm Vụ', dot: questReady || dailyReady || sideQuestReady || hubAlerts.any },
+      { id: 'workshop', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/alchemy.png" alt="" aria-hidden="true">', label: 'Bách Công', dot: false },
+      { id: 'character', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/character.png" alt="" aria-hidden="true">', label: 'Nhân Vật', dot: false },
+      { id: 'friends', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/friends.png" alt="" aria-hidden="true">', label: 'Đồng Đạo', dot: false },
+      { id: 'welfare', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/festival.png" alt="" aria-hidden="true">', label: 'Hoạt Động', dot: welfareDot },
+      { id: 'rank', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/rank.png" alt="" aria-hidden="true">', label: 'Xếp Hạng', dot: false },
+      { id: 'giftcode', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/gift.png" alt="" aria-hidden="true">', label: 'Mã Quà', dot: false },
+      { id: 'mail', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/mail.png" alt="" aria-hidden="true">', label: 'Hộp Thư', dot: mailDot }
     ];
+    const groups = [
+      ['Hay dùng',['bag','weapons','quests','events']],
+      ['Nhân vật và tu luyện',['character','cultivation','mounts','workshop']],
+      ['Bảo Các và cộng đồng',['baoCac','friends','rank','mail','welfare','giftcode']]
+    ];
+    const menuSections = groups.map(([heading,ids])=>{
+      const buttons=ids.map(id=>{
+        const tile=tiles.find(t=>t.id===id);
+        return `<button type="button" class="qm-tile${tile.dot?' has-alert':''}" data-qm-open="${id}">
+          <span class="qm-ico" aria-hidden="true">${tile.icon}</span><b>${tile.label}</b>
+          ${tile.dot?'<i class="qm-dot" aria-label="Có thông báo mới"></i>':''}</button>`;
+      }).join('');
+      return `<section class="qm-section"><h3>${heading}</h3><div class="qm-grid">${buttons}</div></section>`;
+    }).join('');
     bodyEl.innerHTML =
-      `<div class="qm-status-strip"><span class="qm-status-pill"><b>${st.realm.name}</b><small>${world.zone?.name || 'Làng Thê Hà'}</small></span><span class="qm-status-hint">${hasAnyAlert ? '● Có phần thưởng / nhiệm vụ chờ nhận' : 'Chọn tính năng cần mở'}</span></div>` +
-      `<div class="qm-grid">` +
-      tiles.map(t => `<button type="button" class="qm-tile${t.dot ? ' has-alert' : ''}" data-qm-open="${t.id}"><span class="qm-ico" aria-hidden="true">${t.icon}</span><b>${t.label}</b>${t.dot ? '<i class="qm-dot" aria-label="Có thông báo mới"></i>' : ''}</button>`).join('') +
-      `</div>` +
+      `<div class="qm-status-strip"><span class="qm-status-pill"><b>${escHtml(st.realm.name)}</b><small>${escHtml(world.zone?.name || 'Làng Thê Hà')}</small></span>${hasAnyAlert?'<span class="qm-status-hint">Có phần thưởng hoặc nhiệm vụ chờ nhận</span>':''}</div>` +
+      menuSections +
       `<div class="qm-util-row">` +
-      `<button type="button" class="qm-util" data-qm-open="autoHeal">Tự Hồi</button>` +
-      `<button type="button" class="qm-util" data-qm-action="town" title="Về ${ZONES[world.getHomeCityId?.() || 'village']?.name || 'Làng Thê Hà'}">Hồi Thành</button>` +
-      `<button type="button" class="qm-util" data-qm-action="switchChar">Đổi NV</button>` +
+      `<button type="button" class="qm-util" data-qm-open="autoHeal"><img class="feature-icon" src="assets/ui/hud-v392/auto-heal.png" alt="" aria-hidden="true">Tự Hồi</button>` +
+      `<button type="button" class="qm-util" data-qm-action="town" title="Về ${ZONES[world.getHomeCityId?.() || 'village']?.name || 'Làng Thê Hà'}"><img class="feature-icon" src="assets/ui/hud-v392/town.png" alt="" aria-hidden="true">Hồi Thành</button>` +
+      `<button type="button" class="qm-util" data-qm-action="switchChar" ${switchUnavailable?`disabled title="${world._studioRun?'Phiên Studio dùng nhân vật thử đã chọn':'Bản game hiện dùng một ô nhân vật'}"`:''}><img class="feature-icon" src="assets/ui/feature-icons/character.png" alt="" aria-hidden="true">Đổi NV</button>` +
       `</div>` +
       `<div class="qm-footer-bar">` +
       `<button type="button" class="qm-jade-cta" data-qm-open="welfare"><span class="qm-gem"><img class="qm-curr-img" src="assets/ui/linh-ngoc.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.jade || 0)}</b></span><span class="qm-cta-sep">Phúc Lợi</span></button>` +
-      `<button type="button" class="qm-foot-btn" data-qm-open="audio"><span>🔊</span><b>Âm thanh</b></button>` +
-      `<button type="button" class="qm-foot-btn" data-qm-open="settings"><span>⚙</span><b>Cài đặt</b></button>` +
+      `<button type="button" class="qm-foot-btn" data-qm-open="audio"><span><img class="feature-icon" src="assets/ui/feature-icons/sound.png" alt="" aria-hidden="true"></span><b>Âm thanh</b></button>` +
+      `<button type="button" class="qm-foot-btn" data-qm-open="settings"><span><img class="feature-icon" src="assets/ui/feature-icons/settings.png" alt="" aria-hidden="true"></span><b>Cài đặt</b></button>` +
       `</div>`;
     bodyEl.querySelectorAll('[data-qm-open]').forEach(btn => {
       btn.onclick = () => {
@@ -1523,6 +1551,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     bodyEl.querySelector('.wardrobe-pickup-more')?.addEventListener('toggle',ev=>{world._bagPickupExpanded=ev.currentTarget.open;});
     bodyEl.querySelector('#b-craft-do')?.addEventListener('click',()=>{const t=equipmentRules(p)?.items[bodyEl.querySelector('#b-craft-gear').value];if(!t||!confirm('Chế tạo '+t.name+' với '+t.craftIron+' Huyền Thiết và '+(t.craftCost||0)+' Nguyên Bảo?'))return;const r=craftEquipment(p,t.id);world.onLootLog(r.msg);if(r.ok){saveProfile(p);onRefreshHud?.();world._bagSelectedKey='bag:'+r.gear.uid;}rerender();});
     drawWardrobeAvatar(bodyEl.querySelector('.wardrobe-avatar'),p);
+    bindWardrobeSkins(bodyEl,p,saveProfile,()=>{
+      world._baoOpenCharacter=true;
+      world.onOpenModal?.('baoCac');
+    },world._bagOpenCharacter===true);
+    world._bagOpenCharacter=false;
     bodyEl.querySelector('#gear-cmp-backdrop')?.addEventListener('click', (ev) => {
       if (ev.target.id === 'gear-cmp-backdrop') {
         world._bagSelectedKey = null;
@@ -2180,6 +2213,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     } else if (qTab === 'side') {
       paneHtml = `
         <div class="ui-card chronicle-quest-entry"><div><b>Sổ Thiên Đạo</b><small>Yêu phổ · Truy nã · Tuần lịch · Danh hiệu</small></div><button type="button" class="ui-btn-sm red" id="m-chronicle">Mở sổ</button></div>
+        ${renderCityOrderBoard(p,world.zone?.id||'village')}
         ${renderNpcSideQuestList(p, world.zone?.id || 'village')}
       `;
     } else {
@@ -2196,6 +2230,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       });
     });
     bodyEl.querySelector('#m-chronicle')?.addEventListener('click',()=>world.onOpenModal('chronicle'));
+    bindCityOrders({world,bodyEl,closeModal,onRefreshHud,rerender});
     bodyEl.querySelector('#m-auto-quest')?.addEventListener('click', () => {
       if(world.startAutoQuest({ walk: true }))closeModal();
       else world.onAlert('Hãy hoàn thành thí luyện hoặc hồi phục trước khi làm chính tuyến.');
@@ -2361,7 +2396,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             .map(
               (npc, idx) => `
             <div class="ui-row" style="margin-bottom:5px">
-              <span style="color:#ffe494">${npc.name}</span>
+              <span style="color:#ffe494">${cityNpcIdentity(world.zone.id,npc.id)?.name||npc.name}</span>
               <span style="display:flex;gap:4px">
                 <button class="ui-btn-sm" data-walk-npc="${idx}">Đi Đến</button>
                 <button class="ui-btn-sm red" data-open-npc="${npc.modal}">Mở</button>
@@ -2479,7 +2514,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
           world.toggleAutoHunt(false);
           world.player.meditating = false;
           world.moveTarget = { x: npc.x, y: npc.y };
-          world.onLootLog(`Đang đi tới gặp ${npc.title || npc.name}`);
+          world.onLootLog(`Đang đi tới gặp ${cityNpcIdentity(world.zone.id,npc.id)?.name||npc.title||npc.name}`);
         }
       });
     });
@@ -2556,7 +2591,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         ctx.fillStyle=z.id==='demonCity'?'#ff7866':'#6cc7f5';
         ctx.strokeStyle='#102229';ctx.lineWidth=1.5;ctx.fillRect(-4.2,-4.2,8.4,8.4);ctx.strokeRect(-4.2,-4.2,8.4,8.4);
         ctx.restore();
-        const label = npc.title || npc.name.split('·')[0].trim();
+        const label = cityNpcIdentity(world.zone.id,npc.id)?.name || npc.title || npc.name.split('·')[0].trim();
         ctx.font='bold 11px sans-serif';ctx.textAlign='center';
         const tw=ctx.measureText(label).width+8,lx=Math.max(tw/2+2,Math.min(cw-tw/2-2,nx)),ly=Math.max(14,Math.min(ch-6,ny+17));
         ctx.fillStyle='rgba(12,24,30,0.88)';ctx.fillRect(lx-tw/2,ly-10,tw,13);
@@ -2855,7 +2890,7 @@ function renderWorldChatV2Modal({ world, bodyEl, titleEl }) {
       draw(res.ok ? '' : res.msg);
     };
     bodyEl.querySelector('#wc2-send')?.addEventListener('click', send);
-    bodyEl.querySelector('#wc2-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+    bodyEl.querySelector('#wc2-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } });
   };
   draw();
 }

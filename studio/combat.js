@@ -7,7 +7,7 @@ import {studioImage,loadStudioImage} from '/src/studioWorldRender.js';
 import {gameAssets,preloadGameAssets} from '/src/assets.js';
 import {ZONES,REALMS} from '/src/data.js';
 import {getMonsterSprite} from '/src/sprites.js';
-import {monsterArtKey,tryGetCustomMonsterImage} from '/src/archetypeSprites.js';
+import {exactMonsterArtKey,monsterArtKey,tryGetCustomMonsterImage} from '/src/archetypeSprites.js';
 import {BOSS_ANIMATION_NAMES,bossAnimationSpec} from '/src/bossAnimationSheets.js';
 import {frontierSprite} from '/src/frontierArt.js';
 import {getSkillIconUrl} from '/src/skillIcons.js';
@@ -347,10 +347,11 @@ function paint(t){requestAnimationFrame(paint);if(!project)return;const d=data()
     const template=ZONES[source?.mapId]?.spawns?.find(x=>x.catalogId===source.id);
     const key=monsterArtKey(template),authored=tryGetCustomMonsterImage(key);
     const spr=authored||frontSpr||stockSpr||getMonsterSprite(kind,template);
-    if(authored&&key!==template.customAssetKey)g.filter=template.variant||"none";
+    const exact=key===exactMonsterArtKey(template);
+    if(authored&&!exact)g.filter=template.variant||"none";
     g.save();g.translate(380,230);g.scale(facing,1);const h=Math.min(220,m.size*2.4),w=h*spr.width/spr.height;g.drawImage(spr,-w/2,-h*.65,w,h);g.restore();
     g.filter='none';
-    note=authored?(key===template.customAssetKey?'Sprite riêng 16-bit':'Sprite biến thể theo chủng loại'):(frontSpr||stockSpr)?'Hình gốc trong game':gameAssetsState==='error'?'Lỗi tải ảnh game · Hình tạm':'Chưa có sprite gốc · Hình tạm';
+    note=authored?(exact?'Sprite riêng 16-bit':'Sprite biến thể theo chủng loại'):(frontSpr||stockSpr)?'Hình gốc trong game':gameAssetsState==='error'?'Lỗi tải ảnh game · Hình tạm':'Chưa có sprite gốc · Hình tạm';
    }catch{note='Hình ảnh nạp trong game';g.fillText(note,380,215);}
   }
   g.fillStyle='#e9d9af';g.font='600 17px Segoe UI, system-ui, sans-serif';g.textAlign='center';g.fillText(d.name,380,54);g.fillStyle='#44574e';g.fillRect(272,76,216,8);g.fillStyle='#b25c4b';g.fillRect(272,76,216,8);$('stage-note').textContent=note;

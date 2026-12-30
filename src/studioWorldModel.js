@@ -212,7 +212,7 @@ export function validateProject(project,assetIds=null){
   if(!Number.isInteger(z.w)||!Number.isInteger(z.h)||!finite(z.w,480,6000)||!finite(z.h,480,6000))fail('Kích thước 480–6000 px, số nguyên.');
   const template=z.terrainSource&&TERRAIN_TEMPLATES.includes(z.terrainSource)?BASE[z.terrainSource]:null;
   if(z.terrainSource!==undefined&&(!template||b))fail('Nguồn địa hình kế thừa không hợp lệ.');
-  if((b||template)&&(z.w!==(b||template).w||z.h!==(b||template).h))fail('Không đổi kích thước bản đồ kế thừa địa hình.');
+  if((b||template)&&!b?.tiledBiome&&(z.w!==(b||template).w||z.h!==(b||template).h))fail('Không đổi kích thước bản đồ kế thừa địa hình.');
   if(!center(z.spawn,z))fail('Điểm xuất hiện ngoài giới hạn di chuyển.');
   if(!Number.isInteger(z.realmTier)||!finite(z.realmTier,0,REALMS.length-1)||!finite(z.recommendedCp,0,1e12)||typeof z.isSafeZone!=='boolean')fail('Cảnh giới, lực chiến hoặc loại vùng không hợp lệ.');
   if(z.isSafeZone&&z.recommendedCp!==0)warn(id,'Vùng an toàn nên có lực chiến đề xuất bằng 0.');
@@ -297,8 +297,17 @@ export function buildRuntimeMap(m,project=null){
  const b=Object.hasOwn(BASE,m.id)?BASE[m.id]:null;
  const template=m.terrainSource&&TERRAIN_TEMPLATES.includes(m.terrainSource)?BASE[m.terrainSource]:null;
  const z=b?copy(b):template?{...copy(template),id:m.id,tier:'Tân Cảnh',mapPos:{x:50,y:50}}:{id:m.id,tier:'Tân Cảnh',baseMap:'studio',mapPos:{x:50,y:50},filter:'',ground:m.ground,pathColor:'#a19068'};
- Object.assign(z,{name:m.name,chapter:m.chapter,realm:m.realmTier,realmTier:m.realmTier,recommendedCp:m.recommendedCp,safe:m.isSafeZone,isSafeZone:m.isSafeZone,w:m.w,h:m.h,ground:m.ground,spawn:copy(m.spawn),
-  portals:copy(m.portals),links:[...new Set(m.portals.map(p=>p.target))],npcs:copy(m.npcs),props:copy(m.resources),
+ const baseTiledProps=(b?.tiledBiome&&!m.resources.some(r=>r.propId))?b.props.filter(p=>p.propId):[];
+ const scaledTiled=Boolean(b?.tiledBiome&&(b.w!==m.w||b.h!==m.h));
+ const sx=scaledTiled?b.w/m.w:1,sy=scaledTiled?b.h/m.h:1;
+ const portals=copy(m.portals).map(p=>{
+  const bp=scaledTiled?b.portals.find(q=>q.target===p.target):null;
+  return bp?{...p,x:bp.x,y:bp.y}:scaledTiled?{...p,x:Math.round(p.x*sx),y:Math.round(p.y*sy)}:p;
+ });
+ const npcs=copy(m.npcs).map(n=>scaledTiled?{...n,x:Math.round(n.x*sx),y:Math.round(n.y*sy)}:n);
+ const resources=copy(m.resources).map(r=>scaledTiled?{...r,x:Math.round(r.x*sx),y:Math.round(r.y*sy)}:r);
+ Object.assign(z,{name:m.name,chapter:m.chapter,realm:m.realmTier,realmTier:m.realmTier,recommendedCp:m.recommendedCp,safe:m.isSafeZone,isSafeZone:m.isSafeZone,w:scaledTiled?b.w:m.w,h:scaledTiled?b.h:m.h,ground:scaledTiled?b.ground:m.ground,spawn:scaledTiled?copy(b.spawn):copy(m.spawn),
+  portals,links:[...new Set(portals.map(p=>p.target))],npcs,props:[...copy(baseTiledProps),...resources],
   ambience:{...z.ambience,description:m.description,ground:m.ground},drops:copy(m.drops),
   studio:{background:m.background,blank:!b&&!template&&!m.background,terrainSource:template?m.terrainSource:null,collisionMode:m.collisionMode,decorations:copy(m.decorations),colliders:copy(m.colliders),weather:m.weather,visualWeather:m.visualWeather||'auto',ambientGain:m.ambientGain??100,ambientPreset:m.ambientPreset||"auto",dayNight:m.dayNight,loot:copy(m.loot||{map:null,monsters:{}})}});
  z.spawns=m.spawnRules.map(r=>({...copy(effectiveMapMonster(project,m,r.monsterId)),count:r.count,...(r.x===null?{}:{studioHome:{x:r.x,y:r.y,radius:r.radius}})}));
@@ -308,6 +317,16 @@ export function buildRuntimeMap(m,project=null){
 export function applyProject(project){
  const result=validateProject(project);if(result.errors.length)throw Error(result.errors.join('\n'));
  for(const z of Object.values(project.maps))ZONES[z.id]=buildRuntimeMap(z,project);
+ // Sync incoming portal arrival coordinates when a tiledBiome base map was expanded beyond the release snapshot.
+ for(const [id,z] of Object.entries(ZONES)){
+  for(const p of z.portals||[]){
+   const t=ZONES[p.target],bt=BASE[p.target],mt=project.maps[p.target];
+   if(!t?.tiledBiome||!bt||!mt||(bt.w===mt.w&&bt.h===mt.h))continue;
+   const bp=BASE[id]?.portals?.find(q=>q.target===p.target);
+   if(bp){p.tx=bp.tx;p.ty=bp.ty;}
+   else{p.tx=Math.round((p.tx/mt.w)*t.w);p.ty=Math.round((p.ty/mt.h)*t.h);}
+  }
+ }
  const c=getCombat(project),monMap=c.monsters||{},animMap=c.animations||{};
  if(Object.keys(monMap).length||Object.keys(animMap).length){
   for(const [id,base] of Object.entries(BASE)){

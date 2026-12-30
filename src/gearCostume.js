@@ -1,4 +1,6 @@
 import {applyCostumeCut} from './gearCostumeCut.js';
+import {getCharacterSkin} from './characterSkins.js';
+import {equippedCharacterSkin} from './baoCac.js';
 // Visual-only armor textile renderer. The selected pose remains the original frame.
 import {equipmentRules,STANDARD_ELEMENT_SETS} from './equipmentSystem.js';
 import {resolveStarterCharacter} from './starterCharacters.js';
@@ -15,6 +17,8 @@ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const clamp=v=>Math.max(0,Math.min(255,Math.round(v)));
 const validMaterial=id=>Object.hasOwn(COSTUME_MATERIALS,id);
 export function costumeLookFromProfile(profile){
+ const skin=characterSkinLook(equippedCharacterSkin(profile));
+ if(skin)return skin;
  const body=profile?.equipment?.body;if(!body?.setId)return null;
  const rules=equipmentRules(profile);if(profile?._studioSandbox&&!rules)return null;
  const sets=rules?.sets||STANDARD_ELEMENT_SETS;
@@ -23,12 +27,17 @@ export function costumeLookFromProfile(profile){
  const matching=['head','boots','bracer','belt','ring'].filter(slot=>profile.equipment[slot]?.setId===body.setId);
  return {element,rank:rank(body.rarityIdx),pieces:1+matching.length,head:matching.includes('head'),boots:matching.includes('boots'),bracer:matching.includes('bracer'),belt:matching.includes('belt'),ring:matching.includes('ring')};
 }
+export function characterSkinLook(id){
+ const skin=getCharacterSkin(id);
+ return skin?{...costumePreviewLook(skin.element,6),skin:id}:null;
+}
 export function costumePreviewLook(element,r,pieces=6){
  if(!validMaterial(element))return null;
  return {element,rank:rank(r),pieces,head:pieces>=6,boots:pieces>=4,bracer:pieces>=4,belt:pieces>=2,ring:pieces>=6};
 }
 const isSkin=(r,g,b)=>r>100&&r>g*1.07&&g>b*1.04&&r-b>18&&g>=r*.55&&b>=g*.67&&r-g<75;
 const luma=(r,g,b)=>r*.299+g*.587+b*.114;
+const materialFor=look=>getCharacterSkin(look.skin)||COSTUME_MATERIALS[look.element];
 // Protect portrait, hair, hands and outlines. Coordinates use each frame's own alpha bounds,
 // not the world position: attacks, bobbing, meditation, saddle offsets and X-mirroring stay aligned.
 function garmentPixel(id,r,g,b,u,v,pose){
@@ -64,7 +73,7 @@ function pattern(m,x,y){
 // Pure raster transform: never writes back to source or edits global character assets.
 export function paintCostumePixels(source,width,height,look,characterId,pose='idle'){
  if(!look||!validMaterial(look.element))return {pixels:source,changed:0};
- const output=new Uint8ClampedArray(source),id=resolveStarterCharacter(characterId).id,material=COSTUME_MATERIALS[look.element],rnk=rank(look.rank);
+ const output=new Uint8ClampedArray(source),id=resolveStarterCharacter(characterId).id,material=materialFor(look),rnk=rank(look.rank);
  const palette=material.shade.map(hex),trim=hex(material.trim);
  let l=width,t=height,r=0,b=0;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){if(source[(y*width+x)*4+3]>=160){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}}
@@ -105,14 +114,14 @@ export function costumeFrame(img,look,characterId,pose='idle',dir='right'){
  const width=img.width||img.naturalWidth,height=img.height||img.naturalHeight;
  if(!width||!height||width*height*4>MAX_BYTES)return img;
  if(!identities.has(img))identities.set(img,++serial);
- const key=[identities.get(img),characterId,pose,dir,look.element,rank(look.rank),+!!look.head,+!!look.boots,+!!look.bracer,+!!look.belt,+!!look.ring].join(':');
+ const key=[identities.get(img),characterId,pose,dir,look.element,look.skin||'',rank(look.rank),+!!look.head,+!!look.boots,+!!look.bracer,+!!look.belt,+!!look.ring].join(':');
  if(cache.has(key)){const v=cache.get(key);cache.delete(key);cache.set(key,v);return v.canvas;}
  try{
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const g=canvas.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=false;g.drawImage(img,0,0,width,height);
   const data=g.getImageData(0,0,width,height),paint=paintCostumePixels(data.data,width,height,look,characterId,pose);
   if(!paint.changed)return img;
-  const cut=applyCostumeCut(data.data,paint.pixels,paint.mask,width,height,paint.bounds,look,COSTUME_MATERIALS[look.element],pose,dir);
+  const cut=applyCostumeCut(data.data,paint.pixels,paint.mask,width,height,paint.bounds,look,materialFor(look),pose,dir);
   data.data.set(cut.pixels);g.putImageData(data,0,0);
   const bytes=width*height*4;while(used+bytes>MAX_BYTES&&cache.size){const k=cache.keys().next().value;used-=cache.get(k).bytes;cache.delete(k);}
   cache.set(key,{canvas,bytes});used+=bytes;return canvas;

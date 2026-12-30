@@ -15,6 +15,54 @@ const state=cache.get(path.resolve('src/state.js')).namespace;
 const p=state.createDefaultProfile({name:'Tester'});
 const w=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:p,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
 w.resize();w.update(.05);w.render();assert.equal(w.zone.id,'village');
+{
+ const qaProfile=state.createDefaultProfile({name:'Thử cân bằng local'});
+ Object.defineProperty(qaProfile,'_studioSandbox',{value:true});
+ const qa=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:qaProfile,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
+ for(const map of ['tea','bronzeCourt']){
+  w.loadZone(map,true);qa.loadZone(map,true);
+  assert.equal(qa.enemies.length,w.enemies.length);
+  for(const [i,old] of w.enemies.entries()){
+   const mob=qa.enemies[i];
+   assert.equal(mob.id,old.id);
+   assert.equal(mob.xp,old.xp);
+   assert.equal(mob.jade,old.jade);
+   assert.ok(old.boss?mob.atk===old.atk:mob.atk<old.atk);
+   assert.ok(!old.boss&&map==='bronzeCourt'?mob.maxHp<old.maxHp:mob.maxHp===old.maxHp);
+  }
+  const rule=qa.localMapDifficulty;
+  const hooks=cache.get(path.resolve('src/localMapDifficulty.js')).namespace;
+  const others=qa.enemies.filter(e=>!e.boss).slice(0,rule.concurrent+1);
+  assert(hooks.mayStartLocalMonsterCast(qa,others.at(-1),qa.time));
+  hooks.noteLocalMonsterCast(qa,others[0]);
+  assert(!hooks.mayStartLocalMonsterCast(qa,others.at(-1),qa.time));
+  for(const mob of others.slice(0,-1))mob.cast={};
+  assert(!hooks.mayStartLocalMonsterCast(qa,others.at(-1),qa.time+1));
+ }
+ qa.loadZone('pine',true);
+ assert.equal(qa.localMapDifficulty,null);
+ w.loadZone('village',true);
+}
+{
+ const {x,y}=w.player;
+ const startTime=w.time;
+ w.spawnRing(x,y,'#fff',-10);
+ w.spawnRing(x,y,'#fff',44);
+ const ring=w.effects.at(-1);
+ assert.equal(ring.radius,44);
+ assert(!w.effects.some(fx=>fx.type==='ring'&&fx.radius<0));
+ w.update(-2);
+ assert.equal(w.time,startTime);
+ assert.equal(ring.life,.34);
+ // Mô phỏng vòng có tuổi thọ bất thường ngay trước khung đầu.
+ ring.life=2;
+ w.effects.push({...ring,radius:-74.6779});
+ const arc=ctx.arc;
+ ctx.arc=(px,py,r)=>{
+  assert.ok(Number.isFinite(r)&&r>=0,'Canvas không được nhận bán kính âm hoặc NaN');
+ };
+ try{w.render();}finally{ctx.arc=arc;w.effects.length=0;}
+}
 for(const id of ['frost','ember']){w.loadZone(id,true);assert(w.enemies.some(e=>e.boss));assert(w.enemies.some(e=>e.variant));w.render();for(const portal of w.zone.portals)assert(data.ZONES[portal.target]);}
 w.startDungeon(); assert.equal(w.zone.id,'swordTomb');assert.equal(w.trial.mode,'dungeon');assert.equal(p.zoneId,'village');
 const initialJade=p.jade;

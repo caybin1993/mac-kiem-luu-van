@@ -1,0 +1,101 @@
+/* Danh mục chức năng */
+.menu-sheet .qm-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  padding: 7px 9px;
+  border: 1px solid #53695e;
+  background: #10252a;
+  color: #d2ddcf;
+}
+
+.qm-status-pill { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+.qm-status-pill b { color: #f0d394; }
+.qm-status-pill small { color: #adccc0; }
+.qm-status-hint { color: #d7c28a; font-size: 11px; }
+.qm-grid,
+.qm-util-row,
+.qm-footer-bar { display: grid; gap: 5px; }
+.qm-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qm-util-row,
+.qm-footer-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.menu-sheet :is(.qm-tile,.qm-util,.qm-foot-btn),
+.modal-body .qh-tab {
+  position: relative;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px;
+  border: 1px solid #6d8975;
+  border-radius: 3px;
+  background: linear-gradient(#254540, #152b31);
+  color: #eee9d4;
+  font: inherit;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.menu-sheet .qm-tile {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 58px;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.qm-ico {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #586656;
+  background: #0b2028;
+  image-rendering: pixelated;
+}
+.menu-sheet .qm-ico img { width: 23px; height: 23px; object-fit: contain; }
+.qm-tile.has-alert { border-color: #bfa26a; }
+.qm-dot,
+.qh-mini-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffb45e;
+  box-shadow: 0 0 0 1px #432c24;
+}
+
+.menu-sheet :is(.qm-util,.qm-foot-btn,.qm-jade-cta) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+.qm-gem { display: inline-flex; align-items: center; gap: 3px; }
+.menu-sheet .qm-curr-img { width: 16px; height: 16px; object-fit: contain; image-rendering: pixelated; }
+.menu-sheet .qm-util:disabled { opacity: .55; cursor: default; }
+.menu-sheet :is(.qm-tile,.qm-util,.qm-foot-btn):not(:disabled):is(:hover,:focus-visible),
+.modal-body .qh-tab:is(:hover,:focus-visible,[aria-selected="true"]) {
+  color: #fff0b8;
+  border-color: #d3b979;
+  background: #365d50;
+}
+
+#phone-shell[data-display="landscape"] .menu-sheet .qm-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 350px) {
+  .qm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Phân loại nhiệm vụ */
+.qh-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(76px, 100%), 1fr));
+  gap: 4px;
+}
+.modal-body .qh-tab { font-size: 11px; font-weight: 700; }

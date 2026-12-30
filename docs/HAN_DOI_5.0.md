@@ -270,3 +270,30 @@ Các test còn lại xem `scripts/` và `functions/test.mjs`. Các trang preview
 ### 2026-12-30 — Lịch Boss và Chiến Công Các
 - 8 lượt/ngày theo UTC+7, đủ 4 giới, mở điểm danh 10 phút trước và vào trong 15 phút sau giờ mở. Đấu trên từng bản đồ thực, 180 giây, kho lệnh/đổi thưởng thử riêng trong sessionStorage và kết quả mỗi lượt chỉ cấp một lần.
 - Studio /studio/raid-calendar.html. PASS raid-calendar-test (8 bản đồ), world-raid-test, boss-encounter-world-test, boss-runtime-test, boss-encounter-test, dungeon-atmosphere-test và node --check. Không sửa save hoặc cập nhật online. Xem docs/RAID_CALENDAR_5.0.md.
+
+### 2026-12-30 — Tông Môn tranh đoạt và tự lập
+- 8 chiến trường, 6 Boss hộ môn, cờ luân phiên 25 giây; điểm 60/40, chiến công/kho báu và quyền sở hữu phiên thử. Tông Môn tự lập, 24 ứng viên AI, 4 chức vụ, quỹ, đại điện, hộ sơn trận, Tàng Bảo Các, thủ lãnh địa. Studio /studio/sect-war.html và /studio/guild-studio.html.
+- PASS sect-guild-test, raid-calendar-test, world-raid-test, boss-encounter-world-test và smoke-test tổng; UI đã tạo tông, duyệt thành viên, cống hiến, mở trận thực và trấn cờ. Chưa đo điện thoại thực; không thay save, không cập nhật online. Xem docs/GUILD_STUDIO_5.0.md.
+
+### 2026-12-30 — Tổng đàn Tông Môn
+- Bản đồ 1440×1680, sáu NPC và công trình, vùng an toàn, đường đi và va chạm, nền pixel cache, linh điền và pháp trận chuyển động. Tích hợp phòng chạy thử trong Studio từ trang Tông Môn tự lập.
+- Đại điện, Tàng Kinh Các, Luyện Đan Phòng, Linh Điền, Hộ Sơn Đại Trận và Tàng Bảo Các sử dụng quỹ/chiến công và kho mẫu trong sessionStorage. Không đổi save nhân vật/48 map, chưa cấp vật phẩm thật, không online.
+- PASS guild-hq-test (42 tuyến), sect-guild-test và smoke-test; trình duyệt local đã dẫn đường đến Linh Điền và mở dịch vụ. Chưa đo điện thoại thật. Xem docs/GUILD_HQ_5.0.md.
+### 2026-12-30 — Sinh hoạt Tông Môn và thủ Tổng đàn
+- 5 nhiệm vụ ngày UTC+7, bổng lộc 4 chức vụ một lần/ngày, phân nhiệm 2 trưởng lão, truyền công giữa đồng môn mẫu, 3 đợt 10 yêu thú thật tại Tổng đàn với trận tâm và quyết toán phiên thử. Studio guild-studio và NPC Đại điện/Tàng Kinh/Hộ Sơn.
+- PASS guild-daily-test, guild-defense-playtest 13/13 binh khí, guild-hq-test, sect-guild-test, smoke-test và syntax. UI đã nhận nhiệm vụ/bổng lộc, truyền công và mở trận thử; đã điều chỉnh sát thương sau thử trực tiếp. Chưa kiểm thử điện thoại thật, không cập nhật online/không đổi save chính. Xem docs/GUILD_DAILY_5.0.md.
+## Thiên Hạ Tranh Phong — 2026-12-30
+- Bổ sung 5 cấp Tông Môn, Ngoại/Nội/Chân truyền, liên minh AI, đấu 1v1 và 5v5 trấn kỳ trên Lôi Đài thật trong sandbox. Dữ liệu mở rộng tùy chọn trong phiên Studio, không đổi save cũ. Hướng dẫn: docs/GUILD_ASCENSION_5.0.md.
+- Kiểm thử mới: scripts/guild-ascension-test.mjs (điều kiện cấp, quyền, giới hạn, vé/nhận thưởng một lần, trận thực, AI tìm đường, chống nhận thưởng khi đứng yên). Không push/deploy.
+
+## Đại hội Tứ Giới — 2026-12-30
+- Mùa tháng 4 vòng, điểm và danh hiệu, Thánh Địa Tứ Linh 3 đài có dẫn đường/đả tọa, 3 thần thú cấp 1–3 và 3 bí thuật thực chiến. Studio /studio/guild-celestial.html, liên kết từ Quản lý, Thiên Hạ Tranh Phong và Đại điện. Dữ liệu tùy chọn phiên thử, không đổi save, không online.
+- PASS guild-celestial-test, guild-ascension-test, guild-daily-test, guild-hq-test, sect-guild-test, smoke-test. UI đã mở và hủy hai chế độ; chưa thử thiết bị điện thoại. Xem docs/GUILD_CELESTIAL_5.0.md.
+
+## Động phủ & Sư đồ — 2026-12-30
+- 3 cấp động phủ có bản đồ và dịch vụ, quan hệ sư đồ hai bên chấp thuận, truyền công và sao chép 3 bí thuật, 5 bí cảnh hai đợt quái/Boss. Trang /studio/guild-retreat.html; dữ liệu phiên thử, không đổi save/không online.
+- Kiểm thử riêng scripts/guild-retreat-test.mjs, tài liệu docs/GUILD_RETREAT_5.0.md; regression guild-celestial, ascension, daily, HQ, sect và smoke đã qua. Chưa kiểm thử nhiều tài khoản thật hoặc điện thoại thật.
+
+## 2026-12-30 — NPC theo từng thành và lệnh địa phương
+- 29 sprite chibi riêng ở 7 địa phương, giữ 11 NPC riêng cũ tại làng/Ma Thành; vai trò, tên và chân dung đồng bộ. Bổ sung 21 nhiệm vụ có nhận trước, mục tiêu đúng bản đồ, trả đúng NPC, lưu tiến độ và chặn trả thưởng lặp.
+- PASS city-orders-test, city-orders-world-test, quest-stability-test, smoke-test, city-npc-ui-test (390×844 và 844×390), HUD layout 10 kích thước, mobile landscape. Chưa thử thiết bị thật/online. Xem docs/CITY_NPCS_ORDERS_5.0.md.

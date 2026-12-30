@@ -5,6 +5,8 @@ import {bossAnimationFrame} from './bossAnimationSheets.js';
 import {computeStats} from './state.js';
 import {rulesFor,skillElement} from './elementSystem.js';
 import {petThreatTarget,damagePet} from './petCombat.js';
+import {applyFrontierTargetHit,emitFrontierRelease} from './frontierSkillVfx.js';
+import {mayStartLocalMonsterCast,noteLocalMonsterCast} from './localMapDifficulty.js';
 import {drawRealisticFlameBurst,drawRealisticIceBurst,drawRealisticLightning,drawRealisticSwordQi,drawRealisticBloodSlash,drawRealisticWindVortex,drawRealisticSpiritBurst,drawRealisticInkSeal} from './elementalVfxArt.js';
 export function drawAnimation(ctx,a,clip,t,x,y,height,facing=1,layers=null){
  const i=studioImage(a?.asset);if(!i||!a.clips[clip])return false;
@@ -87,19 +89,29 @@ export function tickStudioMonster(w,e,dt,st){
    while(e.cast.fired<tl.length&&e.cast.elapsed>=e.cast.total+tl[e.cast.fired].at){
     const hit=tl[e.cast.fired++],hc=castForHit(e.cast,hit);
     emit(w,hc);
+    emitFrontierRelease(w,e,hc);
     if(e.boss)sound.playBoss?.(e,'impact',p);
     const raw=e.atk*hit.power*(e.phase===2?m.phase2Power:1),pet=petThreatTarget(w);
     if(pet&&castHits(hc,pet.x,pet.y))damagePet(w,raw,st,e);
-    if(castHits(hc,p.x,p.y))w.playerDamage(raw,st,e.cast.skill.name+' ',e);
+    if(castHits(hc,p.x,p.y))applyFrontierTargetHit(w,e,hc,raw,st,e.cast.skill.name+' ');
    }
    if(e.cast.fired>=tl.length){const rec=e.cast.skill.recovery;e.cast=null;e.attackAnim=rec;e.atkCd=rec;}
-  }else if(e.cast.left<=0){const c=e.cast;e.cast=null;e.attackAnim=c.skill.recovery;e.atkCd=c.skill.recovery;emit(w,c);if(e.boss)sound.playBoss?.(e,'impact',p);const raw=e.atk*c.skill.power*(e.phase===2?m.phase2Power:1),pet=petThreatTarget(w);if(pet&&castHits(c,pet.x,pet.y))damagePet(w,raw,st,e);if(castHits(c,p.x,p.y))w.playerDamage(raw,st,c.skill.name+' ',e);}
+  }else if(e.cast.left<=0){
+   const c=e.cast;
+   e.cast=null;e.attackAnim=c.skill.recovery;e.atkCd=c.skill.recovery;
+   emit(w,c);emitFrontierRelease(w,e,c);
+   if(e.boss)sound.playBoss?.(e,'impact',p);
+   const raw=e.atk*c.skill.power*(e.phase===2?m.phase2Power:1),pet=petThreatTarget(w);
+   if(pet&&castHits(c,pet.x,pet.y))damagePet(w,raw,st,e);
+   if(castHits(c,p.x,p.y))applyFrontierTargetHit(w,e,c,raw,st,c.skill.name+' ');
+  }
  }
  else {
   const pet=petThreatTarget(w),pd=Math.hypot(p.x-e.x,p.y-e.y),local=pet&&Math.hypot(pet.x-e.x,pet.y-e.y)<pd*.94?pet:p;
-  const d=Math.hypot(local.x-e.x,local.y-e.y),home=Math.hypot(e.homeX-e.x,e.homeY-e.y),skills=e.phase===2&&m.phase2Skills.length?m.phase2Skills:m.skills.length?m.skills:[defaultAttack[m.role]||basic],inRange=home<=m.leash&&d<=m.aggro&&!(p.defeatTimer>0);
-  const s=inRange&&e.atkCd<=0&&skills.find(s=>d<=s.range&&(e._studioCd[s.id]||0)<=w.time);
-  if(s){e.facing=local.x>=e.x?1:-1;e.cast=makeCast(s,e,local);if(e.boss){w.noteMusicCombat?.(e);sound.playBoss?.(e,'cast',p);}e._studioCd[s.id]=w.time+s.cooldown;}
+  const aggro=!e.boss&&w.localMapDifficulty?Math.min(m.aggro,w.localMapDifficulty.aggro):m.aggro;
+  const d=Math.hypot(local.x-e.x,local.y-e.y),home=Math.hypot(e.homeX-e.x,e.homeY-e.y),skills=e.phase===2&&m.phase2Skills.length?m.phase2Skills:m.skills.length?m.skills:[defaultAttack[m.role]||basic],inRange=home<=m.leash&&d<=aggro&&!(p.defeatTimer>0);
+  const s=inRange&&e.atkCd<=0&&mayStartLocalMonsterCast(w,e,w.time)&&skills.find(s=>d<=s.range&&(e._studioCd[s.id]||0)<=w.time);
+  if(s){e.facing=local.x>=e.x?1:-1;e.cast=makeCast(s,e,local);noteLocalMonsterCast(w,e);if(e.boss){w.noteMusicCombat?.(e);sound.playBoss?.(e,'cast',p);}e._studioCd[s.id]=w.time+s.cooldown;}
   else if(inRange&&d>Math.min(...skills.map(s=>s.range))&&e.atkCd<=0||!inRange&&home>12){
    const t=inRange?local:{x:e.homeX,y:e.homeY},dx=t.x-e.x,dy=t.y-e.y,dist=Math.hypot(dx,dy),speed=m.speed*(e.slowTimer>0?.45:1);if(dist>0){const q=w.terrainField('walk').move(e,dx/dist*Math.min(dist,speed*dt),dy/dist*Math.min(dist,speed*dt),Math.min(22,m.size*.22));e.moving=Math.hypot(q.x-e.x,q.y-e.y)>.01;e.facing=dx>=0?1:-1;e.x=q.x;e.y=q.y;}
   }

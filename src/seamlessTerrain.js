@@ -50,14 +50,70 @@ export function bossArena(z){
  const h=boss.studioHome||{x:z.w*.5,y:z.h*.25},r=h.radius>0?clamp(h.radius,120,400):Math.max(140,Math.min(370,Math.min(z.w,z.h)*.085));return {x:h.x,y:h.y,r,name:boss.name};
 }
 export function outsideBossArena(p,z,padding=75){const a=bossArena(z);if(!a||z.studio?.background||z.studio?.collisionMode==='replace')return p;const d=distance(p,a),r=a.r+padding;if(d>=r)return p;const a0=d>1?Math.atan2(p.y-a.y,p.x-a.x):Math.PI/2;return{x:clamp(a.x+Math.cos(a0)*r,90,z.w-90),y:clamp(a.y+Math.sin(a0)*r,100,z.h-100)};}
+
+function nearestOnLane(p,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+ const t=d2?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/d2,0,1):0;
+ return {x:a.x+t*dx,y:a.y+t*dy};
+}
+
+function roadNetwork(z,arena){
+ const seed=rng(z.id+'-roads'),start=z.spawn,paths=[],roadWidths=[];
+ const gates=(z.portals||[]).filter(p=>distance(p,start)>45);
+ const services=z.npcs||[];
+ const end=arena||[...gates,...services].sort((a,b)=>distance(b,start)-distance(a,start))[0];
+ const add=(line,width)=>{paths.push(line);roadWidths.push(width);};
+ if(end){
+  const dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
+  const bend=(seed()<.5?-1:1)*Math.min(length*.10,132);
+  const trunk=Array.from({length:17},(_,i)=>{
+   const t=i/16,sway=Math.sin(t*Math.PI)*bend/Math.max(1,length);
+   return {x:clamp(start.x+dx*t-dy*sway,0,z.w),y:clamp(start.y+dy*t+dx*sway,0,z.h)};
+  });
+  add(trunk,122);
+ }
+ // Nối đích gần mạng hiện có nhất trước. Các cổng chung một đoạn đường
+ // có thể nhập vào nhánh vừa xây thay vì kéo thêm một đường song song về giữa bản đồ.
+ const pending=[...gates.map(p=>({p,width:86})),...services.map(p=>({p,width:66}))];
+ while(pending.length){
+  let best;
+  for(const [index,{p,width}] of pending.entries()){
+   let joint=start,d=distance(p,start),tangent=null;
+   for(const line of paths)for(let j=1;j<line.length;j++){
+    const q=nearestOnLane(p,line[j-1],line[j]),gap=distance(p,q);
+    if(gap<d || (Math.abs(gap-d)<.01&&!tangent)){
+     joint=q;d=gap;
+     tangent={x:line[j].x-line[j-1].x,y:line[j].y-line[j-1].y};
+    }
+   }
+   if(!best || d<best.d)best={index,p,width,joint,d,tangent};
+  }
+  pending.splice(best.index,1);
+  if(best.d<=24)continue;
+  const {joint,p,tangent,d,width}=best;
+  if(!tangent||d<80){add([joint,p],width);continue;}
+  const len=Math.hypot(tangent.x,tangent.y);
+  const dx=p.x-joint.x,dy=p.y-joint.y;
+  const sign=dx*tangent.x+dy*tangent.y<0?-1:1;
+  const reach=sign*Math.min(d*.20,70)/Math.max(1,len);
+  const control={x:clamp(joint.x+dx*.24+tangent.x*reach,0,z.w),
+   y:clamp(joint.y+dy*.24+tangent.y*reach,0,z.h)};
+  const branch=Array.from({length:9},(_,i)=>{
+   const t=i/8,v=1-t;
+   return {x:v*v*joint.x+2*v*t*control.x+t*t*p.x,y:v*v*joint.y+2*v*t*control.y+t*t*p.y};
+  });
+  add(branch,width);
+ }
+ const hub=paths[0]?.[8]||start;
+ return {paths,roadWidths,hub};
+}
+
 export function landscapeLayout(z,allZones={}){
  if(!hasLandscape(z))return null;
  const spec=LANDSCAPES[z.id]||LANDSCAPES[z.studio?.terrainSource],t=THEMES[spec[0]],rand=rng(z.id),m=Math.min(z.w,z.h),arena=bossArena(z);
  const spawn=z.spawn,access=[spawn,...(z.portals||[]),...(z.npcs||[]),...(z.props||[]),...(z.spawns||[]).map(s=>s.studioHome).filter(Boolean)];
  for(const other of Object.values(allZones))for(const p of other.portals||[])if(p.target===z.id&&Number.isFinite(p.tx)&&Number.isFinite(p.ty))access.push({x:p.tx,y:p.ty});
- const hub={x:z.w*(.42+rand()*.16),y:z.h*(.48+rand()*.11)},paths=[];
- const pathTo=(a,b)=>{const vx=b.x-a.x,vy=b.y-a.y,d=Math.hypot(vx,vy),bend=Math.min(m*.065,d*.13)*(rand()>.5?1:-1);if(d<35)return;const mid={x:clamp((a.x+b.x)/2-vy/d*bend,70,z.w-70),y:clamp((a.y+b.y)/2+vx/d*bend,70,z.h-70)};paths.push([a,mid,b]);};
- for(const p of [spawn,...(z.portals||[]),...(z.npcs||[]),...(arena?[arena]:[])])pathTo(hub,p);
+ const {hub,paths,roadWidths}=roadNetwork(z,arena);
  const clear=(p,r)=>!access.some(q=>distance(p,q)<r+105)&&(!arena||distance(p,arena)>r+arena.r+100)&&paths.every(line=>line.slice(1).every((q,i)=>segmentDistance(p,line[i],q)>r+105));
  const obstacles=[],features=[];const place=(x,y,r,kind,visual)=>{const p={x,y,r,kind,flyPassable:!['cliff','building'].includes(kind)};if(!clear(p,r)||obstacles.some(o=>distance(p,o)<o.r+r+30))return false;obstacles.push(p);features.push({...p,visual});return true;};
  const motif=spec[1],water=motif==='water',stone=['crystal','mine','ridge','ravine','ruins','temple'].includes(motif);
@@ -67,14 +123,76 @@ export function landscapeLayout(z,allZones={}){
  }}
  const defaultVisual=motif==='bamboo'?'bamboo':motif==='grove'?'flower':motif==='forest'?'pine':motif==='crystal'?'crystal':motif==='mine'?'crystal':motif==='ruins'||motif==='temple'?'pillar':motif==='ridge'?'mesa':water?(spec[0]==='fire'?'rock':spec[0]==='bloom'?'flower':'rock'):'rock';
  const count=Math.round(45+m/42);for(let i=0;i<count*10&&features.length<count;i++){const x=85+rand()*(z.w-170),y=95+rand()*(z.h-190),r=28+rand()*45,visual=rand()>.79?'rock':defaultVisual;place(x,y,r,['forest','grove','bamboo'].includes(motif)&&visual!=='rock'?'tree':visual==='pillar'?'building':'rock',visual);}
- return {id:z.id,spec,t,arena,hub,paths,features,obstacles};
+ return {id:z.id,spec,t,arena,hub,paths,roadWidths,features,obstacles};
 }
 const ellipse=(g,x,y,rx,ry,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fill();};
 const stroke=(g,points,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();points.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();};
+function paintRoads(g,l){
+ const t=l.t;
+ // Tô hết một lớp trên cả mạng trước khi sang lớp tiếp theo. Màu nền
+ // của đường phủ mép ở chỗ nhập làn nên không còn vạch chạy qua giao lộ.
+ for(const [extra,color] of [[16,mix(t.base,t.dark,.21)],[7,mix(t.base,t.path,.48)],[0,mix(t.path,t.base,.18)]]){
+  l.paths.forEach((line,i)=>stroke(g,line,color,(l.roadWidths?.[i]??86)+extra));
+ }
+}
+function roadTexture(g,l,z,c,scale,textureIndex){
+ const layer=document.createElement('canvas');
+ layer.width=c.width;layer.height=c.height;
+ const mask=layer.getContext('2d');
+ const pattern=materialPattern(mask,textureIndex);
+ if(!pattern)return;
+ mask.scale(scale,scale);
+ // Phủ vân một lần trên toàn bộ mặt đường, kể cả các điểm giao nhau.
+ mask.fillStyle=pattern;
+ mask.fillRect(0,0,z.w,z.h);
+ mask.globalCompositeOperation='destination-in';
+ const lanes=document.createElement('canvas');
+ lanes.width=c.width;lanes.height=c.height;
+ const draw=lanes.getContext('2d');
+ draw.scale(scale,scale);
+ l.paths.forEach((line,i)=>stroke(draw,line,'#fff',l.roadWidths[i]-4));
+ mask.drawImage(lanes,0,0,z.w,z.h);
+ g.save();
+ g.globalAlpha=.34;
+ g.drawImage(layer,0,0,z.w,z.h);
+ g.restore();
+}
+function roadMargin(l,p){
+ let margin=Infinity;
+ for(const [i,line] of l.paths.entries()){
+  const halfWidth=(l.roadWidths?.[i]??86)/2;
+  for(let j=1;j<line.length;j++)margin=Math.min(margin,segmentDistance(p,line[j-1],line[j])-halfWidth);
+ }
+ return margin;
+}
+function roadGrain(g,l,rand){
+ const t=l.t;
+ const tones=[mix(t.path,t.light,.32),mix(t.path,t.base,.30),mix(t.path,t.dark,.20)];
+ for(const [i,line] of l.paths.entries()){
+  const halfWidth=l.roadWidths[i]/2;
+  for(let j=1;j<line.length;j++){
+   const a=line[j-1],b=line[j],len=distance(a,b);
+   if(!len)continue;
+   const dx=(b.x-a.x)/len,dy=(b.y-a.y)/len;
+   for(let d=rand()*10;d<len;d+=3.5+rand()*6){
+    const lateral=(rand()*2-1)*halfWidth;
+    const x=a.x+dx*d-dy*lateral,y=a.y+dy*d+dx*lateral;
+    g.fillStyle=tones[Math.floor(rand()*tones.length)];
+    g.globalAlpha=.18+rand()*.22;
+    g.fillRect(Math.round(x),Math.round(y),2+rand()*8,1+rand()*4);
+    if(d%3<1&&Math.abs(lateral)>halfWidth*.85&&roadMargin(l,{x,y})> -6){
+     g.fillStyle=mix(t.stone,t.base,.34);
+     g.fillRect(Math.round(x),Math.round(y),4+rand()*10,2+rand()*5);
+    }
+   }
+  }
+ }
+ g.globalAlpha=1;
+}
 const ring=(g,x,y,r,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(x,y,r,0,TAU);g.stroke();};
 function polygon(g,p,c){g.fillStyle=c;g.beginPath();p.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.closePath();g.fill();}
 function groundAccents(g,l,z,rand){
- const t=l.t,theme=l.spec[0],plant=['forest','bloom','swamp','river','jade'].includes(theme),spark=['cave','ink','star','sea','abyss','fire','blood'].includes(theme),isRoad=p=>l.paths.some(line=>line.slice(1).some((q,j)=>segmentDistance(p,line[j],q)<85));
+ const t=l.t,theme=l.spec[0],plant=['forest','bloom','swamp','river','jade'].includes(theme),spark=['cave','ink','star','sea','abyss','fire','blood'].includes(theme),isRoad=p=>roadMargin(l,p)<15;
  // Small clusters of fallen leaves, moss, stone chips, mineral glints or snow — floor-only.
  for(const f of l.features){const n=f.r>100?22:7;for(let i=0;i<n;i++){const a=rand()*TAU,d=f.r*(1.02+rand()*.40),x=Math.round(f.x+Math.cos(a)*d),y=Math.round(f.y+Math.sin(a)*d);if(x<45||y<55||x>z.w-45||y>z.h-55||isRoad({x,y})||l.arena&&distance({x,y},l.arena)<l.arena.r+30||l.features.some(o=>o.visual==='pond'&&distance({x,y},o)<o.r))continue;
   const p=4+rand()*8;g.globalAlpha=.55+rand()*.25;
@@ -106,17 +224,15 @@ export function drawRealmArena(g,z,view=null){
 }
 export function buildLandscapeBackground(z,layout){
  const l=layout||landscapeLayout(z);if(!l)return null;const c=document.createElement('canvas'),scale=Math.min(1,2048/Math.max(z.w,z.h));c.width=Math.round(z.w*scale);c.height=Math.round(z.h*scale);const g=c.getContext('2d'),t=l.t,rand=rng(z.id+'-art');g.imageSmoothingEnabled=true;g.scale(scale,scale);g.fillStyle=t.base;g.fillRect(0,0,z.w,z.h);
- const material=landscapeMaterialSpec(l.spec),rev=landscapeMaterialRevision(),ground=materialPattern(g,material.ground),road=materialPattern(g,material.road);c.landscapeMaterialRevision=rev;c.mapSignatureRevision=mapSignatureRevision(z);c.signaturePoints=c.mapSignatureRevision?signatureLandmarks(z,l):[];c.motionProps=[];c.motionFeatures=l.features;
+ const material=landscapeMaterialSpec(l.spec),rev=landscapeMaterialRevision(),ground=materialPattern(g,material.ground);c.landscapeMaterialRevision=rev;c.mapSignatureRevision=mapSignatureRevision(z);c.signaturePoints=c.mapSignatureRevision?signatureLandmarks(z,l):[];c.motionProps=[];c.motionFeatures=l.features;
  const paintProp=(visual,x,y,r,variant)=>{if((rev&2)&&isMovingMaterial(visual)){c.motionProps.push({spec:l.spec,visual,x,y,r,variant});return true;}return drawMaterialProp(g,l.spec,visual,x,y,r,variant);};
  if(ground){g.imageSmoothingEnabled=false;g.fillStyle=ground;g.fillRect(0,0,z.w,z.h);g.globalAlpha=.20;g.fillStyle=t.base;g.fillRect(0,0,z.w,z.h);g.globalAlpha=1;}
  // Coherent color fields, then crisp fine-grain grass/sand/stone texture. No repeating image tiles or chunky streaks.
  for(let i=0;i<360;i++){const x=rand()*z.w,y=rand()*z.h,r=70+rand()*230;g.globalAlpha=(ground?.025:.10)+rand()*(ground?.05:.10);ellipse(g,x,y,r,r*(.42+rand()*.45),i%3?t.dark:t.light);}g.globalAlpha=1;
  const pixel=Math.max(1,1/scale);for(let i=0;i<48000;i++){const x=rand()*z.w,y=rand()*z.h;g.fillStyle=mix(t.base,i%3?t.light:t.dark,.10+rand()*.22);g.fillRect(x,y,pixel*(1+rand()*1.2),pixel*(1+rand()*1.2));}
- // Ground lanes are continuous, with curb and weathered highlights; every portal is linked.
- for(const p of l.paths){if(road){g.globalAlpha=.42;stroke(g,p,t.dark,156);g.globalAlpha=1;stroke(g,p,mix(t.path,t.dark,.28),146);stroke(g,p,road,138);g.globalAlpha=.16;stroke(g,p,t.path,134);g.globalAlpha=1;}else{stroke(g,p,t.dark,174);stroke(g,p,mix(t.path,t.dark,.28),158);stroke(g,p,t.path,142);stroke(g,p,mix(t.path,t.light,.16),132);}}
- // Weathered edges: irregular tiny fragments of the local floor texture soften lanes.
- for(const line of l.paths)for(let j=1;j<line.length;j++){const a=line[j-1],b=line[j],len=distance(a,b),dx=(b.x-a.x)/Math.max(1,len),dy=(b.y-a.y)/Math.max(1,len);for(let d=12;d<len;d+=14+rand()*15){for(const sign of [-1,1]){const offset=(64+rand()*18)*sign,x=a.x+dx*d-dy*offset,y=a.y+dy*d+dx*offset;g.globalAlpha=.38+rand()*.32;g.fillStyle=ground||t.base;g.fillRect(x-6,y-5,8+rand()*13,6+rand()*10);}}}g.globalAlpha=1;
- for(let i=0;i<6500;i++){const x=rand()*z.w,y=rand()*z.h;if(!l.paths.some(p=>p.slice(1).some((q,j)=>segmentDistance({x,y},p[j],q)<56)))continue;g.fillStyle=mix(t.path,i%2?t.light:t.dark,.19);g.fillRect(x,y,4+rand()*9,3);}
+ paintRoads(g,l);
+ roadTexture(g,l,z,c,scale,material.road);
+ roadGrain(g,l,rng(z.id+'-road-grain'));
  // Wetlands and lava are actual collision footprints. Shore edge is the same radius as collider.
  const ponds=l.features.filter(f=>f.visual==='pond');for(const f of ponds){const shore=Array.from({length:38},(_,i)=>{const a=i*TAU/38,rr=f.r+14+Math.sin(i*2.4)*9+Math.cos(i*.8)*8;return{x:f.x+Math.cos(a)*rr,y:f.y+Math.sin(a)*rr};});polygon(g,shore,t.dark);ellipse(g,f.x,f.y,f.r+6,f.r+6,t.stone);}
  for(const f of ponds)ellipse(g,f.x,f.y,f.r,f.r,t.water);
@@ -142,7 +258,7 @@ export function landscapeThumbnail(z,allZones={}){
  const signature=JSON.stringify([z.id,z.w,z.h,z.spawn,z.portals,z.npcs,z.props,z.spawns?.map(s=>[s.boss,s.studioHome]),Object.values(allZones).flatMap(o=>(o.portals||[]).filter(p=>p.target===z.id).map(p=>[p.tx,p.ty]))]);
  if(previews.has(signature))return previews.get(signature);
  const l=landscapeLayout(z,allZones),c=document.createElement('canvas');c.width=112;c.height=Math.round(112*z.h/z.w);const g=c.getContext('2d');g.scale(c.width/z.w,c.height/z.h);g.fillStyle=l.t.base;g.fillRect(0,0,z.w,z.h);
- for(const p of l.paths){stroke(g,p,l.t.dark,200);stroke(g,p,l.t.path,144);}
+ paintRoads(g,l);
  for(const f of l.features)ellipse(g,f.x,f.y,f.r,f.r,f.visual==='pond'?l.t.water:f.kind==='tree'?l.t.light:l.t.dark);
  if(l.arena){ellipse(g,l.arena.x,l.arena.y,l.arena.r,l.arena.r,l.t.stone);ring(g,l.arena.x,l.arena.y,l.arena.r,l.t.accent,40);}
  const url=c.toDataURL('image/png');previews.set(signature,url);while(previews.size>64)previews.delete(previews.keys().next().value);return url;

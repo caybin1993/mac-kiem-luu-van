@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {BAO_ITEMS,baoCollection,baoSkin,buyBao,equipBao,baoArtUrl,creditBaoTest,canBaoTest} from '../src/baoCac.js';
+import {BAO_ITEMS,baoCollection,baoSkin,buyBao,equipBao,baoArtUrl,creditBaoTest,canBaoTest,equippedCharacterSkin} from '../src/baoCac.js';
+import {prepareInterrealmProfile} from '../src/interrealmLocalSave.js';
 import {MOUNTS,WINGS} from '../src/data.js';
 import {createDefaultProfile,normalizeLoadedProfile} from '../src/state.js';
 const local={hostname:'127.0.0.1',search:'?admin=1'},normal={hostname:'127.0.0.1',search:''},remote={hostname:'game.example',search:'?admin=1'};
 const p={jade:10000,nguyenBao:25000,mounts:{equipped:'fox',unlocked:['fox'],mounted:true},wings:{equipped:'feather',unlocked:['feather']}};
 const save=()=>true,fail=()=>false;
-assert.equal(BAO_ITEMS.length,6); assert.equal(MOUNTS.length,10);assert.equal(WINGS.length,10);
+assert.equal(BAO_ITEMS.length,9); assert.equal(MOUNTS.length,10);assert.equal(WINGS.length,10);
 assert.equal(createDefaultProfile().baoCac.balance,0);
 assert.equal(baoCollection(p).balance,0);
 assert.equal(buyBao(p,'bao-long-uyen',save,local).ok,false);
@@ -37,5 +38,28 @@ assert.equal(baoCollection({baoCac:{version:2,balance:1.5}}).balance,0);
 assert.equal(baoCollection({baoCac:{owned:['bad','bao-long-uyen','bao-long-uyen'],equipped:{wing:'bao-long-uyen'}}}).equipped.wing,null);
 assert.equal(canBaoTest({_studioSandbox:true,cloudOwnerUid:'x'},local),false);
 assert.equal(creditBaoTest({_studioSandbox:true},'tn500',fail,normal).ok,true);
-for(const i of BAO_ITEMS){const b=fs.readFileSync(baoArtUrl(i.id));assert.equal(b.readUInt32BE(16),384);assert.equal(b.readUInt32BE(20),384);assert.equal(b[25],6);}
-console.log('PASS: Tiên Ngọc riêng, nạp thử local, chặn online/nonadmin, rollback, giữ quyền sở hữu v1, không đổi Linh Ngọc/Nguyên Bảo, 6 ảnh RGBA.');
+for(const i of BAO_ITEMS){
+ const b=fs.readFileSync(baoArtUrl(i.id));
+ if(i.kind!=='character'){assert.equal(b.readUInt32BE(16),384);assert.equal(b.readUInt32BE(20),384);assert.equal(b[25],6);}
+ else assert.equal(b.subarray(1,4).toString(),'PNG');
+}
+assert.equal(equipBao(p,'lam_van','character',save).ok,false);
+assert.equal(buyBao(p,'lam_van',save,local).ok,true);
+assert.equal(equippedCharacterSkin(p),null);
+assert.equal(equipBao(p,'lam_van','character',save).ok,true);
+assert.equal(equippedCharacterSkin(p),'lam_van');
+assert.equal(equipBao(p,'lam_van','wing',save).ok,false);
+assert.equal(equipBao(p,null,'character',save).ok,true);
+assert.equal(equippedCharacterSkin(p),null);
+assert.ok(baoCollection(p).owned.includes('lam_van'));
+const oldLook={_studioLocalRun:true,characterSkin:'son_tra'};
+assert.equal(baoCollection(oldLook).equipped.character,'son_tra');
+assert.equal(equipBao(oldLook,null,'character',save).ok,true);
+assert.equal(equippedCharacterSkin(oldLook),null);
+assert.ok(baoCollection(oldLook).owned.includes('son_tra'));
+globalThis.localStorage={getItem:()=>null};
+const interrealm={_studioSandbox:true,items:{}};
+prepareInterrealmProfile(interrealm);
+assert.equal(creditBaoTest(interrealm,'tn500',fail,local).ok,false);
+assert.equal(baoCollection(interrealm).balance,0);
+console.log('Đạt kiểm thử ví, mua bán, ba loại ô ngoại trang, hồ sơ cũ và hoàn tác khi lưu lỗi.');

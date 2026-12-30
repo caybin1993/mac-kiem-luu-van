@@ -1,0 +1,12 @@
+.city-npc-head{display:grid!important;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:3px 10px;text-align:left}
+.city-npc-head .city-npc-portrait{grid-column:1;grid-row:1/span 2;width:64px;height:76px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 1px #091819);align-self:center}
+.city-npc-head>div{grid-column:2;grid-row:1/span 2;min-width:0}
+.city-npc-head>h3,.city-npc-head>.npc-role-pill{grid-column:2;margin:0;justify-self:start;max-width:100%}
+.city-npc-head>h3{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+.city-npc-head .npc-role-pill{font-size:10px;white-space:normal}
+.city-order-panel{display:grid;gap:6px;margin:6px 0;min-width:0}
+.city-order-card{border-color:#778b71;background:linear-gradient(135deg,#1f3531,#19272d)}
+.city-order-card .sq-claim-btn{white-space:normal;flex-shrink:0}
+.city-order-card .sq-top b{color:#e6d0a0}
+.city-order-card.is-ready{border-color:#87d7a5}
+@media(max-width:360px){.city-npc-head{grid-template-columns:48px minmax(0,1fr)}.city-npc-head .city-npc-portrait{width:48px;height:58px}}

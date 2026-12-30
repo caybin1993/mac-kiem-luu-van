@@ -1,4 +1,5 @@
-import {costumeLookFromProfile} from './gearCostume.js';
+import {characterSkinLook,costumeLookFromProfile} from './gearCostume.js';
+import {baoArtUrl,baoCollection,baoItem,canBaoTest,equipBao,equippedCharacterSkin} from './baoCac.js';
 import {setAuraFromProfile,drawGearSetAura} from './gearSetVisual.js';
 import {renderSetBonusMarkup} from './gameplayDepth.js';
 import {gearElementBadge,gearElementLabel,GEAR_ELEMENT_FILTERS} from './gearElementUI.js';
@@ -65,6 +66,7 @@ export function wardrobePanel(p,st,selectedKey,slotFilter,expanded=false){
     </div>
     <div class="wardrobe-rail">${['treasure','back','belt','ring'].map(slot).join('')}</div>
    </div>
+   ${!p.cloudOwnerUid&&(canBaoTest(p)||baoCollection(p).owned.some(id=>baoItem(id)?.kind==='character'))?skinSlot(p):''}
    <div class="dual-weapon-tray" aria-label="Khay Song Binh">
      ${dualCard('weapon', dual[0], 0)}
      ${dualCard('weapon2', dual[1], 1)}
@@ -79,13 +81,67 @@ export function wardrobePanel(p,st,selectedKey,slotFilter,expanded=false){
  </section>`;
 }
 
-export function drawWardrobeAvatar(canvas,p){
+function skinSlot(profile) {
+ const active=equippedCharacterSkin(profile);
+ return `<div class="wardrobe-skin-slot">
+   <button type="button" id="skin-slot" class="wardrobe-gear ${active?'filled rar-4':'vacant'}"
+     aria-expanded="false" aria-controls="skin-collection"
+     aria-label="Ô ngoại trang · ${active?baoItem(active).name:'Trống'}">
+     <span class="wardrobe-gear-icon"><img src="${active?baoArtUrl(active):'assets/gear/body_0.png'}" alt=""></span>
+     <span class="wardrobe-gear-label">Ngoại trang</span>
+   </button>
+   <section id="skin-collection" class="wardrobe-skins" aria-label="Bộ sưu tập ngoại trang" hidden></section>
+ </div>`;
+}
+
+export function bindWardrobeSkins(root, profile, persist, openShop, initiallyOpen=false) {
+ const slot = root.querySelector('#skin-slot');
+ if (!slot) return;
+ const panel = root.querySelector('#skin-collection');
+ const avatar = root.querySelector('.wardrobe-avatar');
+ function render(message='') {
+   const active=equippedCharacterSkin(profile);
+   const owned=baoCollection(profile).owned.filter(id=>baoItem(id)?.kind==='character');
+   slot.classList.toggle('vacant',!active);
+   slot.classList.toggle('filled',!!active);
+   slot.classList.toggle('rar-4',!!active);
+   slot.querySelector('img').src=active?baoArtUrl(active):'assets/gear/body_0.png';
+   slot.setAttribute('aria-label','Ô ngoại trang · '+(active?baoItem(active).name:'Trống'));
+   panel.innerHTML=`<h3>Ngoại trang đã sở hữu</h3>
+     ${owned.length?owned.map(id=>`<button class="skin-owned" type="button" data-skin-item="${id}" ${id===active?'disabled':''}>
+       <img src="${baoArtUrl(id)}" alt=""><span>${baoItem(id).name}<small>${id===active?'Đang mặc':'Mặc vào ô'}</small></span>
+     </button>`).join(''):'<p>Ô đang trống. Có thể mua ngoại trang ở Bảo Các.</p>'}
+     <div class="wardrobe-skin-actions">
+       ${active?'<button type="button" class="ui-btn-sm" data-skin-remove>Tháo</button>':''}
+       <button type="button" class="ui-btn-sm" data-skin-shop>Đến Bảo Các</button>
+     </div><p role="status">${message}</p>`;
+   panel.querySelectorAll('[data-skin-item]').forEach(button=>button.onclick=()=>apply(button.dataset.skinItem));
+   panel.querySelector('[data-skin-shop]').onclick=openShop;
+   const remove=panel.querySelector('[data-skin-remove]');
+   if(remove)remove.onclick=()=>apply(null);
+ }
+ function apply(id) {
+   const result=equipBao(profile,id,'character',persist);
+   if(result.ok)drawWardrobeAvatar(avatar,profile);
+   render(result.msg);
+ }
+ const open=visible=>{
+   panel.hidden=!visible;
+   slot.setAttribute('aria-expanded',String(visible));
+   if(visible)render();
+ };
+ slot.onclick=()=>open(panel.hidden);
+ if(initiallyOpen)open(true);
+}
+
+export function drawWardrobeAvatar(canvas,p,previewSkin){
  if(!canvas)return;
  const g=canvas.getContext('2d'); if(!g)return;
  g.clearRect(0,0,canvas.width,canvas.height);
  g.imageSmoothingEnabled=false;
  drawGearSetAura(g,80,169,setAuraFromProfile(p),0,{scale:1.4,quiet:true});
- drawCharacterSprite(g,80,159,{characterId:p.characterId||'',gender:p.gender,hat:p.hat,robe:p.robe,costumeLook:costumeLookFromProfile(p),weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),weaponAppearance:equippedWeaponAppearance(p),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
+ const costumeLook=previewSkin?characterSkinLook(previewSkin):costumeLookFromProfile(p);
+ drawCharacterSprite(g,80,159,{characterId:p.characterId||'',gender:p.gender,hat:p.hat,robe:p.robe,costumeLook,weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),weaponAppearance:equippedWeaponAppearance(p),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
 }
 
 export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter='*',filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded=false,pickupExpanded=false,inlineDetail=true}){

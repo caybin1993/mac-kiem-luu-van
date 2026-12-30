@@ -1,4 +1,7 @@
 // Tông Môn tự lập — mô phỏng Studio, không phải xác thực máy chủ.
+import {guildLevel,guildBusy} from './guildAscension.js';
+import {cleanupRetreatMember} from './guildRetreat.js';
+import {cancelTrainingFor} from './guildDaily.js';
 import {SECTS} from './sect.js';
 export const GUILD_ROLES=Object.freeze({leader:'Tông chủ',deputy:'Phó tông chủ',elder:'Trưởng lão',member:'Đệ tử'});
 export const GUILD_BUILDINGS=Object.freeze({hall:{name:'Đại điện',max:5,desc:'Mỗi cấp tăng 2 chỗ thành viên.'},ward:{name:'Hộ sơn đại trận',max:4,desc:'Mỗi cấp tăng 5% HP đồng môn AI khi thủ lãnh địa.'},vault:{name:'Tàng Bảo Các',max:5,desc:'Mỗi cấp sau cấp 1 tăng 5% quỹ xây dựng nhận từ chiến thắng.'}});
@@ -9,14 +12,14 @@ const cleanName=n=>String(n??'').normalize('NFC').trim().replace(/\s+/g,' ');
 const nameOk=n=>n.length>=3&&n.length<=28&&/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(n);
 const member=(id,name,role='member',wallet=100)=>({id,name,role,wallet,merit:0,donated:{}});
 export function ensureGuildStudio(s){if(!s.guildStudio)s.guildStudio={version:1,founderWallet:250,guild:null};return s.guildStudio;}
-export function guildCapacity(g){return 4+2*g.buildings.hall;}
-export function guildCan(s,action){const g=s.guildStudio?.guild,m=g?.members.find(m=>m.id===g.actor);return !!m&&permissions[m.role]?.includes(action)&&!s.active;}
+export function guildCapacity(g){return 4+2*g.buildings.hall+(guildLevel(g)-1)*2;}
+export function guildCan(s,action){const g=s.guildStudio?.guild,m=g?.members.find(m=>m.id===g.actor);return !!m&&permissions[m.role]?.includes(action)&&!guildBusy(s);}
 export function guildFound(s,name,school,now=Date.now()){
- const b=ensureGuildStudio(s),n=cleanName(name);if(s.active||b.guild||b.founderWallet<100||!nameOk(n)||!SECTS.some(x=>x.id===school)||SECTS.some(x=>x.name.toLocaleLowerCase('vi')===n.toLocaleLowerCase('vi')))return false;
+ const b=ensureGuildStudio(s),n=cleanName(name);if(guildBusy(s)||b.guild||b.founderWallet<100||!nameOk(n)||!SECTS.some(x=>x.id===school)||SECTS.some(x=>x.name.toLocaleLowerCase('vi')===n.toLocaleLowerCase('vi')))return false;
  b.founderWallet-=100;b.guild={id:'guild-'+now,name:n,school,actor:'founder',members:[member('founder','Bản thân','leader',b.founderWallet)],buildings:{hall:1,ward:0,vault:1},fund:40,denied:[],departed:{},territories:{},log:[],victories:0};guildLog(b.guild,'Thành lập Tông Môn',now);return true;
 }
 function guildLog(g,text,now=Date.now()){g.log.unshift({at:now,text});if(g.log.length>80)g.log.length=80;}
-export function guildSetActor(s,id){const g=s.guildStudio?.guild;if(s.active||!g?.members.some(m=>m.id===id))return false;g.actor=id;return true;}
+export function guildSetActor(s,id){const g=s.guildStudio?.guild;if(guildBusy(s)||!g?.members.some(m=>m.id===id))return false;g.actor=id;return true;}
 export function guildApplications(g){return GUILD_CANDIDATES.filter(c=>!g.members.some(m=>m.id===c.id)&&!g.denied.includes(c.id));}
 export function guildRecruit(s,id,accept,now=Date.now()){
  const g=s.guildStudio?.guild;if(!guildCan(s,'recruit'))return false;const c=guildApplications(g).find(x=>x.id===id);if(!c||accept&&g.members.length>=guildCapacity(g))return false;
@@ -25,11 +28,11 @@ export function guildRecruit(s,id,accept,now=Date.now()){
 export function guildReopenApplications(s){if(!guildCan(s,'recruit'))return false;s.guildStudio.guild.denied=[];return true;}
 export function guildPromote(s,id,role,now=Date.now()){
  const g=s.guildStudio?.guild;if(!guildCan(s,'promote')||!['deputy','elder','member'].includes(role))return false;const m=g.members.find(x=>x.id===id);if(!m||m.role==='leader'||m.role===role)return false;
- const caps={deputy:1,elder:2,member:Infinity};if(g.members.filter(x=>x.role===role).length>=caps[role])return false;m.role=role;guildLog(g,m.name+' · '+GUILD_ROLES[role],now);return true;
+ const caps={deputy:1,elder:2,member:Infinity};if(g.members.filter(x=>x.role===role).length>=caps[role])return false;m.role=role;m.duty=null;guildLog(g,m.name+' · '+GUILD_ROLES[role],now);return true;
 }
 export function guildRemove(s,id,now=Date.now()){
  const g=s.guildStudio?.guild;if(!guildCan(s,'remove')||id===g.actor)return false;const m=g.members.find(x=>x.id===id),actor=g.members.find(x=>x.id===g.actor);if(!m||m.role==='leader'||actor.role==='deputy'&&m.role!=='member')return false;
- (g.departed??={})[id]=m;g.members=g.members.filter(x=>x.id!==id);guildLog(g,'Rời Tông Môn: '+m.name,now);return true;
+ cancelTrainingFor(g,id);cleanupRetreatMember(g,id,now);m.duty=null;m.disciple="outer";(g.departed??={})[id]=m;g.members=g.members.filter(x=>x.id!==id);guildLog(g,'Rời Tông Môn: '+m.name,now);return true;
 }
 export function guildDonate(s,amount,now=Date.now()){
  const g=s.guildStudio?.guild;if(!guildCan(s,'donate')||!validInt(amount)||amount<10||amount%10!==0)return false;const m=g.members.find(x=>x.id===g.actor),d=day(now),used=m.donated[d]||0;if(amount>m.wallet||used+amount>50)return false;

@@ -11,7 +11,7 @@ function remember(asset,img){images.delete(asset);images.set(asset,img);while(im
 export function primeAuthoredScene(spec,img){if(spec&&img)remember(spec.atlas,img);}
 function imageFor(spec){
  let img=images.get(spec.atlas);
- if(!img&&typeof Image!=='undefined'){img=new Image();img.src=(typeof location!=='undefined'&&location.pathname.includes('/studio/')?'../':'')+spec.atlas;}
+ if(!img&&typeof Image!=='undefined'){img=new Image();img.src=(typeof location!=='undefined'&&location?.pathname?.includes('/studio/')?'../':'')+spec.atlas;}
  if(img)remember(spec.atlas,img);
  return img?.complete&&img.naturalWidth?img:null;
 }

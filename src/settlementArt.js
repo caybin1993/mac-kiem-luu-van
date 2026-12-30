@@ -292,6 +292,8 @@ function themedBuilding(g,typ,x,y,w,h,theme){
  if(typ==='palace'||typ==='tower'){roof(g,x,y-h*.78,w*.65,h*.40,roofTint);ell(g,x,y-h*1.02,4,4,theme==='demon'?'#ff784c':'#f4d482');}
  for(const side of [-1,1])lantern(g,x+side*w*.41,y+h*.17,theme!=='demon');
 }
+// Reuse original settlement pixel-art primitives for the independent guild map.
+export {themedBuilding as drawSettlementBuilding,stone as drawSettlementStone,pool as drawSettlementPool,lantern as drawSettlementLantern};
 export function buildSettlementBackground(z,img=null){
  const spec=SETTLEMENTS[z.id],bg=document.createElement('canvas');bg.width=z.w;bg.height=z.h;
  const g=bg.getContext('2d');g.imageSmoothingEnabled=false;

@@ -1,7 +1,7 @@
 import {allMapIds,getMap,buildRuntimeMap} from '/src/studioWorldModel.js';
 import {worldGroup} from '/src/worldHierarchy.js';
 import {hierarchyDiagram,hierarchyDistrict,hierarchyDetail} from '/src/worldHierarchyUI.js';
-import {realmMaps,realmAtlasMap,realmAtlasSelection} from '/src/realmAtlas.js';
+import {realmMaps,realmAtlasMap,realmAtlasSelection} from '/src/realmAtlas.js?v=20261230artfix';
 const $=id=>document.getElementById(id);
 let maps=[],selected='village',group='home',realm='mortal';
 function render(){

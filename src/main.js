@@ -1,4 +1,4 @@
-import {WEATHER_ICON} from './mapWeather.js';
+import {weatherIconUrl} from './featureIcons.js';
 import {RELEASE35} from './release35Data.js';
 import {activateRelease,hasReleaseCombat} from './releaseRuntime.js';
 import {getCombat} from './studioCombatModel.js';
@@ -31,7 +31,7 @@ import { syncPetCombatUi } from './cultivationDepthUI.js';
 import {syncComboFeedback,createPowerGainPresenter,positionPowerGain} from './combatFeedbackUI.js';
 import {renderGearPrompt,updateGearPromptStatus,positionGearPrompt} from './gearPromptUI.js';
 import {syncHudRadar} from './minimapProjection.js';
-import { renderModalContent } from './modals.js?v=20261229tomb1';
+import { renderModalContent, styleGamePanel } from './modals.js?v=20261230allpanels';
 import { openPlayerContextMenu, renderPartyHud } from './social.js?v=20261229hudclean1';
 import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
@@ -45,6 +45,8 @@ import { setVfxSheetOverrides } from './elementalVfxArt.js';
 import { applyScreenPresentation } from './studioScreenRuntime.js';
 import { loadStudioImage } from './studioWorldRender.js';
 import {localRunRequested,parseLocalRun,createLocalRunSession,localRunAssets} from './studioLocalRun.js';
+import {prepareInterrealmProfile,isInterrealmProfile,readInterrealm,commitInterrealm,observeInterrealmSave,interrealmSaveMessage} from './interrealmLocalSave.js';
+import {mountInterrealm} from './interrealmPanel.js';
 import {validateRuntimeTerrain} from './studioTerrainValidation.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -144,15 +146,6 @@ function applyDisplayMode(mode=displayMode){
   displayMode=resolveDisplayLayout(mode,window.innerWidth,window.innerHeight).preferred;
   try{if(!isLocalStudioRun)localStorage.setItem('vbvd_view_mode',displayMode);}catch{}
   syncDisplayLayout();
-}
-function weatherEmoji(name,isNight){
-  const s=String(name||'').toLowerCase();
-  if(s.includes('lôi')||s.includes('sấm'))return '⛈️';
-  if(s.includes('mưa')||s.includes('vũ'))return '🌧️';
-  if(s.includes('tuyết')||s.includes('sương giá'))return '❄️';
-  if(s.includes('đào')||s.includes('hoa'))return '🌸';
-  if(s.includes('sương')||s.includes('vụ'))return '🌫️';
-  return isNight?'🌙':'☀️';
 }
 function cycleDisplayMode(){const modes=['wide','landscape','near'];applyDisplayMode(modes[(modes.indexOf(displayMode)+1)%modes.length]);}
 
@@ -887,7 +880,9 @@ function syncHud() {
   const wText = `${daylight.label} · ${visualWeather.label} · Thiên tượng: ${wNow.name}`;
   const wIcon = $('#hud-weather-icon');
   if (wIcon) {
-    wIcon.textContent = visualWeather.kind==='clear'?weatherEmoji(visualWeather.label,isNight):(WEATHER_ICON[visualWeather.kind]||weatherEmoji(visualWeather.label,isNight));
+    const image=wIcon.querySelector('img');
+    const src=weatherIconUrl(visualWeather.kind,isNight);
+    if(image && image.getAttribute('src')!==src)image.setAttribute('src',src);
     wIcon.title = wText;
     wIcon.setAttribute('aria-label', wText);
   }
@@ -1001,12 +996,12 @@ function syncHud() {
   }
 
   $('#btn-auto-hunt').classList.toggle('active', world.autoHunt);
-  $('#btn-auto-hunt').textContent = world.autoHunt ? 'Đang Tự Động' : 'Tự Động';
+  $('#btn-auto-hunt .feature-auto-label').textContent = world.autoHunt ? 'Đang Tự Động' : 'Tự Động';
   const farmBtn = $('#btn-auto-farm');
   if (farmBtn) {
     const farming = Boolean(world.autoHunt && world.autoFarmMode);
     farmBtn.classList.toggle('active', farming);
-    farmBtn.textContent = farming ? 'Auto ●' : 'Auto';
+    farmBtn.querySelector('.feature-auto-label').textContent = farming ? 'Auto ●' : 'Auto';
   }
   $('#btn-meditate').classList.toggle('active', world.player.meditating);
   const rideBtn = $('#btn-toggle-mount');
@@ -1028,13 +1023,36 @@ function syncHud() {
 
 function openModal(type) {
   if (!world) return;
+  const interrealm = isInterrealmProfile(world.profile);
+  if (type === 'interrealm' && !interrealm) return;
   if(isLocalOfflineMode()&&['online','friends','mail','welfare','rank','worldBoss','serverEvents','giftcode','feedback'].includes(type)){showAlert('Chức năng này cần kết nối máy chủ.');return;}
-  if(type==='admin'&&!isAdminUnlocked())return;
+  if(type==='admin'&&(interrealm||!isAdminUnlocked()))return;
   if(type==='bag') {world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';world._bagSearch='';}
   activeModalType = type;
+
   const hdr = $('.modal-header');
   if (hdr) hdr.classList.toggle('dudo-header', type === 'map');
   $('#modal-backdrop').classList.remove('hidden');
+  if (type === 'interrealm') {
+    styleGamePanel(type,$('#modal-body'),$('#modal-title'));
+    $('#modal-title').textContent = 'Liên giới & Đạo lữ';
+    const body = $('#modal-body');
+    body.innerHTML = '<div class="interrealm-panel in-game"><p>Đổi vai sang Nguyệt hoặc Phong để thử phía đối diện. Mọi giao dịch dùng phút thử bên dưới.</p><div id="profile"></div><nav aria-label="Các hệ thống Liên giới"></nav><output aria-live="polite"></output><div data-interrealm-content></div><details><summary>Nhật ký thao tác</summary><div id="log"></div></details></div>';
+    const saveNotice=document.createElement('p');
+    saveNotice.id='interrealm-save-notice';
+    saveNotice.setAttribute('role','status');
+    saveNotice.textContent=$('#btn-hud-interrealm')?.title||interrealmSaveMessage.pending;
+    body.firstElementChild.prepend(saveNotice);
+    mountInterrealm(body.firstElementChild, {
+      read: () => readInterrealm(world.profile),
+      commit: state => {
+        commitInterrealm(world.profile, state);
+        syncHud();
+      }
+    });
+    body.scrollTop = 0;
+    return;
+  }
   renderModalContent({
     type,
     world,
@@ -1070,7 +1088,7 @@ function startGame(profile,studioRun=null) {
     },promptMs);
   }
   if(isLocalOfflineMode()){
-    $('#hud-player-name')?.setAttribute('title',studioRun?'Chạy game cục bộ · hồ sơ thử trong bộ nhớ':'Chế độ ngoại tuyến · lưu trên máy');
+    $('#hud-player-name')?.setAttribute('title',isInterrealmProfile(profile)?'Liên giới · hồ sơ thử riêng':studioRun?'Chạy game cục bộ · hồ sơ thử trong bộ nhớ':'Chế độ ngoại tuyến · lưu trên máy');
     ['btn-hud-mail','btn-hud-welfare','btn-hud-rank','btn-hud-boss','btn-hud-chat'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
   }
 
@@ -1180,7 +1198,7 @@ function startGame(profile,studioRun=null) {
     world.studioCombat=studioRun.combat;world.studioContent=studioRun.content;
     world.studioCharacter=studioRun.character;world._studioRun=studioRun;
     displayMode=studioRun.config.display;
-    pushLootLog(studioRun.label+' · phiên thử cục bộ, không lưu tiến trình.');
+    pushLootLog(isInterrealmProfile(profile)?'Phiên thử Liên giới · lưu riêng trên máy':studioRun.label+' · phiên thử cục bộ, không lưu tiến trình.');
   }
   if(!studioRun){world.studioCombat=getCombat(RELEASE35);world.studioContent=getContent(RELEASE35);}
   world._onChangeDisplayMode = applyDisplayMode;
@@ -1209,7 +1227,29 @@ function startGame(profile,studioRun=null) {
   bindGameplayControls();
   // Both local Admin Test and Studio playtest begin on the actual game field.
   // The tools are opt-in so the full-screen modal cannot cover the avatar at spawn.
-  if(isAdminPanelAllowed()){
+  if(isInterrealmProfile(profile)){
+    const button=document.createElement('button');
+    button.type='button';
+    button.id='btn-hud-interrealm';
+    button.className='hud-settings-btn';
+    button.textContent='Liên giới';
+    const status=document.createElement('span');
+    status.setAttribute('aria-live','polite');
+    status.className='interrealm-save-status';
+    button.append(status);
+    observeInterrealmSave(profile,state=>{
+      const failed=state==='conflict'||state==='unavailable';
+      status.textContent=failed?' · Chưa lưu':'';
+      button.dataset.saveState=state;
+      button.title=interrealmSaveMessage[state];
+      button.setAttribute('aria-label','Liên giới. '+interrealmSaveMessage[state]);
+      const notice=$('#interrealm-save-notice');
+      if(notice)notice.textContent=interrealmSaveMessage[state];
+      if(failed)pushLootLog(interrealmSaveMessage[state]);
+    });
+    button.onclick=()=>openModal('interrealm');
+    $('#btn-hud-menu')?.before(button);
+  }else if(isAdminPanelAllowed()){
     const tools=document.querySelector('.hud-action-group');
     if(tools&&!$('#studio-local-open-admin')){const b=document.createElement('button');b.type='button';b.id='studio-local-open-admin';b.className='hud-settings-btn';b.textContent='Test';b.title=(studioRun?.label||'Admin Test')+' · Bảng công cụ kiểm thử (F8)';b.setAttribute('aria-label','Bảng công cụ kiểm thử cục bộ');b.onclick=()=>openModal('admin');tools.insertBefore(b,$('#btn-hud-menu'));}
   }
@@ -1225,7 +1265,7 @@ function startGame(profile,studioRun=null) {
       location.reload();
     });
   }).catch(() => {});
-  let last = performance.now();
+  let lastFrameTime = null;
   let nextPresenceAt = 0;
   let nextCloudAt = performance.now() + CLOUD_AUTOSAVE_MS;
   let cloudPending = false;
@@ -1239,8 +1279,10 @@ function startGame(profile,studioRun=null) {
   const useRtdb = isRtdbConfigured();
   const studioPeers=openStudioPeerLab(world);if(studioPeers)window.addEventListener('pagehide',()=>studioPeers.close(),{once:true});
   const loop = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
+    // Lấy cả hai mốc từ requestAnimationFrame. Mốc đầu có thể cũ hơn
+    // performance.now() lúc game vừa khởi tạo, nhất là khi nạp bản đồ lớn.
+    const dt = lastFrameTime === null ? 0 : Math.max(0, Math.min(0.05, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
     world.update(dt);
     // Cập nhật bộ đếm Quà Online (phút online trong ngày)
     if (world.profile&&!isLocalOfflineMode()) tickOnlineGiftSeconds(world.profile, dt);
@@ -1547,6 +1589,7 @@ function bindGameplayControls() {
   const chatWhisperRow = $('#hud-chat-whisper-row');
   const chatTarget = $('#hud-chat-target');
   const chatEmojiPop = $('#hud-chat-emoji-pop');
+  const chatExpand = $('#mini-chat-open');
   const escChat = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   let activeChatCh = world._activeChatChannel || 'world';
   let chatNoteTimer = 0;
@@ -1647,6 +1690,12 @@ function bindGameplayControls() {
     const open = next !== 'closed';
     chatFab?.classList.toggle('is-open', open);
     chatFab?.setAttribute('aria-expanded', String(open));
+    if (chatExpand) {
+      const expanded = next === 'expanded';
+      chatExpand.setAttribute('aria-expanded', String(expanded));
+      chatExpand.setAttribute('aria-label', expanded ? 'Thu nhỏ khung chat' : 'Mở rộng khung chat');
+      chatExpand.textContent = expanded ? '↓' : '↑';
+    }
     chatEmojiPop?.classList.add('hidden');
     if (open) {
       hasUnreadChat = false;
@@ -1665,7 +1714,7 @@ function bindGameplayControls() {
     e.stopPropagation();
     setChatState('closed');
   });
-  $('#mini-chat-open')?.addEventListener('click', () => {
+  chatExpand?.addEventListener('click', () => {
     const cur = chatBox?.dataset.chatState || 'compact';
     setChatState(cur === 'expanded' ? 'compact' : 'expanded');
   });
@@ -1705,7 +1754,7 @@ function bindGameplayControls() {
   $('#hud-chat-send')?.addEventListener('click', sendHudChat);
   chatInput?.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); sendHudChat(); }
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendHudChat(); }
   });
   chatTarget?.addEventListener('keydown', (e) => e.stopPropagation());
   syncChatChannelUi(activeChatCh);
@@ -1784,6 +1833,8 @@ async function initLocalStudioRun(preload){
       const r=await fetch('/api/studio/state',{cache:'no-store'});if(!r.ok)throw Error('Không đọc được phiên bản Studio.');state=await r.json();
     }
     const session=createLocalRunSession(state,config);
+    const interrealm=config.source==='base'&&new URLSearchParams(location.search).get('liengioi')==='1';
+    if(interrealm)prepareInterrealmProfile(session.profile);
     await preload;
     const terrainErrors=validateRuntimeTerrain(session.project);if(terrainErrors.length)throw Error(terrainErrors[0]);
     await Promise.all(localRunAssets(session).map(loadStudioImage));
@@ -1793,8 +1844,8 @@ async function initLocalStudioRun(preload){
       const p=applyScreenPresentation(session.content.presentation,{root:document,includeTitle:true});
       sound.bgmVolume=p.bgm/100;sound.sfxVolume=p.sfx/100;sound.syncGains();
     }
-    status.textContent=session.label+' · '+session.map.name;
-    detail.textContent=REALMS[session.profile.realmIdx].name+' · '+WEAPONS[session.profile.weaponId].name+' · Thuần thục '+config.mastery+' · Hồ sơ mới trong bộ nhớ';
+    status.textContent=interrealm?'Phiên kiểm thử Liên giới':session.label+' · '+session.map.name;
+    detail.textContent=REALMS[session.profile.realmIdx].name+' · '+WEAPONS[session.profile.weaponId].name+(interrealm?' · Hồ sơ Liên giới lưu riêng':' · Thuần thục '+config.mastery+' · Hồ sơ mới trong bộ nhớ');
     start.disabled=false;
     start.onclick=()=>{if(start.disabled)return;start.disabled=true;startGame(session.profile,session);};
   }catch(e){status.textContent='Không thể chạy thử: '+e.message;status.classList.add('studio-local-error');detail.textContent='Quay lại Studio để kiểm tra hoặc chọn phiên bản khác.';}
@@ -1831,6 +1882,24 @@ const queueLayout=()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnim
 window.addEventListener('resize',queueLayout);
 window.addEventListener('orientationchange',queueLayout);
 window.visualViewport?.addEventListener('resize',queueLayout);
+document.addEventListener('fullscreenchange',queueLayout);
+document.addEventListener('webkitfullscreenchange',queueLayout);
+// Gọi ngay trong lần chạm, trước các bước xác thực bất đồng bộ.
+const entryButtons = [
+  '#btn-open-login','#btn-auth-submit','#btn-quick-guest','#btn-local-test',
+  '#btn-login-local','#btn-auth-local','#btn-local-resume','#btn-confirm-create',
+  '#studio-local-start','#btn-continue-game','[data-play-slot]'
+].join(',');
+document.addEventListener('click',event=>{
+  if(!event.target.closest(entryButtons) || !matchMedia('(pointer: coarse)').matches ||
+     Math.min(innerWidth,innerHeight)>600 || document.fullscreenElement || document.webkitFullscreenElement)return;
+  const root=document.documentElement;
+  const enter=root.requestFullscreen || root.webkitRequestFullscreen;
+  if(!enter)return;
+  try {
+    Promise.resolve(enter.call(root)).catch(queueLayout);
+  } catch { queueLayout(); }
+},true);
 syncDisplayLayout();
 
 const initialAssets=preloadGameAssets(updateLoadingProgress)

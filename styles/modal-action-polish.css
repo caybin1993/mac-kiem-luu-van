@@ -1,0 +1,182 @@
+/* Shared action surfaces — compact, antique bronze and jade; leave HUD, tabs and item slots alone. */
+:is(.modal-sheet.modal-sheet,.npc-dialog-card.npc-dialog-card,.gear-cmp-popup.gear-cmp-popup,.player-context-menu.player-context-menu) :is(
+  .ui-btn-sm,.npc-service-btn,.sq-claim-btn,.settings-action-btn,.player-ctx-btn,
+  .soc-btn,.soc-btn-mini,.ins-btn,.arena-refresh-btn,.arena-fight-btn,.arena-buy-btn,
+  .atlas-travel,.realm-travel,.ah-autobuy,.bag-pickup-btn,.char-open-cult-btn,
+  .dual-gold-btn,.bc-buy,.bc-topup-btn,[data-bc-cancel],.ev-action,.qm-jade-cta
+):not(:where([role="tab"],.realm-utility-tabs button,.dudo-tabs button,.ui-tabs button)) {
+  --action-art:url('../assets/ui/btn-xianxia-jade.png?v=20261228btn1');
+  --action-slice:24 28;
+  box-sizing:border-box;
+  border:solid transparent !important;
+  border-width:5px 7px !important;
+  border-image:var(--action-art) var(--action-slice) fill stretch !important;
+  background:transparent !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  color:#fff0cf !important;
+  font-weight:700;
+  line-height:1.25;
+  text-shadow:0 1px 1px #101916 !important;
+  min-height:29px !important;
+  max-width:100%;
+  padding:2px 5px !important;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+}
+:is(.modal-sheet.modal-sheet,.npc-dialog-card.npc-dialog-card,.gear-cmp-popup.gear-cmp-popup,.player-context-menu.player-context-menu) :is(
+  .ui-btn-sm.gold,.npc-service-btn.is-gold,.sq-claim-btn,.settings-action-btn.is-gold,
+  .arena-buy-btn,.dual-gold-btn,.bc-buy,.bc-topup-btn:not(.secondary),.qm-jade-cta,
+  .ui-btn-sm[data-sq-claim],.ui-btn-sm[data-qh-claim],.ui-btn-sm[data-claim]
+) {
+  --action-art:url('../assets/ui/btn-xianxia-gold.png?v=20261228btn1');
+  --action-slice:26 28;
+}
+:is(.modal-sheet.modal-sheet,.npc-dialog-card.npc-dialog-card,.gear-cmp-popup.gear-cmp-popup,.player-context-menu.player-context-menu) :is(
+  .ui-btn-sm.red,.arena-fight-btn,.player-ctx-btn.is-danger
+) {
+  --action-art:url('../assets/ui/btn-xianxia-red.png?v=20261228btn1');
+  --action-slice:22 28;
+}
+:is(.modal-sheet.modal-sheet,.npc-dialog-card.npc-dialog-card) :is(.sq-claim-btn[data-city-act="travel"],.sq-claim-btn[data-city-act="accept"],.sq-claim-btn[data-city-act="npc"]) {
+  --action-art:url('../assets/ui/btn-xianxia-jade.png?v=20261228btn1');
+  --action-slice:24 28;
+}
+:is(.modal-sheet.modal-sheet,.npc-dialog-card.npc-dialog-card,.gear-cmp-popup.gear-cmp-popup,.player-context-menu.player-context-menu) :is(
+  .ui-btn-sm,.npc-service-btn,.sq-claim-btn,.settings-action-btn,.player-ctx-btn,
+  .soc-btn,.soc-btn-mini,.ins-btn,.arena-refresh-btn,.arena-fight-btn,.arena-buy-btn,
+  .atlas-travel,.realm-travel,.ah-autobuy,.bag-pickup-btn,.char-open-cult-btn,
+  .dual-gold-btn,.bc-buy,.bc-topup-btn,[data-bc-cancel],.ev-action,.qm-jade-cta
+):is(:disabled,[aria-disabled="true"]) {
+  opacity:.72 !important;
+  filter:saturate(.35) brightness(.8) !important;
+  cursor:not-allowed !important;
+  transform:none !important;
+}
+@media(hover:hover){
+  :is(.modal-sheet.modal-sheet,.npc-dialog-card.npc-dialog-card,.gear-cmp-popup.gear-cmp-popup,.player-context-menu.player-context-menu) :is(
+    .ui-btn-sm,.npc-service-btn,.sq-claim-btn,.settings-action-btn,.player-ctx-btn,
+    .soc-btn,.soc-btn-mini,.ins-btn,.arena-refresh-btn,.arena-fight-btn,.arena-buy-btn,
+    .atlas-travel,.realm-travel,.ah-autobuy,.bag-pickup-btn,.char-open-cult-btn,
+    .dual-gold-btn,.bc-buy,.bc-topup-btn,[data-bc-cancel],.ev-action,.qm-jade-cta
+  ):not(:disabled):not([aria-disabled="true"]):hover {filter:brightness(1.13); }
+}
+
+/* NPC dialogue: one ornate outer frame, quiet inner surfaces. */
+.npc-dialog-card.npc-dialog-card {
+  border:1px solid #6e6247 !important;
+  border-image:none !important;
+  background:linear-gradient(180deg,#203034,#152328 28%,#111f25) !important;
+  box-shadow:inset 0 0 0 2px #101c20 !important;
+  padding:10px !important;
+  gap:9px;
+  min-width:0;
+}
+.npc-dialog-card.is-demon {
+  background:linear-gradient(180deg,#312a29,#211f25) !important;
+}
+.npc-dialog-card .npc-dialog-head {
+  padding:1px 0 6px;
+  border-bottom:1px solid #7c684646;
+  flex-wrap:wrap;
+}
+.npc-dialog-card .npc-role-pill {
+  border-radius:0;
+  padding:2px 5px;
+  background:#101c21;
+}
+.npc-dialog-card .npc-greeting {
+  border-radius:0 !important;
+  border:1px solid #665a43 !important;
+  border-left:2px solid #c3a36b !important;
+  background:#101e24 !important;
+  padding:7px 9px !important;
+  color:#ddd5be !important;
+}
+.npc-dialog-card.is-demon .npc-greeting {
+  background:#221d22 !important;
+  border-color:#725248 !important;
+  border-left-color:#c48965 !important;
+}
+:is(.npc-dialog-card,.modal-sheet) .side-quest-card,
+.modal-sheet .ui-card.qh-quest-row {
+  border:1px solid #53645d !important;
+  border-image:none !important;
+  border-radius:0 !important;
+  background:linear-gradient(180deg,#1d3034,#142328) !important;
+  box-shadow:inset 0 0 0 2px #111e24 !important;
+  padding:8px 9px !important;
+  min-width:0;
+}
+:is(.npc-dialog-card,.modal-sheet) .side-quest-card.is-ready,
+.modal-sheet .ui-card.qh-quest-row.is-ready {
+  border-color:#b59a60 !important;
+  box-shadow:inset 0 0 0 2px #242b27 !important;
+}
+:is(.npc-dialog-card,.modal-sheet) .side-quest-card.is-done,
+.modal-sheet .ui-card.qh-quest-row.is-done {border-color:#537763 !important;}
+:is(.npc-dialog-card,.modal-sheet) .sq-top {align-items:baseline;min-width:0;}
+:is(.npc-dialog-card,.modal-sheet) .sq-step {
+  border-radius:0; color:#c6b78d; background:#101d21;
+  border:1px solid #665d48; padding:1px 5px;
+}
+:is(.npc-dialog-card,.modal-sheet) .sq-chip {
+  border-radius:0; background:#102a29; color:#a4ddbb;
+  border-color:#476f5c; padding:2px 5px;
+}
+:is(.npc-dialog-card,.modal-sheet) .sq-bar {
+  border-radius:0; height:7px; background:#0b161b; border:1px solid #4b5a4f;
+}
+:is(.npc-dialog-card,.modal-sheet) .sq-bar i {
+  background:linear-gradient(180deg,#8bc7a9,#3d8c76);
+}
+:is(.npc-dialog-card,.modal-sheet) .is-ready .sq-bar i {
+  background:linear-gradient(180deg,#e6cd8e,#a38a50);
+}
+:is(.npc-dialog-card,.modal-sheet) .sq-foot {flex-wrap:wrap;gap:5px;}
+:is(.npc-dialog-card,.modal-sheet) .sq-foot .sq-claim-btn {margin-left:auto;}
+.npc-dialog-card .npc-dialog-actions {
+  align-items:center;
+  gap:5px;
+  padding-top:5px;
+  border-top:1px solid #7c684646;
+}
+.npc-dialog-card .npc-dialog-actions .npc-service-btn {
+  width:min(100%,340px);
+  min-height:32px !important;
+  font-size:12px;
+}
+.npc-dialog-card.is-demon .npc-service-btn:not(.is-gold){
+  --action-art:url('../assets/ui/btn-xianxia-red.png?v=20261228btn1');
+  --action-slice:22 28;
+}
+/* Floating item details share the bronze frame, without the bulky duplicate wardrobe trim. */
+.gear-cmp-popup.gear-cmp-popup {
+  border:solid transparent !important;
+  border-width:8px !important;
+  border-image:url('../assets/ui/frames/frame-panel.png') 8 fill stretch !important;
+  background:transparent !important;
+  box-shadow:0 6px 20px #0009 !important;
+  padding:8px !important;
+}
+.npc-dialog-card.is-demon .npc-dialog-actions .npc-service-btn:not(.is-gold){
+  --action-art:url('../assets/ui/btn-xianxia-red.png?v=20261228btn1');
+  --action-slice:22 28;
+  border:solid transparent !important;
+  border-width:5px 7px !important;
+  border-image:var(--action-art) var(--action-slice) fill stretch !important;
+  background:transparent !important;
+  color:#fff0cf !important;
+}
+/* Reward-bearing actions historically used the red primary class; distinguish
+   collecting rewards from destructive or combat actions without changing handlers. */
+.modal-sheet.modal-sheet :is(
+  .ui-btn-sm[data-daily],.ui-btn-sm[data-chronicle-claim],
+  .ui-btn-sm[data-qh-challenge],.ui-btn-sm[data-qh-demon],
+  .ui-btn-sm[data-region-claim],.ui-btn-sm[data-mail-claim],
+  .ui-btn-sm[id="m-claim-offline"],.ui-btn-sm[id="mail-claim-all"]
+) {
+  --action-art:url('../assets/ui/btn-xianxia-gold.png?v=20261228btn1');
+  --action-slice:26 28;
+}

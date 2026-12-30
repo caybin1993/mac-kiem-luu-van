@@ -1,0 +1,35 @@
+// GameWorld + isolated Studio session tests. No live accounts or network.
+import fs from 'node:fs';import {pathToFileURL} from 'node:url';import path from 'node:path';import vm from 'node:vm';import assert from 'node:assert/strict';
+const ctx=new Proxy({globalAlpha:1},{get(o,k){return k==='measureText'?s=>({width:String(s).length*6}):['createLinearGradient','createRadialGradient'].includes(k)?()=>({addColorStop(){}}):k in o?o[k]:()=>{};},set(o,k,v){o[k]=v;return true;}});
+const canvas=()=>({width:450,height:800,getContext:()=>ctx,toDataURL:()=> 'data:image/png;base64,',parentElement:{getBoundingClientRect:()=>({width:420,height:800})}});
+const storage=new Map(),localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},env=vm.createContext({console,Math,Date,JSON,Number,Array,Map,Set,URL,window:{devicePixelRatio:1},location:{hostname:'127.0.0.1',pathname:'/',search:'?admin=1'},document:{createElement:()=>canvas()},localStorage,Image:class{constructor(){this.complete=true;this.width=this.height=this.naturalWidth=this.naturalHeight=384;}},setTimeout,clearTimeout});
+const cache=new Map();function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file,initializeImportMeta(meta){meta.url=pathToFileURL(file).href;}});cache.set(file,m);return m;}
+const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s.split('?')[0])));await entry.evaluate();
+const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace,S=ns('state'),E=ns('bossEncounter'),T=ns('sectWar'),G=ns('guildStudio'),R=ns('sect'),date=Date.parse('2026-12-30T00:00:00+07:00');
+
+const H=ns('guildHeadquarters'),M=ns('studioWorldModel'),D=ns('data'),A=ns('guildHeadquartersArt'),N=ns('navigation');
+const L=ns('guildDaily'),F=ns('guildDefense');
+const A2=ns('guildAscension'),C=ns('guildContest');
+
+const Cel=ns('guildCelestial');const s=T.newSectWar();
+assert(G.guildFound(s,'Celestial Lab','thanh_van',date));const g=s.guildStudio.guild,ids=G.guildApplications(g).slice(0,3).map(x=>x.id);
+for(const id of ids)assert(G.guildRecruit(s,id,true,date));assert(!A2.beginSanctum(s,0,'sword',date));assert(G.guildDonate(s,50,date));assert(A2.levelUpGuild(s,date));assert(A2.offerAlliance(s,R.SECTS[1].id,date));assert(A2.resolveAlliance(s,date+10000));assert(G.guildSetActor(s,ids[0]));assert(G.guildDonate(s,50,date));assert(G.guildSetActor(s,'founder'));
+const mapMod=mod('src/guildSanctumMap.js');await mapMod.link((a,b)=>mod(path.resolve(path.dirname(b.identifier),a)));await mapMod.evaluate();const map=mapMod.namespace.buildGuildSanctum();const project=M.emptyProject();project.maps[map.id]=map;const errors=M.validateProject(project).errors;assert.deepEqual(Array.from(errors),[]);M.applyProject(project);
+function world(zone){const p=S.createDefaultProfile({name:'Test'});p.zoneId=zone;p.realmIdx=0;Object.defineProperty(p,'_studioSandbox',{value:true});return new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:p,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});}
+let t=A2.beginSanctum(s,0,'sword',date);assert(t);assert(!G.guildSetActor(s,ids[1]));assert(!A2.beginSeasonMatch(s,0,'sword',date));assert(A2.activateGuildContest(s,t.id));let w=world(Cel.SANCTUM_ID);assert(C.startGuildContest(w,t));const xp=w.profile.xp,nav=new N.Navigator(w.zone,w.obstacles,'walk',w.terrainField('walk'));
+for(const n of w.guildContest.nodes){assert(nav.plan(w.player,n).length);w.moveTarget={x:n.x,y:n.y};for(let j=0;j<160&&Math.hypot(w.player.x-n.x,w.player.y-n.y)>38;j++)w.update(.05);assert(Math.hypot(w.player.x-n.x,w.player.y-n.y)<=55,'walks to target');w.toggleMeditate();for(let i=0;i<163;i++)w.update(.05);assert(n.progress>=8);}
+let rep=C.guildContestReport(w);assert.equal(rep.status,'victory');assert.equal(w.profile.xp,xp);assert(A2.settleGuildContest(s,rep,date));assert(!A2.settleGuildContest(s,rep,date));assert.equal(Cel.seasonData(g).essence,3);assert(!A2.beginSanctum(s,0,'sword',date));assert(Cel.raiseBeast(s,'jadeFox'));assert(!Cel.raiseBeast(s,'emberKirin'));assert.equal(Cel.seasonData(g).beast.level,1);
+assert(G.guildSetActor(s,ids[1]));assert(G.guildDonate(s,50,date));assert(G.guildSetActor(s,'founder'));
+// Second character earns training essence; seed extra essence to exercise the secret gate.
+Cel.ensureCelestial(g).essence=6;assert(Cel.learnSecret(s,'jade'));assert(!Cel.learnSecret(s,'jade'));assert(!Cel.learnSecret(s,'swords'));assert(!Cel.raiseBeast(s,'jadeFox'));
+const d2=date+86400000*2; // Jan 1 in Vietnam. Monthly league separate from Dec.
+t=A2.beginSeasonMatch(s,0,'sword',d2);assert(t&&t.season==='2027-01'&&t.round===0);assert(t.beast.id==='jadeFox'&&t.secret==='jade');assert(A2.activateGuildContest(s,t.id));
+w=world('loi_dai');assert(C.startGuildContest(w,t));assert(!C.castSeasonPower(w,'beast'));for(let i=0;i<52;i++)w.update(.05);w.player.hp*=.5;const hp=w.player.hp;assert(C.castSeasonPower(w,'beast'));assert(w.player.hp>hp);assert(!C.castSeasonPower(w,'beast'));assert(C.castSeasonPower(w,'secret'));assert(!C.castSeasonPower(w,'secret'));const st=S.computeStats(w.profile);for(const e of w.enemies)w.damageEnemy(e,st.atk*100,st,true);for(let i=0;i<1900&&w.guildContest;i++)w.update(.05);
+rep=C.guildContestReport(w);assert(rep.status==='victory');assert(A2.settleGuildContest(s,rep,d2));assert.equal(Cel.seasonStatus(s,d2).round,1);assert(!A2.beginSeasonMatch(s,0,'sword',d2));assert(!Cel.claimSeason(s,t.season,d2));
+for(let i=1;i<4;i++){const now=d2+i*86400000;t=A2.beginSeasonMatch(s,0,'sword',now);assert(t&&t.round===i);assert(A2.activateGuildContest(s,t.id));assert(A2.settleGuildContest(s,{id:t.id,mode:'grand',status:'victory',elapsed:50,myScore:70,enemyScore:40,damage:500,capture:10,maxHp:1000},now));}
+const reward=Cel.claimSeason(s,'2027-01',d2+3*86400000);assert.equal(reward.title,'Tứ Giới Quán Quân');assert.equal(reward.fund,160);assert(!Cel.claimSeason(s,'2027-01',d2+3*86400000));assert.equal(Cel.seasonStatus(s,Date.parse('2027-02-01T00:00:00+07:00')).round,0);
+for(const [beast,secret] of [['emberKirin','swords'],['frostCrane','seal']]){
+ const ww=world('loi_dai');assert(C.startGuildContest(ww,{...t,beast:{id:beast,level:3},secret}));for(let i=0;i<52;i++)ww.update(.05);const e=ww.enemies[0];Object.assign(ww.player,{x:e.x-70,y:e.y});const before=e.hp;assert(C.castSeasonPower(ww,'beast'));assert(e.hp<before);const before2=e.hp;assert(C.castSeasonPower(ww,'secret'));assert(e.hp<before2);if(beast==='frostCrane')assert(e.slowTimer>=4);ww.render();
+}
+assert(T.writeSectWar(localStorage,s));assert.equal(Cel.seasonData(T.readSectWar(localStorage).guildStudio.guild).beast.id,'jadeFox');assert(![...storage.keys()].some(x=>/save/i.test(x)));
+console.log('PASS: real sanctum 3 nodes / no XP, daily limit, beast and secret actual heals + cooldown, season 5v5, 4 round gates and monthly rollover, one-time prize, legacy save isolated.');

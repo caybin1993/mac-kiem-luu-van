@@ -17,10 +17,10 @@ export const sectName=id=>sect(id)?.name||'Vô chủ';
 export function newSectWar(){return {version:1,selected:SECTS[0].id,owners:{},active:null,results:{},attempts:{},seq:0,factions:Object.fromEntries(SECTS.map(s=>[s.id,{merit:0,vault:0,members:{},inventory:{},purchases:{}}]))};}
 export function readSectWar(storage){try{const s=JSON.parse(storage.getItem(SECT_WAR_KEY)||'null');if(s?.version===1&&sect(s.selected)&&s.owners&&s.results&&s.attempts&&Number.isInteger(s.seq)&&SECTS.every(x=>s.factions?.[x.id]?.members&&s.factions[x.id].inventory&&s.factions[x.id].purchases))return s;}catch{}return newSectWar();}
 export function writeSectWar(storage,s){try{storage.setItem(SECT_WAR_KEY,JSON.stringify(s));return true;}catch{return false;}}
-export function selectSectWar(s,id){if(s.active||!sect(id))return false;s.selected=id;return true;}
+export function selectSectWar(s,id){if(s.active||s.hqDefense||s.guildContest||!sect(id))return false;s.selected=id;return true;}
 export function sectAttemptsLeft(s,mode,now=Date.now()){return Math.max(0,(mode==='war'?2:3)-(s.attempts[day(now)+'/'+mode]||0));}
 export function beginSectBattle(s,mode,territory,realm,weapon,now=Date.now()){
- if(s.active||!['war','boss'].includes(mode)||!sect(s.selected)||!sectAttemptsLeft(s,mode,now)||!Object.hasOwn(WEAPONS,weapon))return null;
+ if(s.active||s.hqDefense||s.guildContest||!['war','boss'].includes(mode)||!sect(s.selected)||!sectAttemptsLeft(s,mode,now)||!Object.hasOwn(WEAPONS,weapon))return null;
  const d=mode==='war'?TERRITORIES.find(t=>t.id===territory):SECT_GUARDIANS[s.selected];if(!d||!Number.isInteger(realm)||realm<d.minRealm||realm>14)return null;
  const next=SECTS.filter(a=>a.id!==s.selected),owner=s.owners[d.id],rivals=[...new Set([...(owner&&owner!==s.selected&&sect(owner)?[owner]:[]),...next.map(a=>a.id)])];
  const key=day(now)+'/'+mode;s.attempts[key]=(s.attempts[key]||0)+1;
@@ -45,7 +45,7 @@ export function settleSectBattle(s,id,r){
 }
 export function sectTreasureLeft(s,id,now=Date.now()){const item=SECT_TREASURES.find(x=>x.id===id);return item?Math.max(0,item.cap-(s.factions[s.selected].purchases[day(now)+'/'+id]||0)):0;}
 export function exchangeSectTreasure(s,id,now=Date.now()){
- const f=s.factions[s.selected],item=SECT_TREASURES.find(x=>x.id===id);if(s.active||!item||!sectTreasureLeft(s,id,now)||f.merit<item.merit||f.vault<item.vault)return false;
+ const f=s.factions[s.selected],item=SECT_TREASURES.find(x=>x.id===id);if(s.active||s.hqDefense||s.guildContest||!item||!sectTreasureLeft(s,id,now)||f.merit<item.merit||f.vault<item.vault)return false;
  f.merit-=item.merit;f.vault-=item.vault;const k=day(now)+'/'+id;f.purchases[k]=(f.purchases[k]||0)+1;f.inventory[id]=(f.inventory[id]||0)+item.amount;return true;
 }
 export function attachSectBattle(world,a){

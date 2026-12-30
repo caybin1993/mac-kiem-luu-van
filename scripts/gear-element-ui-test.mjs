@@ -41,10 +41,7 @@ const title={closest:()=>null,textContent:''},world={profile:p,_bagCat:'all',_ba
 const render=()=>{renderModalContent({type:'bag',world,bodyEl:body,titleEl:title,closeModal:noop,onRefreshHud:noop});return body.innerHTML;};
 const key=i=>'data-bkey="bag:'+i.uid+'"';
 let html=render();for(const item of p.bag)assert(html.includes(key(item)));
-assert(html.includes('id="bag-element"')&&html.includes('data-gear-element="kim"')&&!html.includes('id="bag-search"'));
-for(const [elem,items] of [['hoa',[fire,blade]],['kim',[kim]],['moc',[bow]],['none',[neutral]],['thuy',[]]]){
- world._bagElement=elem;html=render();for(const item of p.bag)assert.equal(html.includes(key(item)),items.includes(item),elem+': '+item.name);
-}
+assert(!html.includes('id="bag-element"')&&!html.includes('id="bag-search"'));
 world._bagElement='*';world._bagSelectedKey='bag:'+kim.uid;html=render();assert(html.includes('Hợp Linh Căn')&&html.includes('4/6 đang mặc'));
 world._bagSelectedKey='bag:'+bow.uid;html=render();assert(html.includes('Khác Song Binh')&&html.includes('Hệ Mộc'));
 world._bagSelectedKey='bag:'+neutral.uid;html=render();assert(html.includes('Vô hệ'));

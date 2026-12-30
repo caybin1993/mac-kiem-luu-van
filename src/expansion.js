@@ -60,7 +60,7 @@ export function drawImpact(ctx, fx) {
   ctx.restore();
 }
 
-export function drawMonsterAnimated(ctx, spr, e, time, w, h, body=null) {
+export function drawMonsterAnimated(ctx, spr, e, time, w, h, body=null, motion=null) {
   const dying = e.dead;
   const d = dying ? Math.min(1, 1 - (e.deathAnim || 0) / .7) : 0;
   const phase = e.walkAnim || 0;
@@ -74,12 +74,15 @@ export function drawMonsterAnimated(ctx, spr, e, time, w, h, body=null) {
   const sy = dying ? 1 - d * .65 : 1 - strike * .13 + wind * .1 + step * .045;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.translate(e.facing * (strike * 9 - wind * 4 - hurt * 5), -bob);
-  ctx.rotate(dying ? -e.facing * d * 1.1 : e.stablePose?0:moving ? Math.sin(phase * 5) * .055 : -e.facing * wind * .10);
-  ctx.scale(e.facing * sx, sy);
+  ctx.translate(e.facing * (motion?-hurt*5:strike * 9 - wind * 4 - hurt * 5), motion?0:-bob);
+  ctx.rotate(dying ? -e.facing * d * 1.1 : e.stablePose||motion?0:moving ? Math.sin(phase * 5) * .055 : -e.facing * wind * .10);
+  ctx.scale(e.facing * (motion?1:sx), motion?1:sy);
   if (dying) ctx.globalAlpha = 1 - d * .92;
   const tint = e.variant || '';
   ctx.filter = [tint, hurt ? 'brightness(1.7)' : '', e.boss && e.phase === 2 ? 'saturate(1.45)' : ''].filter(Boolean).join(' ') || 'none';
-  ctx.drawImage(spr, -w / 2, -h * .65, w, h);
+  if(motion){
+    const padX=motion.padding*w/motion.sourceWidth,padY=motion.padding*h/motion.sourceHeight;
+    ctx.drawImage(motion.canvas,-w/2-padX,-h*.65-padY,w+padX*2,h+padY*2);
+  }else ctx.drawImage(spr, -w / 2, -h * .65, w, h);
   ctx.restore();
 }

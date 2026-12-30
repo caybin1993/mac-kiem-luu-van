@@ -1,4 +1,5 @@
 import {releaseRules} from './releaseRuntime.js';
+import {isInterrealmProfile,saveInterrealmProfile,interrealmStats} from './interrealmLocalSave.js';
 import {baoCollection} from './baoCac.js';
 import {powerCurveFor,curveCombat,steadyCombatPower} from './powerCurve.js';
 import {realmForProfile,offlineXpPerHour} from './realmProgression.js';
@@ -510,6 +511,7 @@ export function loadAccountLocalProfile(uid) {
 }
 
 export function saveProfile(profile) {
+  if (isInterrealmProfile(profile)) return saveInterrealmProfile(profile);
   if (profile?._studioSandbox === true) return false;
   if(profile?._guestLocal===true)return saveGuestProfile(profile);
   try {
@@ -702,6 +704,11 @@ export function computeStats(profile) {
     skillDmgMult += Math.max(0, Number(ab.skillDmg) || 0) / 100;
   }
 
+  if (isInterrealmProfile(profile)) {
+    const bonus = interrealmStats(profile);
+    atk += bonus.atk;
+    def += bonus.def;
+  }
   // Apply unified STAT_SCALE (10x) to flat combat stats so existing saves stay 100% compatible without double-scaling.
   const depth = depthBonuses(profile);
   const root=rootBonus(profile);

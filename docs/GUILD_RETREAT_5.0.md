@@ -1,0 +1,9 @@
+# Động phủ, Sư đồ và Bí cảnh Tông Môn (5.0)
+Trang thử: /studio/guild-retreat.html. Dùng cùng hồ sơ Tông Môn Studio trong sessionStorage, không ghi save nhân vật và không kết nối Firebase.
+
+- Động phủ: 3 cấp, Tĩnh thất, Linh điền và Đan phòng. Mở 15 linh phiếu; nâng cấp 25/40 phiếu và 3/6 tinh thạch. Tu luyện và trồng mất 30 giây, mỗi loại một lần mỗi ngày theo UTC+7. Thu hoạch và lĩnh ngộ một lần; luyện 3 linh thảo thành một đan, tối đa 5.
+- Sư đồ: người giữ chức vụ hoặc chân truyền có 30 chiến công, tối đa 3 đệ tử, yêu cầu đồng ý. Truyền công 20 giây, 3 linh phiếu, một lần mỗi đệ tử/ngày; giải trừ hoặc rời tông hủy quan hệ/lời mời. Truyền thừa sao chép bí thuật với sự đồng ý và phí lĩnh ngộ; không mất bản gốc.
+- Bí cảnh 5 tầng, lần lượt Mộc Linh Cốc, Hàn Nguyệt Uyên, Xích Viêm Động, Tinh Vân Thạch Điện, U Minh Thiên Môn. 3 lượt/ngày, mỗi tầng thắng một lần/ngày, 150 giây; tầng khóa theo cấp tông, cảnh giới mẫu và tiến độ. Hai đợt linh vệ và Boss; Boss dùng AI combat có cảnh báo vùng sát thương. Không rơi loot, tu vi hay nguyên liệu ngoài hồ sơ thử. Phần thưởng ghi một lần: tinh thạch, lĩnh ngộ, chiến công và bí thuật ở tầng 1, 3, 5.
+- Bí thuật phụ độc lập 12 kỹ năng binh khí: Huyền Mạch Hộ Thể, Tinh Vân Kiếm Ấn, U Minh Trấn Hồn; hồi 20 giây; đan hồi 30% HP/MP tối đa một lần/trận, tiêu hao khi mở lượt.
+- Dữ liệu mới tùy chọn g.retreat, đường dẫn map tạo trong bộ nhớ thử. Truyền thừa giữa các vai thử của thành viên cùng tông; chưa phải tài khoản thật/đồng bộ máy chủ. Thời gian 20–30 giây và lựa chọn cảnh giới là cấu hình thử, không phải tốc độ tiến triển sản xuất.
+- Kiểm thử: node --experimental-vm-modules scripts/guild-retreat-test.mjs. Kiểm tra cả năm tầng qua sát thương GameWorld, ải 1 giao tranh tự nhiên hoàn chỉnh, điều kiện, giới hạn và quyết toán, đường đi trong động phủ, không sửa save. Chưa đo FPS điện thoại hoặc cân bằng đủ 13 binh khí.

@@ -43,9 +43,9 @@ import {legacyBossCast} from './legacyBossSkills.js';
 import {attachRaid,logRaidDamage,finishRaid,raidReport} from './worldRaid.js';
 import {finishSectBattle,tickSectWar,drawSectFlag} from './sectWar.js';
 import {drawBossSheet} from './bossAnimationSheets.js';
-import {monsterArtKey,tryGetCustomMonsterImage} from './archetypeSprites.js';
+import {exactMonsterArtKey,monsterArtKey,tryGetCustomMonsterImage} from './archetypeSprites.js';
 import { isSettlement,buildSettlementBackground,settlementObstacles,drawSettlementAmbient } from './settlementArt.js';
-import { isTiledBiomeZone, drawTiledBiomeGround, pushTiledBiomeProps, tiledBiomeObstacles, drawTiledBiomeMinimap, preloadTiledBiome } from './tiledBiome.js';
+import { isTiledBiomeZone, drawTiledBiomeGround, pushTiledBiomeProps, drawTiledBiomeOverlay, tiledBiomeObstacles, drawTiledBiomeMinimap, preloadTiledBiome } from './tiledBiome.js';
 import { ZONES, WEAPONS, REALMS, BALANCE, skillUnlocked, skillRequirement, WEATHER_CYCLE, rollGear } from './data.js';
 import { drawCharacterSprite, getMonsterSprite, drawProp, shouldStowWeapon } from './sprites.js';
 import { ARCHETYPE_COLORS } from './archetypeSprites.js';
@@ -90,10 +90,15 @@ import { getActiveWeaponLevel, FORGE_MATERIALS, forgeBossRewards } from './weapo
 import { tickAutoHeal } from './autoHeal.js';
 import { ROLE_STATS } from './frontier.js';
 import { frontierObstacles, buildFrontierBackground, frontierSprite } from './frontierArt.js';
+import { frontierPortraitKey, getFrontierPortrait } from './frontierPortraits.js';
+import { getFrontierMotionFrame } from './frontierMotion.js';
+import { localMapDifficulty, mayStartLocalMonsterCast, noteLocalMonsterCast } from './localMapDifficulty.js';
+import { applyFrontierTargetHit, drawFrontierSkill, drawFrontierTell, emitFrontierRelease } from './frontierSkillVfx.js';
 import { getLinhLoCocFrame } from './linhLoCocSheets.js';
 import { getPineMonsterFrame, getPineMonsterSize, getPineChibiFrame, preloadPineChibi } from './pineMonsterSheets.js';
 import { getDawnSealFrame } from './dawnSealSheets.js';
-import { getGlassTideFrame } from './glassTideSheets.js';
+import { JadeDragonEntity, jadeEnemy, jadePortraitRun } from './jadeDragon.js';
+import { getGlassTideFrame, drawGlassDragon, drawTidalSplash } from './glassTideSheets.js';
 import { getEmberBellFrame } from './emberBellSheets.js';
 import { syncEnemyState, publishBossDrop } from './rtdbMobs.js';
 import { getVoidInkFrame } from './voidInkSheets.js';
@@ -114,6 +119,9 @@ import {resolveVisualWeather,drawWeatherField} from './mapWeather.js';
 import {authoredSceneSpec,visibleAuthoredScene,drawAuthoredRepairs,pushAuthoredScene} from './authoredSceneMotion.js';
 import { runtimeColliders, rollStudioLoot, terrainBase } from './studioWorldModel.js';
 import { drawStudioBackground, drawStudioDecoration, drawStudioLayer, studioImage } from './studioWorldRender.js';
+import {tickGuildContest,blockGuildContestHit,recordGuildContestHit,defeatGuildContestEnemy,drawGuildContest} from './guildContest.js';
+import {tickGuildDefense,countGuildInvader,marchGuildInvader,drawGuildDefense} from './guildDefense.js';
+import {drawGuildHQLive} from './guildHeadquartersArt.js';
 import {baoSkin} from './baoCac.js';
 import { drawFlightTrail, makeFlightTrail, enqueueFlightTrail } from './flightSwords.js';
 import { drawWingPulse, makeWingPulse, enqueueWingPulse } from './wingVfx.js';
@@ -125,6 +133,8 @@ import { rollNextLoot } from './worldCatalog.js';
 import { addSectContribution } from './sect.js';
 import { ARENA_ENTRY, ARENA_MATCH_SECONDS, getVillageMapImage, drawVillageNpc, drawDemonNpc, drawArenaEntryProp, drawArenaBackground, ensureArenaState, generateArenaOpponents } from './arena.js';
 import { getNpcBadge } from './npcSideQuests.js';
+import {cityNpcIdentity,preloadCityNpcs} from './cityNpcArt.js';
+import {isCityOrderHub,recordCityOrder} from './cityOrders.js';
 import { triggerDualSwitchCombo, castDualSynergySkill, castMountActiveSkill, castWingActiveSkill, tickSectCompanions, drawSectCompanions } from './gameplayDepth.js';
 import {ELEMENTS,rulesFor,weaponElement,skillElement,monsterElement,rootDefenseMultiplier,rootType,advancedRules,elementMultiplier,armResonance,consumeResonance} from './elementSystem.js';
 import {emitAffinityFx,drawAffinityFx} from './elementAffinityVfx.js';
@@ -301,6 +311,7 @@ export class GameWorld {
     if(pendingForge.length)saveProfile(this.profile);
     this.drops = [];
     this.zone = zone;
+    preloadCityNpcs(zone.id);
     if(zone.id==='pine')preloadPineChibi();
     if (zone.garden) {
       this.autoHunt = false;
@@ -342,6 +353,8 @@ export class GameWorld {
 
     this.enemies = [];
     let eid = 1;
+    const difficulty=this.localMapDifficulty=localMapDifficulty(zone,isAdminTestMode()||this.profile._studioSandbox===true);
+    this._nextLocalMonsterCast=0;
     let packIdx = 0;
     const isNearPortalOrSpawn = (px, py) => {
       if (Math.hypot(px - zone.spawn.x, py - zone.spawn.y) < 165) return true;
@@ -415,6 +428,8 @@ export class GameWorld {
           let hx = Math.max(sp.studioHome?42:150, Math.min(zone.w - (sp.studioHome?42:150), cx + Math.cos(a) * r));
           let hy = Math.max(sp.studioHome?50:170, Math.min(zone.h - (sp.studioHome?50:170), cy + Math.sin(a) * r));
           if(!sp.studioHome)({x:hx,y:hy}=outsideBossArena({x:hx,y:hy},zone));
+          const hp=difficulty?Math.max(1,Math.round(sp.hp*difficulty.hp)):sp.hp;
+          const atk=difficulty?Math.max(1,Math.round(sp.atk*(sp.studioBalanced?difficulty.atk:difficulty.baseAtk))):sp.atk;
           this.enemies.push({
             id: eid++,
             kind: sp.kind,
@@ -429,9 +444,9 @@ export class GameWorld {
           lootTableId: sp.lootTableId || null,
             name: sp.name,
             lv: sp.lv,
-            maxHp: sp.hp,
-            hp: sp.hp,
-            atk: sp.atk,
+            maxHp: hp,
+            hp,
+            atk,
             ...(sp.studioMonster||sp.studioBalanced?{def:sp.def||0}:{}),
             xp: sp.xp,
             jade: sp.jade,
@@ -471,7 +486,18 @@ export class GameWorld {
       mob.homeX = mob.x;
       mob.homeY = mob.y;
     }
+    if(zone.id==='glassTideBasin' && !zone.instance){
+      const base=this.enemies.find(e=>!e.boss&&!e.studioMonster);
+      const a=Math.atan2(zone.h/2-zone.spawn.y,zone.w/2-zone.spawn.x);
+      const home=groundField.nearest({x:zone.spawn.x+360*Math.cos(a),y:zone.spawn.y+360*Math.sin(a)},22);
+      const boss=this.enemies.find(e=>e.kind==='mirrorSeaLeviathan'&&e.boss);
+      if(jadePortraitRun&&isAdminTestMode()&&boss){
+        boss.name='Bích Vân Ngọc Long';
+        boss.rig=new JadeDragonEntity(boss.x,boss.y,{portrait:true});
+      }else if(base&&home)this.enemies.push(jadeEnemy(eid++,base,home));
+    }
     studioQuestProgress(this,'visit',zone.id);
+    if(!zone.instance&&!this.trial&&!this.arenaMatch)for(const title of recordCityOrder(this.profile,'visit',zone.id))this.onLootLog('Hoàn thành mục tiêu: '+title);
     if (!zone.instance) recordQuestHubEvent(this.profile, 'visit', zone.id);
     this.onLootLog(`Tiến vào ${zone.name}${zone.spirit?' · Điểm vào an toàn':''}`);
     this._musicCombatAt=-Infinity;this._musicBossAt=-Infinity;this._musicBoss=null;this._musicResultUntil=0;this._musicNext=0;
@@ -775,6 +801,9 @@ export class GameWorld {
     const taken = Math.min(pvp?Math.max(1,Math.round(st.maxHp*pvp.maxHit)):Infinity,Math.max(4 * STAT_SCALE, Math.round((raw - st.def * .42) * st.dmgTakenMult*affinity*guard*(pvp?.damage||1))));
     this.noteMusicCombat(enemy);
     this.player.hp = Math.max(0, this.player.hp-taken);
+    if (!enemy?.rig && (enemy?.studioMonster?.spriteKind ?? enemy?.kind) === 'mirrorSeaLeviathan') {
+      this.effects.push({type:'tidalSplash',x:this.player.x,y:this.player.y,life:1.15,maxLife:1.15});
+    }
     this.player.hitTimer = .20;
     this.combo = 0;
     this.comboTimer = 0;
@@ -2108,14 +2137,14 @@ export class GameWorld {
     } else if (skill.type === 'cone') {
       this.enemies.forEach((e) => {
         if (e.dead) return;
-        const d = Math.hypot(e.x - originX, e.y - originY);
+        const d = e.rig ? e.rig.target(e,originX,originY) : Math.hypot(e.x - originX, e.y - originY);
         if (d <= skill.radius) this.damageEnemy(e, st.atk * skill.power * st.skillDmgMult, st, true);
       });
     } else if (skill.type === 'lightning') {
       this.shake = 6;
       this.enemies.forEach((e) => {
         if (e.dead) return;
-        const d = Math.hypot(e.x - originX, e.y - originY);
+        const d = e.rig ? e.rig.target(e,originX,originY) : Math.hypot(e.x - originX, e.y - originY);
         if (d <= skill.radius) {
           if (skill.slow) e.slowTimer = Math.max(e.slowTimer, skill.slow);
           this.damageEnemy(e, st.atk * skill.power * st.skillDmgMult, st, true);
@@ -2128,7 +2157,7 @@ export class GameWorld {
       if (isUlt) this.shake = 7;
       this.enemies.forEach((e) => {
         if (e.dead) return;
-        const d = Math.hypot(e.x - aoeX, e.y - aoeY);
+        const d = e.rig ? e.rig.target(e,aoeX,aoeY) : Math.hypot(e.x - aoeX, e.y - aoeY);
         if (d <= skill.radius) {
           if (skill.slow) e.slowTimer = Math.max(e.slowTimer, skill.slow);
           this.damageEnemy(e, st.atk * skill.power * st.skillDmgMult, st, true);
@@ -2234,7 +2263,7 @@ export class GameWorld {
       if (Math.hypot(npc.x - wx, npc.y - wy) < 36) {
         if (this.profile._studioSandbox && npc.dialogueId && this.studioContent?.dialogues?.[npc.dialogueId]) {
           this._regionDialogueId=npc.dialogueId;this._regionDialogueNode='';this.onOpenModal('region');
-        } else if (this.zone.id === 'village' || isSettlement(this.zone)) {
+        } else if (this.zone.id === 'village' || isSettlement(this.zone) || isCityOrderHub(this.zone.id)) {
           this._activeNpcId = npc.id;
           this._activeNpcZoneId = this.zone.id;
           this.onOpenModal('npc');
@@ -2260,6 +2289,15 @@ export class GameWorld {
     }
 
     for (const e of this.enemies) {
+      if(!e.dead && e.rig){
+        const hit=e.rig.contact(wx,wy,true);
+        if(hit.distance>10)continue;
+        this.targetEnemyId=e.id;
+        e.rig.lock=e.rig.focus=hit.index;
+        const b=e.rig.segments[hit.index];
+        this.moveTarget={x:b.x,y:b.y};
+        return;
+      }
       if (!e.dead && Math.hypot(e.x - wx, e.y - wy) < (e.boss ? 44 : 32)) {
         this.targetEnemyId = e.id;
         this.moveTarget = { x: e.x, y: e.y };
@@ -2295,7 +2333,8 @@ export class GameWorld {
   }
 
   damageEnemy(e, rawDmg, st, isSkill = false, source = 'player') {
-    if (e.dead) return;
+    if (e.dead||blockGuildContestHit(this,e)) return;
+    if(e.rig)e.rig.segments[e.rig.focus??0].flash=.15;
     const petHit=source==='pet'||source.startsWith('encounterAlly');
     if(!petHit&&this._strikeTalisman>0&&!this.arenaMatch)rawDmg*=1.2;
     const isCrit = Math.random() * 100 < st.crit;
@@ -2322,7 +2361,7 @@ export class GameWorld {
     if(!petHit&&progressionFor(this.profile)&&isSkill&&st.elementCastSerial&&!(this._studyMasteryCasts??=new Set()).has(st.elementCastSerial)){this._studyMasteryCasts.add(st.elementCastSerial);if(this._studyMasteryCasts.size>128)this._studyMasteryCasts.delete(this._studyMasteryCasts.values().next().value);addWeaponHit(this.profile,st.weapon.id);practiceStudy(this.profile,st.studySkillId);}
     this.noteMusicCombat(e);
     dmg=encounterDamage(this,e,dmg,{isSkill,source});
-    const beforeRaidHp=e.hp; e.hp -= dmg;logRaidDamage(this,e,source,beforeRaidHp);
+    const beforeRaidHp=e.hp; e.hp -= dmg;logRaidDamage(this,e,source,beforeRaidHp);recordGuildContestHit(this,e,source,beforeRaidHp);
     if(advanceEncounter(this,e)&&e._encounter?.phase===3)sound.playBoss?.(e,'rage',this.player);
     e.hitFlash = 0.16;
     if (!petHit && isSkill && st.lifesteal > 0) {
@@ -2348,6 +2387,7 @@ export class GameWorld {
       if(e.boss)sound.playBoss?.(e,'death',this.player);
       e.cast = null;
       e.respawn = this.trial ? 9999 : e.boss ? 14 : 3.2;
+      if(countGuildInvader(this,e)||defeatGuildContestEnemy(this,e)){this.onHudSync?.();return;}
       if(encounterAddDefeated(this,e)){this.spawnBurstShards(e.x,e.y-10,'#a7ded6',4,0,Math.PI*2);this.onHudSync?.();return;}
       clearEncounterAdds(this,e);
       if(this.trial?.worldRaid?.bossId===e.id){finishSectBattle(this,finishRaid(this,'victory'));this.finishDungeonAtmosphere();this.trial=null;this.autoHunt=false;this.onAlert('Boss đã bị tiêu diệt · xem kết quả tranh đoạt (thưởng mô phỏng).');this.onHudSync();return;}
@@ -2382,6 +2422,7 @@ export class GameWorld {
         if(n)this.onLootLog(`+${n} Tàn trang · ${MANUALS[wid].name}`);
         for(const name of recordStudyKill(this.profile,this.zone,e,wid))this.onLootLog('+1 Tàn trang · '+name);
         recordQuestHubEvent(this.profile, e.boss ? 'boss' : 'kill', this.zone?.id);
+        if(!this.zone.safe&&!this.zone.instance&&!e.isArenaRival)for(const title of recordCityOrder(this.profile,e.boss?'boss':'kill',this.zone.id))this.onLootLog('Hoàn thành mục tiêu: '+title);
         if (this.autoHunt && this.autoFarmMode) this._farmKills = (this._farmKills || 0) + 1;
       }
       if(!this.arenaMatch&&petExperience(this.profile,e.boss))this.onLootLog("Linh Sủng tăng cấp!");
@@ -2535,6 +2576,7 @@ export class GameWorld {
   }
 
   spawnRing(x, y, color, radius) {
+    if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(radius)||radius<=0)return;
     this.effects.push({ type: 'ring', x, y, color, radius, life: 0.34, maxLife: 0.34 });
   }
 
@@ -2673,8 +2715,10 @@ export class GameWorld {
   updateMusicState(){if(this.time<(this._musicNext||0))return;this._musicNext=this.time+.35;const b=this._musicBoss;const near=b&&!b.dead&&Math.hypot(b.x-this.player.x,b.y-this.player.y)<660;
     const atmosphere=this.dungeonAtmosphereFrame();sound.updateMusic?.(atmosphere?.musicZone||this.zone,{trialMode:atmosphere?.musicMode,now:this.time,combatAt:this._musicCombatAt,bossAt:this._musicBossAt,bossAlive:!!near,rage:b?.phase===2,tribulation:!!this.tribulation,resultUntil:this._musicResultUntil,result:this._musicResult,realm:this.profile.realmIdx+(this.tribulation?1:0),defeated:this.player.defeatTimer>0,arena:!!this.arenaMatch});}
   update(dt) {
+    if(!Number.isFinite(dt)||dt<=0)return;
     this._frameDt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));
     this.time += dt;
+    tickGuildDefense(this,dt);tickGuildContest(this,dt);
     this.updateMusicState();
     this._dualComboTimer = Math.max(0, (this._dualComboTimer || 0) - dt);
     this._dualComboCd = Math.max(0, (this._dualComboCd || 0) - dt);
@@ -2757,11 +2801,11 @@ export class GameWorld {
 
     // Natural regen / Meditation (boosted by Spirit Rain weather)
     const mpRegen = (this.player.meditating ? st.maxMp * 0.14 : 3.5) * wNow.mpRegenMult;
-    const hpRegen = (this.player.meditating ? st.maxHp * 0.09 : (this.zone.safe ? st.maxHp * 0.05 : 2)) * (st.hpRegenMult || 1);
+    const hpRegen = (this.player.meditating ? st.maxHp * 0.09 : (this.zone.safe&&!this.guildDefense&&!this.guildContest ? st.maxHp * 0.05 : 2)) * (st.hpRegenMult || 1);
     this.player.mp = Math.min(st.maxMp, this.player.mp + mpRegen * dt);
     this.player.hp = Math.min(st.maxHp, this.player.hp + hpRegen * dt);
 
-    if (this.player.meditating) {
+    if (this.player.meditating && !this.guildContest) {
       this.player.meditateTick += dt;
       if (this.player.meditateTick >= 1.2) {
         this.player.meditateTick = 0;
@@ -3066,6 +3110,7 @@ export class GameWorld {
         studioQuestProgress(this,'collect',h.herbId,1);
         this.profile.xp += 35;
         trackDaily(this.profile, 'herbs', 1);
+        if(!this.trial&&!this.arenaMatch&&!this.zone.instance&&!this.zone.safe)for(const title of recordCityOrder(this.profile,'herb',this.zone.id))this.onLootLog('Hoàn thành mục tiêu: '+title);
         if(!this.trial&&!this.arenaMatch&&!this.zone.safe&&!this.zone.instance)recordEventProgress(this.profile,'herbs');
         if(!this.trial&&!this.arenaMatch)recordChronicleActivity(this.profile,'herbs',1,Date.now(),st.cp);
         sound.playPickup();
@@ -3125,10 +3170,12 @@ export class GameWorld {
         this.projectiles.splice(i, 1);
         continue;
       }
-      pr.lastTx = target.x;
-      pr.lastTy = target.y - 8;
-      const dx = target.x - pr.x;
-      const dy = target.y - 8 - pr.y;
+      if(target.rig)pr.jadeBone??=target.rig.focus??0;
+      const bone=target.rig?.segments[pr.jadeBone];
+      pr.lastTx = bone?.x ?? target.x;
+      pr.lastTy = bone ? bone.y-bone.z : target.y - 8;
+      const dx = pr.lastTx - pr.x;
+      const dy = pr.lastTy - pr.y;
       const d = Math.hypot(dx, dy);
       pr.age = (pr.age || 0) + dt;
       if (pr.releaseDelay && pr.age < pr.releaseDelay) {
@@ -3157,14 +3204,15 @@ export class GameWorld {
       }
       if (d < Math.max(16, pr.speed*dt)) {
         if (pr.slow) target.slowTimer = Math.max(target.slowTimer, pr.slow);
+        if(bone)target.rig.focus=pr.jadeBone;
         this.damageEnemy(target, pr.dmg, pr.attackStats||st, Boolean(pr.isSkill));
         if (pr.weaponId === 'bow') {
-          emitBowProjectileImpact(this, target.x, target.y - 8, Math.atan2(dy, dx), pr);
+          emitBowProjectileImpact(this, pr.lastTx, pr.lastTy, Math.atan2(dy, dx), pr);
         } else if (pr.weaponId === 'brush') {
-          emitBrushProjectileImpact(this, target.x, target.y - 8, Math.atan2(dy, dx), pr);
+          emitBrushProjectileImpact(this, pr.lastTx, pr.lastTy, Math.atan2(dy, dx), pr);
         } else {
-          this.spawnRing(target.x, target.y - 8, pr.color, 20);
-          this.spawnBurstShards(target.x, target.y - 8, pr.color, 5, Math.atan2(dy, dx), 2.4);
+          this.spawnRing(pr.lastTx, pr.lastTy, pr.color, 20);
+          this.spawnBurstShards(pr.lastTx, pr.lastTy, pr.color, 5, Math.atan2(dy, dx), 2.4);
         }
         this.projectiles.splice(i, 1);
       } else {
@@ -3186,6 +3234,7 @@ export class GameWorld {
         if (e.respawn <= 0) {
           e.dead=false; e.hp=e.maxHp; e.x=e.homeX; e.y=e.homeY; e.phase=1; e.cast=null;
           e.atkCd=.5; e.attackAnim=0; e.hitFlash=0;
+          if(e.rig)e.rig=new JadeDragonEntity(e.homeX,e.homeY,{portrait:e.rig.portrait});
           if(e.studioMonster){e._studioAge=0;e._studioCd={};e._studioAnimTime=0;e._studioAnimState='spawn';}
           if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
             syncEnemyState(e, { force: true });
@@ -3193,11 +3242,14 @@ export class GameWorld {
         }
         return;
       }
+      if(e._guildContest&&!e._guildMystic)return;
       e.hitFlash=Math.max(0,e.hitFlash-dt);
       e.atkCd=Math.max(0,e.atkCd-dt);
       e.attackAnim=Math.max(0,(e.attackAnim||0)-dt);
       e.slowTimer=Math.max(0,e.slowTimer-dt);
       e.moving=false;
+      if(e.rig){e.rig.update(this,e,dt,st,spiritArrivalSafe);return;}
+      if(marchGuildInvader(this,e,dt))return;
       if(spiritArrivalSafe){e.cast=null;e.walkAnim=(e.walkAnim||0)+dt*.8;return;}
       if(e.studioMonster){tickStudioMonster(this,e,dt,st);return;}
       const role=ROLE_STATS[e.role];
@@ -3217,19 +3269,20 @@ export class GameWorld {
           e.cast=null;
           e.attackAnim=.28;
           e.atkCd=role?role.cd*(e.phase===2?.72:1):e.boss?(e.phase===2?1.15:1.65):1.05;
-          if(e.role==='ranged')this.effects.push({type:'monsterRay',x:e.x,y:e.y-10,tx:a.x,ty:a.y,color:'#ffbb7d',life:.34,maxLife:.34});
+          const distinctVfx=emitFrontierRelease(this,e,a);
+          if(e.role==='ranged'&&!distinctVfx)this.effects.push({type:'monsterRay',x:e.x,y:e.y-10,tx:a.x,ty:a.y,color:'#ffbb7d',life:.34,maxLife:.34});
           if(e.boss)sound.playBoss?.(e,'impact',this.player);
           if(a.thunderStyle){if(!e.boss)sound.playThunder();this.shake=Math.max(this.shake,5);}
           const color=a.color||(e.boss?'#ff9d55':'#ffcc8d');
           for(const area of threatAreas(a)){
             this.effects.push(a.thunderStyle?{type:'thunderBossImpact',style:a.thunderStyle,x:area.x,y:area.y,color,radius:area.radius,life:.58,maxLife:.58}:a.tombStyle?{type:'tombImpact',style:a.tombStyle,angle:a.angle,x:area.x,y:area.y,color,radius:area.radius,life:.52,maxLife:.52}:{type:'impact',x:area.x,y:area.y,color,radius:area.radius,life:.42,maxLife:.42,bossPattern:(a.legacyBoss||a.encounter)?a.spiritStyle:null});
-            this.spawnBurstShards(area.x,area.y,color,a.encounter?4:a.spiritStyle?7:e.boss?15:5);
+            if(!distinctVfx)this.spawnBurstShards(area.x,area.y,color,a.encounter?4:a.spiritStyle?7:e.boss?15:5);
           }
           resolveEncounterPartyHit(this,e,a);
           const pet=petThreatTarget(this);
           if(pet&&threatHits(a,pet.x,pet.y))damagePet(this,e.atk*a.power,st,e);
           if(threatHits(a,this.player.x,this.player.y)){
-        if(this.playerDamage(e.atk*a.power,st,e.boss?'BOSS ':'',e)) {
+            if(applyFrontierTargetHit(this,e,a,e.atk*a.power,st,e.boss?'BOSS ':'')) {
               if(st.chillOnHit)e.slowTimer=Math.max(e.slowTimer,2);
             }
           }
@@ -3241,7 +3294,8 @@ export class GameWorld {
       }
       // Tìm mục tiêu gần nhất trong tầm aggro gồm bản thân VÀ người chơi khác online cùng map
       // (để người khác nhìn thấy quái đuổi và tấn công đồng đội / người lạ!)
-      const aggroRange = e.thunderBoss?430:role?.aggro || (e.boss ? 295 : 185);
+      const standardAggro=e.thunderBoss?430:role?.aggro || (e.boss ? 295 : 185);
+      const aggroRange=!e.boss&&this.localMapDifficulty?Math.min(standardAggro,this.localMapDifficulty.aggro):standardAggro;
       const pet=petThreatTarget(this),petDist=pet?Math.hypot(pet.x-e.x,pet.y-e.y):Infinity;
       const choosePet=pet&&petDist<aggroRange&&petDist<d*.94;
       const localTarget=encounterTaunt(this,e,choosePet?pet:this.player),localDist=Math.hypot(localTarget.x-e.x,localTarget.y-e.y);
@@ -3305,7 +3359,7 @@ export class GameWorld {
           e.y+=(localTarget.y-e.y)/localDist*spd*dt;
           e.moving=true;
           this.resolveObstacleCollision(e,e.boss?22:14);
-        } else if(e.atkCd<=0 && this.player.defeatTimer<=0){
+        } else if(e.atkCd<=0 && this.player.defeatTimer<=0 && mayStartLocalMonsterCast(this,e,this.time)){
           const total=role?role.windup*(e.phase===2?.72:1):e.boss?(e.phase===2?.75:1.05):.44;
           const radius=role?role.radius*(e.phase===2?1.25:1):e.boss?(e.phase===2?86:66):33;
           e.cast={x:localTarget.x,y:localTarget.y,total,left:total,radius,power:role?role.power*(e.phase===2?1.3:1):e.boss?(e.phase===2?1.6:1.25):1,role:e.role};
@@ -3318,6 +3372,7 @@ export class GameWorld {
             e.cast=spiritBossCast({...this.zone,bossCast:{name:nightmare?"Vạn Kiếm Huyền Trận":"Huyền Giáp Kiếm Trận",color:nightmare?"#db9cff":"#f6c98d",radius:nightmare?56:45,pattern:nightmare?"orbit":"cross"}},e,localTarget,e.cast);
           }
           if(encounter)e.cast=encounterCast(this,e,localTarget,e.cast);
+          noteLocalMonsterCast(this,e);
           if(e.boss){this.noteMusicCombat(e);sound.playBoss?.(e,'cast',this.player);}
         }
       } else {
@@ -3666,6 +3721,7 @@ export class GameWorld {
     if(!seamless&&!customGround&&!this.zone.safe&&!this.zone.instance)drawLandscapeArena(ctx,this.zone);
     if(!customGround)drawRealmArena(ctx,this.zone,studioView);
     drawStudioLayer(ctx,this.zone,'ground',studioView);
+    drawGuildHQLive(ctx,this);drawGuildDefense(ctx,this);drawGuildContest(ctx,this);
     if(this._mapMotion?.zone!==this.zone||this._mapMotion?.obstacles!==this.obstacles||this._mapMotion?.bg!==this.zoneBgCanvas){this._mapMotion={zone:this.zone,obstacles:this.obstacles,bg:this.zoneBgCanvas,scene:createMapMotionScene(this.zone,this.obstacles||[],seamless?(this.zoneBgCanvas?.motionFeatures||[]):[],seamless?(this.zoneBgCanvas?.signaturePoints||[]):floorSignaturePoints(this.zone,this.obstacles||[]))};}
     const atmosphere=this.dungeonAtmosphereFrame(),daylight=this.daylightState(atmosphere),visualWeather=this.visualWeatherState(atmosphere);
     if(!this._mapMotion.audioScene)this._mapMotion.audioScene=createSpatialAudioScene(this.zone,this._mapMotion.scene,this.obstacles||[],seamless?(this.zoneBgCanvas?.motionFeatures||[]):[],ambientProfile({id:this.zone.studio?.terrainSource||this.zone.id}));
@@ -3746,7 +3802,21 @@ export class GameWorld {
       ctx.stroke();
     }
 
-    this.enemies.forEach(e => { if (!e.dead) {if(e.cast?.studio)drawStudioCast(ctx,e.cast);else if(!drawThunderThreat(ctx,e,this.time)&&!drawTombThreat(ctx,e,this.time))drawThreat(ctx,e,this.time);} });
+    // Vẽ thân rồng sau lớp nền, trước cảnh báo chiêu và nhân vật.
+    const flyingDragons = new Set();
+    for (const e of this.enemies) {
+      if (e.rig || (e.studioMonster?.spriteKind ?? e.kind) !== 'mirrorSeaLeviathan' ||
+          e.studioMonster?.animation || e.bossAnimationOverride || e.customAssetKey ||
+          (e.dead && !e.deathAnim)) continue;
+      const size = e.studioMonster?.size || frontierBody('mirrorSeaLeviathan')?.size || 156;
+      if (drawGlassDragon(ctx, e, this.time, size, this.camera, vw, vh, this.player)) flyingDragons.add(e);
+    }
+    for(const e of this.enemies){
+      if(e.dead||!e.cast)continue;
+      if(e.cast.studio)drawStudioCast(ctx,e.cast);
+      else if(!drawThunderThreat(ctx,e,this.time)&&!drawTombThreat(ctx,e,this.time))drawThreat(ctx,e,this.time);
+      drawFrontierTell(ctx,e,this.zone.id,this.time,studioView);
+    }
     if(this._studioPlayerCast)drawStudioCast(ctx,this._studioPlayerCast);
     for(const f of this.effects)if(f.type==='studioImpact')drawStudioCast(ctx,f.cast,true,1-f.life/f.maxLife,null,!f.cast.accentOnly);
 
@@ -4064,7 +4134,9 @@ export class GameWorld {
       drawList.push({
         y: npc.y,
         fn: () => {
-          if (this.zone.id === 'demonCity') {
+          if(cityNpcIdentity(this.zone.id,npc.id)){
+            drawVillageNpc(ctx,npc,this.time,getNpcBadge(this.profile,npc.id,this.zone.id),npc.title||'',this.zone.id);
+          } else if (this.zone.id === 'demonCity') {
             drawDemonNpc(ctx, npc, this.time, getNpcBadge(this.profile, npc.id, this.zone.id), npc.title || '');
           } else if (this.zone.id === 'village' || isSettlement(this.zone)) {
             drawVillageNpc(ctx, npc, this.time, getNpcBadge(this.profile, npc.id, this.zone.id), npc.title || '');
@@ -4088,6 +4160,17 @@ export class GameWorld {
 
     this.enemies.forEach((e) => {
       if (e.dead && !(e.deathAnim > 0)) return;
+      if(e.rig){
+        const head=e.rig.segments[0];
+        drawList.push({y:head.y,fn:()=>{
+          ctx.save();
+          if(e.dead)ctx.globalAlpha*=Math.min(1,e.deathAnim/.7);
+          e.rig.draw(ctx);ctx.restore();
+          if(!e.dead)fieldLabels.push({kind:'enemy',text:e.name+' Lv.'+e.lv,x:head.x,y:head.y-head.z-e.rig.labelOffset(),
+            color:'#a6ffe6',priority:80,bar:{fraction:e.hp/e.maxHp,color:'#40cdaa'}});
+        }});
+        return;
+      }
       if (e.isArenaRival && e.rivalMeta) {
         drawList.push({
           y: e.y,
@@ -4105,7 +4188,7 @@ export class GameWorld {
               facing: e.facing || -1,
               scale: 2.05
             });
-            fieldLabels.push({kind:'boss',text:`${rm.name} (#${rm.rank})`,x:e.x,y:e.y-42,color:'#ffb48a',priority:70});
+            fieldLabels.push({kind:'boss',text:e._guildContest?rm.name:`${rm.name} (#${rm.rank})`,x:e.x,y:e.y-42,color:'#ffb48a',priority:70,bar:e._guildContest?{fraction:e.hp/e.maxHp,color:'#d98170'}:undefined});
           }
         });
         return;
@@ -4118,7 +4201,11 @@ export class GameWorld {
           const pineChibi=getPineChibiFrame(art,this.time,this.zone.id);
           const sheetSpr = pineChibi || getPineMonsterFrame(art, this.time, this.zone.id) || getLinhLoCocFrame(art, this.time) || getDawnSealFrame(art, this.time) || getGlassTideFrame(art, this.time) || getEmberBellFrame(art, this.time) || getVoidInkFrame(art, this.time) || getOriginPrismFrame(art, this.time);
           const artKey=monsterArtKey(art), authored=tryGetCustomMonsterImage(artKey);
-          const spr = sheetSpr || authored || frontierSprite(art.kind,Math.floor((e.walkAnim||0)*4)%(this.zone.spirit?3:2)) || getMonsterSprite(art.kind, art);
+          const portrait=!sheetSpr&&!exactMonsterArtKey(art)&&(
+            getFrontierPortrait(e.kind,this.zone.id,e.boss) ||
+            (art.kind!==e.kind&&getFrontierPortrait(art.kind,this.zone.id,e.boss))
+          );
+          const spr = sheetSpr || portrait || authored || frontierSprite(art.kind,Math.floor((e.walkAnim||0)*4)%(this.zone.spirit?3:2)) || getMonsterSprite(art.kind, art);
           const body=frontierBody(art.kind);
           let hSize=e.thunderBoss?THUNDER_BOSS_SIZE:e.tombArt?TOMB_MONSTERS[e.tombArt].size:e.studioMonster?.size||getPineMonsterSize(art, this.zone.id)||(body?body.size:e.boss?92:64);
           const aspect=spr.width&&spr.height?spr.width/spr.height:1;
@@ -4146,7 +4233,16 @@ export class GameWorld {
             ctx.ellipse(0, hSize * 0.34, wSize * 0.46, 10, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
-          if(!drawThunderBoss(ctx,e,this.time)&&!drawTombMonster(ctx,e,this.time)&&!drawStudioMonster(ctx,e)&&!(e.boss&&(drawBossStudioOverride(ctx,e,this.time,hSize)||drawBossSheet(ctx,e.customAssetKey,e,this.time,hSize))))drawMonsterAnimated(ctx,spr,pineChibi?{...e,variant:null}:authored&&!sheetSpr?{...e,variant:artKey===art.customAssetKey?null:e.variant,stablePose:true}:e,this.time,wSize,hSize,body);
+          if(!flyingDragons.has(e)&&!drawThunderBoss(ctx,e,this.time)&&!drawTombMonster(ctx,e,this.time)&&
+            !drawStudioMonster(ctx,e)&&!(e.boss&&(drawBossStudioOverride(ctx,e,this.time,hSize)||drawBossSheet(ctx,e.customAssetKey,e,this.time,hSize)))){
+            const zoneId=this.zone.id;
+            const motionKey=portrait&&(frontierPortraitKey(e.kind,zoneId,e.boss)||
+              frontierPortraitKey(art.kind,zoneId,e.boss));
+            const motion=getFrontierMotionFrame(portrait,motionKey,e,this.time);
+            const renderEnemy=pineChibi||portrait?{...e,variant:null}:authored&&!sheetSpr
+              ?{...e,variant:artKey===exactMonsterArtKey(art)?null:e.variant,stablePose:true}:e;
+            drawMonsterAnimated(ctx,spr,renderEnemy,this.time,wSize,hSize,body,motion);
+          }
           if(e._encounter?.guard>0&&!e.dead){const r=Math.min(64,hSize*.42);ctx.save();ctx.strokeStyle='#edcf87';ctx.globalAlpha=.75;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,hSize*.3,r,13,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#15242b';ctx.fillRect(-28,-hSize*.65-10,56,5);ctx.fillStyle='#edcf87';ctx.fillRect(-27,-hSize*.65-9,54*e._encounter.guard/100,3);ctx.restore();}
           drawEnemySlowStatus(ctx,e,this.time,wSize,hSize);
           ctx.restore();
@@ -4256,7 +4352,7 @@ export class GameWorld {
     const activeWing = this.profile.wings ? this.profile.wings.equipped : null;
     const activeWingLv = activeWing ? ((this.profile.wings.levels && this.profile.wings.levels[activeWing]) || 1) : 1;
     // Linh sủng tự đi quanh: xếp lớp theo tọa độ thực của sprite.
-    for(const ally of this.trial?.encounterParty?.members||[]){if(ally.hp<=0||Math.abs(ally.x-this.camera.x-vw/2)>vw/2+90||Math.abs(ally.y-this.camera.y-vh/2)>vh/2+90)continue;drawList.push({y:ally.y,fn:()=>{drawCharacterSprite(ctx,ally.x,ally.y,{characterId:ally.characterId,gender:ally.gender,weapon:ally.weapon,facing:ally.facing,walkPhase:ally.walkPhase,isMoving:ally.moving,attacking:ally.attackAnim,showWeapon:true,scale:1});fieldLabels.push({kind:'player',text:ally.name+' · AI',x:ally.x,y:ally.y-42,color:ally.color,priority:62,bar:{fraction:ally.hp/ally.maxHp,color:ally.color}});}});}
+    for(const ally of this.trial?.encounterParty?.members||this.guildContest?.allies||[]){if(ally.hp<=0||Math.abs(ally.x-this.camera.x-vw/2)>vw/2+90||Math.abs(ally.y-this.camera.y-vh/2)>vh/2+90)continue;drawList.push({y:ally.y,fn:()=>{drawCharacterSprite(ctx,ally.x,ally.y,{characterId:ally.characterId,gender:ally.gender,weapon:ally.weapon,facing:ally.facing,walkPhase:ally.walkPhase,isMoving:ally.moving,attacking:ally.attackAnim,showWeapon:true,scale:1});fieldLabels.push({kind:'player',text:ally.name+' · AI',x:ally.x,y:ally.y-42,color:ally.color,priority:62,bar:{fraction:ally.hp/ally.maxHp,color:ally.color}});}});}
     const companionPose=petPose(this);
     if(companionPose)drawList.push({y:companionPose.y-10,fn:()=>drawPet(ctx,this,companionPose)});
     drawList.push({
@@ -4280,7 +4376,7 @@ export class GameWorld {
           enhanceLv: this.profile.slotEnhance?.[this.profile.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon'] || 0,
           bowBasic: this.player._bowBasic || null,
           showWeapon: !this.weaponFlight,
-          weaponStowed: shouldStowWeapon(this.zone, !!(this.trial || this.arenaMatch || this.weaponFlight || this.player.atkAnim > .04)),
+          weaponStowed: shouldStowWeapon(this.zone, !!(this.trial || this.arenaMatch || this.guildContest || this.weaponFlight || this.player.atkAnim > .04)),
           weaponSide: this.player.weaponSide,
           walkPhase: this.player.walkPhase,
           facing: this.player.facing,
@@ -4316,6 +4412,9 @@ export class GameWorld {
     drawDaylightTint(ctx,this.zone,daylight,studioView);
     drawWeatherField(ctx,this.zone,visualWeather,studioView,this.time,daylight,{animate:!reducedMapMotion()});
     drawNightLights(ctx,this._mapMotion.scene,studioView,this.time,daylight,{animate:!reducedMapMotion(),shelter:visualWeather.shelter,only:atmosphere?'lantern':null});
+    if (isTiledBiomeZone(this.zone)) {
+      drawTiledBiomeOverlay(ctx, this.zone, this.time, this.camera, vw, vh);
+    }
 
     // Projectiles (with directional glow)
     this.projectiles.forEach((pr) => {
@@ -4333,7 +4432,9 @@ export class GameWorld {
       ctx.save();
       ctx.globalAlpha = Math.min(1, p * 1.15);
 
-      if(fx.type==='thunderBossImpact'){drawThunderImpact(ctx,fx);}
+      if(fx.type==='frontierSkill'){drawFrontierSkill(ctx,fx);}
+      else if(fx.type==='tidalSplash'){drawTidalSplash(ctx,fx);}
+      else if(fx.type==='thunderBossImpact'){drawThunderImpact(ctx,fx);}
       else if(fx.type==='tombImpact'){drawTombImpact(ctx,fx);}
       else if(fx.type==='petSkill'||fx.type==='petSoul'){
         drawPetCombatVfx(ctx,fx,'front');
@@ -4359,11 +4460,15 @@ export class GameWorld {
       } else if (fx.type === 'powerGain') {
         drawPowerGainAura(ctx,fx,this.player);
       } else if (fx.type === 'ring') {
-        ctx.strokeStyle = fx.color;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(fx.x, fx.y, fx.radius * (1.2 - p * 0.45), 0, Math.PI * 2);
-        ctx.stroke();
+        if(Number.isFinite(fx.x)&&Number.isFinite(fx.y)&&Number.isFinite(fx.radius)&&
+          fx.radius>0&&Number.isFinite(p)&&p>0){
+          const remaining=Math.min(1,p);
+          ctx.strokeStyle = fx.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(fx.x, fx.y, fx.radius * (1.2 - remaining * 0.45), 0, Math.PI * 2);
+          ctx.stroke();
+        }
       } else if (fx.type === 'impact') {
         ctx.globalAlpha=1;
         drawImpact(ctx,fx);

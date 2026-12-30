@@ -1,0 +1,19 @@
+/* Icon rời, không thêm khung vào ảnh; duy trì hình học của HUD. */
+.feature-icon{display:inline-block;object-fit:contain;image-rendering:pixelated;vertical-align:middle;flex-shrink:0;pointer-events:none}
+.qm-ico>.feature-icon{width:1.55em;height:1.55em;max-width:100%;max-height:100%}
+.qm-foot-btn .feature-icon{width:1.4em;height:1.4em}
+.qm-util .feature-icon{width:1.25em;height:1.25em;margin-right:3px}
+#hud-weather-icon .feature-icon{width:19px;height:19px}
+#btn-hud-chat .feature-icon,#btn-hud-mail .feature-icon,#btn-hud-welfare .feature-icon,#btn-hud-rank .feature-icon,#btn-hud-boss .feature-icon{width:22px;height:22px;max-width:90%;max-height:90%}
+#btn-skill-edit .feature-icon{width:68%;height:68%}
+#btn-auto-farm .feature-icon,#btn-auto-hunt .feature-icon{width:13px;height:13px;margin-right:2px}
+#phone-shell #game-screen #hud-bottom .advanced-row #btn-legend-toggle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1!important;white-space:nowrap;box-sizing:border-box}
+#btn-legend-toggle .feature-icon{width:12px;height:12px;margin:0;flex:none}
+#btn-legend-toggle .feature-legend-label{display:block;white-space:nowrap;line-height:1;font-weight:inherit;max-width:100%}
+/* Ảnh đã thay vai trò dấu mũi tên. Trạng thái mở vẫn có màu riêng + aria-expanded. */
+#btn-legend-toggle>span{display:none}
+#phone-shell[data-display="landscape"] #btn-legend-toggle .feature-icon{width:10px;height:10px;margin:0}
+@media(max-width:420px){
+  #btn-auto-farm .feature-icon,#btn-auto-hunt .feature-icon{width:11px;height:11px;margin-right:1px}
+  #btn-legend-toggle .feature-icon{width:10px;height:10px}
+}

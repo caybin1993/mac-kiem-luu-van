@@ -128,7 +128,6 @@
 #phone-shell:not([data-display="landscape"]) #game-screen .loot-feed {left:5px;bottom:calc(var(--weapon-switch-h) + var(--hud-utility-h) + 47px + env(safe-area-inset-bottom,0px));width:calc(100% - 4 * var(--hud-slot) - 3 * var(--skill-gap) - 24px);max-height:29px;gap:1px;overflow:hidden;}
 #phone-shell:not([data-display="landscape"]) #game-screen .loot-feed .loot-item:nth-last-child(n+3) {display:none;}
 #phone-shell:not([data-display="landscape"]) #game-screen .loot-item {border:0;border-left:1px solid #86ba9a;background:#112221a3;padding:1px 3px;box-shadow:none;font-size:10px;line-height:12px;}
-#phone-shell:not([data-display="landscape"]) #game-screen #mini-world-chat.mk-chat-box:not([data-chat-state="closed"]) {left:5px;right:auto;bottom:calc(var(--weapon-switch-h) + var(--hud-utility-h) + 47px + env(safe-area-inset-bottom,0px));width:min(285px,calc(100% - 10px));max-height:32dvh;overflow:auto;}
 @container (max-width:350px) {
   #phone-shell:not([data-display="landscape"]) #game-screen .hud-top-v4 .char-auto-pot-btn img {display:none;}
   #phone-shell:not([data-display="landscape"]) #game-screen #field-nav-anchor .nav-tab-btn b {font-size:8px;letter-spacing:-.35px;}

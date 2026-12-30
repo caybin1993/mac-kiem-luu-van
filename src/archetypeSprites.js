@@ -1,4 +1,6 @@
-// Bộ vẽ pixel-art placeholder cho 14 chủng loại quái khác nhau (Đạo Tặc, Yêu Tinh,
+import { EXTRA_MONSTER_PORTRAITS } from './monsterPortraitManifest.js';
+
+// Bộ vẽ pixel art dự phòng cho 14 chủng loại quái khác nhau (Đạo Tặc, Yêu Tinh,
 // Yêu Nhân, Tà Tu, Yêu Thú, Oan Hồn, Khôi Lỗi...) để mỗi bản đồ đều có hình dáng riêng,
 // đồng thời sẵn sàng thay bằng ảnh PNG thật tại assets/monsters/<customAssetKey>.png
 // hoặc trực tiếp trong Mặc Kiếm Studio → Yêu quái.
@@ -33,7 +35,8 @@ export const CUSTOM_MONSTER_FILES = new Set([
   'sakura_son_tac_dao_lam',
   'echo_dao_mo_tac',
   'frost_tuyet_duc_buc_yeu',
-  'dew_thao_moc_tieu_tinh'
+  'dew_thao_moc_tieu_tinh',
+  ...EXTRA_MONSTER_PORTRAITS
 ]);
 
 export const ARCHETYPE_LABELS = {
@@ -65,9 +68,23 @@ export const ARCHETYPE_COLORS = {
 
 // Shared visual bases for unfinished variants; the existing variant tint remains active.
 const ARCHETYPE_ART={bandit:'sakura_son_tac_dao_lam',rogue:'ink_hac_y_sat_thu',cultivator:'echo_dao_mo_tac',demonFolk:'demon_huyet_sa_ma_tuong',snakeFolk:'marsh_giao_nhan_dam_lay',foxSpirit:'tea_thanh_phong_ho',imp:'dew_thao_moc_tieu_tinh',flowerSpirit:'sakura_lac_anh_hoa_yeu',bat:'echo_hoi_thanh_buc_yeu',scorpion:'mine_phong_sa_thiet_hat',toad:'tea_tra_diep_doc_thiem',boar:'sakura_hoa_lam_tru',wraith:'ink_mac_giap_oan_hon',golem:'valley_doan_bi_co_khoi'};
+const BAMBOO_PORTRAITS = new Map([
+  ['jadeMantis','bamboo_jade_mantis'],
+  ['reedSerpent','bamboo_reed_serpent'],
+  ['lanternSpirit','bamboo_lantern_spirit'],
+  ['bambooOwl','bamboo_owl']
+]);
+
+export function exactMonsterArtKey(meta) {
+  const key = meta?.customAssetKey || BAMBOO_PORTRAITS.get(meta?.kind);
+  return CUSTOM_MONSTER_FILES.has(key) ? key : null;
+}
+
 export function monsterArtKey(meta){
+ const exact = exactMonsterArtKey(meta);
+ if(exact)return exact;
  if(!meta?.customAssetKey)return null;
- return CUSTOM_MONSTER_FILES.has(meta.customAssetKey)?meta.customAssetKey:ARCHETYPE_ART[meta.visualKind]||null;
+ return ARCHETYPE_ART[meta.visualKind]||null;
 }
 export function tryGetCustomMonsterImage(key) {
   if (!key || !CUSTOM_MONSTER_FILES.has(key) || typeof Image === 'undefined') return null;

@@ -15,8 +15,8 @@ const cp=S.computeStats(p).cp;assert(D.awakenBlood(p,'azure').ok);assert(D.level
 assert(S.brewAlchemy(p,'guardTalisman').ok);const w=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:p,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});assert(S.useBagConsumable(p,'guardTalisman',w).ok);assert(w._guardTalisman>0);assert.equal(p.items.guardTalisman,0);
 const old=S.createDefaultProfile();old.realmIdx=0;assert(!D.selectPet(old,'emberKirin').ok);assert(!S.brewAlchemy(old,'guardTalisman').ok);
 const a=S.computeStats(p);p.equipment.head={uid:'head',slot:'head',rarityIdx:2,stats:{hp:10}};p.equipment.body={uid:'body',slot:'body',rarityIdx:2,stats:{hp:10}};const b=S.computeStats(p);p.equipment.body.rarityIdx=1;const c=S.computeStats(p);assert(b.cp>c.cp&&b.atk>c.atk);
-w.startDungeon('normal');const base=w.enemies[0].maxHp;w.startDungeon('elite');assert(w.enemies[0].maxHp>base);const j=p.jade,gold=p.nguyenBao||0;
-for(let wave=0;wave<3;wave++){for(const e of w.enemies.slice())w.damageEnemy(e,1e9,S.computeStats(p),true);if(wave<2)for(let i=0;i<40;i++)w.update(.05);}
+w.startDungeon('normal');const base=w.enemies[0].maxHp;w.trial=null;w.startDungeon('elite');assert(w.enemies[0].maxHp>base);const j=p.jade,gold=p.nguyenBao||0;
+for(let wave=0;wave<3;wave++){for(let round=0;round<6&&w.trial&&w.enemies.length;round++){for(const e of w.enemies.slice())w.damageEnemy(e,1e9,S.computeStats(p),true);if(w.enemies.length)w.update(.05);}if(wave<2)for(let i=0;i<40;i++)w.update(.05);}
 assert.equal(w.trial,null);assert.equal(p.jade,j,'dungeon no longer awards Linh Ngọc');assert.equal(p.nguyenBao,gold+320);assert.equal(p.depth.dungeonClears.elite,1);
 S.saveProfile(p);const loaded=S.loadProfile();assert.equal(loaded.depth.activePet,'jadeFox');assert.equal(loaded.depth.bloodlines.azure,2);assert.equal(loaded.depth.dungeonClears.elite,1);
 console.log('PASS: offline escrow, CP set bonus, pet XP, bloodline, talent, crafting, talisman effect, elite dungeon, save migration');
