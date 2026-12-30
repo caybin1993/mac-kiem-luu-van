@@ -8,6 +8,11 @@ const storage=new Map(),env=vm.createContext({console,Math,Date,JSON,Number,Arra
 const cache=new Map();function mod(file){file=path.resolve(file);if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context:env,identifier:file});cache.set(file,m);return m;}
 const entry=mod('src/world.js');await entry.link((s,p)=>mod(path.resolve(path.dirname(p.identifier),s.split('?')[0])));await entry.evaluate();
 const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace,D=ns('data'),S=ns('state'),T=ns('seamlessTerrain'),M=ns('studioWorldModel'),N=ns('navigation');
+const materials=ns('landscapeMaterials');for(const file of Object.values(materials.MATERIAL_ASSETS)){const png=fs.readFileSync(file);assert.equal(png.toString('ascii',1,4),'PNG');assert.equal(png.readUInt32BE(16),768);assert.equal(png.readUInt32BE(20),768);}
+const fakeArt={complete:true,naturalWidth:768,naturalHeight:768};materials.primeLandscapeMaterials(fakeArt,fakeArt);assert.equal(materials.landscapeMaterialRevision(),3);
+for(const spec of Object.values(T.LANDSCAPES)){const s=materials.landscapeMaterialSpec(spec);for(const index of Object.values(s))assert(index>=0&&index<16);assert(materials.drawMaterialProp(ctx,spec,'pillar',100,100,40));}
+assert.equal(materials.landscapeMaterialSpec(T.LANDSCAPES.dawnSealTerrace).ground,9);
+assert.equal(fs.readdirSync('assets/terrain/realm-materials').filter(f=>f.endsWith('.png')).length,16);assert.equal(fs.readdirSync('assets/props/realm-materials').filter(f=>f.endsWith('.png')).length,16);
 const atlas=fs.readFileSync(T.REALM_ARENA_ASSET);assert.equal(atlas.toString('ascii',1,4),'PNG');assert.equal(atlas.readUInt32BE(16),768);assert.equal(atlas.readUInt32BE(20),768);
 T.primeRealmArena({complete:true,naturalWidth:768,naturalHeight:768});
 for(const [id,cell] of [['pine',0],['dewGrove',1],['heavenIsle',2],['u_minh_ma_uyen',3]]){const z=D.ZONES[id];assert.equal(T.realmArenaCell(z),cell);let args;const painter={save(){},restore(){},drawImage(...a){args=a;}};assert(T.drawRealmArena(painter,z));assert.equal(args[1],cell%2*384);assert.equal(args[2],Math.floor(cell/2)*384);assert(!T.drawRealmArena(painter,z,{x:-5000,y:-5000,w:100,h:100}));}
@@ -15,6 +20,16 @@ const local='.studio-data/world.json';const project=fs.existsSync(local)?JSON.pa
 const p=S.createDefaultProfile({name:'Terrain QA'});Object.defineProperty(p,'_studioSandbox',{value:true});p.realmIdx=14;
 const w=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:p,onHudSync(){},onLootLog(){},onOpenModal(){},onAlert(){}});
 const layouts=new Set();let zones=0,arenas=0,portals=0,drawn=0;
+const signatures=ns('mapSignatureArt');let tallCount=0,floorCount=0,decorCount=0;const artFiles=new Set();
+for(const z of Object.values(D.ZONES)){
+ const entry=signatures.MAP_SIGNATURES[z.id];assert(entry,`No signature catalog for ${z.id}`);assert(!artFiles.has(entry.asset));artFiles.add(entry.asset);
+ const png=fs.readFileSync(entry.asset);assert.equal(png.toString('ascii',1,4),'PNG');assert.equal(png.readUInt32BE(16),192);assert.equal(png.readUInt32BE(20),192);assert.equal(png[25],6,'RGBA '+z.id);
+ signatures.primeMapSignature(z.id,{complete:true,naturalWidth:192,naturalHeight:192});w.loadZone(z.id,true);
+ const points=T.hasLandscape(z)?signatures.signatureLandmarks(z,T.landscapeLayout(z,D.ZONES)):signatures.floorSignaturePoints(z,w.obstacles);assert(points.length,`No signature placement in ${z.id}`);
+ for(const point of points){assert(signatures.drawMapSignature(ctx,z,point));assert(!signatures.drawMapSignature(ctx,z,point,{x:-8000,y:-8000,w:5,h:5}));if(entry.kind==='tall')assert(!w.terrainField().free(point),z.id+' tall signature must occupy obstacle');else assert(w.terrainField().free(point,point.size*.5+15),z.id+' decorative floor inaccessible');decorCount++;}
+ if(entry.kind==='tall')tallCount++;else floorCount++;
+}
+console.log(`PASS: ${artFiles.size} distinct RGBA landmarks, ${tallCount} obstacle-backed maps, ${floorCount} floor-ornament maps, ${decorCount} clear placements`);
 for(const z of Object.values(D.ZONES)){
  if(!T.hasLandscape(z)&&!T.bossArena(z))continue;
  w.loadZone(z.id,true);const f=w.terrainField(),air=w.terrainField('fly'),nav=new N.Navigator(w.zone,w.obstacles,'walk',f),a=T.bossArena(z);
@@ -22,7 +37,7 @@ for(const z of Object.values(D.ZONES)){
   const l=T.landscapeLayout(z,D.ZONES),l2=T.landscapeLayout(z,D.ZONES),key=JSON.stringify(l.obstacles);assert.equal(key,JSON.stringify(l2.obstacles));assert(!layouts.has(key),z.id+' repeated layout');layouts.add(key);zones++;
   assert(l.paths.length>0&&l.features.length>20);assert.equal(JSON.stringify(w.obstacles.slice(0,l.obstacles.length)),key);
   const first=l.features.find(o=>o.flyPassable&&air.free(o));if(first){assert(!f.free(first));assert(air.free(first));}
-  w.render();assert.equal(w.zoneBgArt,'landscape');assert(w.zoneBgCanvas.width<=2048&&w.zoneBgCanvas.height<=2048);const before=w.zoneBgCanvas;w.render();assert.equal(w.zoneBgCanvas,before);drawn++;
+  w.render();assert.equal(w.zoneBgArt,'landscape');assert(w.zoneBgCanvas.width<=2048&&w.zoneBgCanvas.height<=2048);assert.equal(w.zoneBgCanvas.landscapeMaterialRevision,3);const before=w.zoneBgCanvas;w.render();assert.equal(w.zoneBgCanvas,before);drawn++;
  }
  for(const g of z.portals){assert(f.free(g),z.id+' blocked gate');assert(nav.plan(w.player,g).length,z.id+' no gate route');portals++;}
  if(a){arenas++;assert(f.free(a,22),z.id+' boss arena blocked');assert(nav.plan(w.player,a).length,z.id+' no boss path');const e=w.enemies.find(e=>e.boss);assert(e&&Math.hypot(e.x-a.x,e.y-a.y)<2,z.id+' wrong boss home');if(T.hasLandscape(z)){for(let j=0;j<8;j++){const v={x:a.x+Math.cos(j*Math.PI/4)*a.r*.7,y:a.y+Math.sin(j*Math.PI/4)*a.r*.7};assert(f.free(v),z.id+' boss floor obstructed');}for(const mob of w.enemies.filter(e=>!e.boss&&!z.spawns.find(s=>s.catalogId===e.catalogId)?.studioHome))assert(Math.hypot(mob.homeX-a.x,mob.homeY-a.y)>=a.r,z.id+' auto mob spawned inside boss arena');} }

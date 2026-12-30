@@ -981,8 +981,8 @@ export function toggleGearLock(profile, uidOrSlot, isEquipped = false) {
 export function expandBagCapacity(profile) {
   const cur = profile.bagCapacity || 60;
   if (cur >= 120) return { ok: false, msg: 'Túi đồ đã đạt giới hạn tối đa 120 ô!' };
-  if (profile.jade < 100) return { ok: false, msg: 'Cần 100 Linh Ngọc để mở rộng +10 ô' };
-  profile.jade -= 100;
+  if (profile.jade < 2000) return { ok: false, msg: 'Cần 2.000 Linh Ngọc để mở rộng +10 ô' };
+  profile.jade -= 2000;
   profile.bagCapacity = cur + 10;
   return { ok: true, msg: `Đã mở rộng hành trang lên ${profile.bagCapacity} ô!` };
 }
@@ -1098,6 +1098,13 @@ export function unlockOrEquipWing(profile, wingId) {
   }
   profile.wings.equipped = wingId;
   return { ok: true, msg: `Đã đeo ${w.name}` };
+}
+
+export function unequipWing(profile) {
+  if (!profile?.wings?.equipped) return { ok: false, msg: 'Hiện chưa đeo Vũ Dực nào.' };
+  const prev = WINGS.find((x) => x.id === profile.wings.equipped);
+  profile.wings.equipped = null;
+  return { ok: true, msg: `Đã tháo ${prev?.name || 'Vũ Dực'}!` };
 }
 
 export function upgradeWing(profile, wingId) {
@@ -1307,4 +1314,69 @@ export function useBagConsumable(profile, itemId, world) {
     return { ok: true, msg: `Mở Bảo Rương: +${bonusJade} Ngọc, Thiết +1, Sa +1!` };
   }
   return { ok: false, msg: 'Vật phẩm này dùng khi Độ Kiếp hoặc Luyện Chế!' };
+}
+
+export function useBagConsumableBatch(profile, itemId, world, qty = 1) {
+  const available = (profile.items && profile.items[itemId]) || 0;
+  if (available <= 0) return { ok: false, used: 0, msg: 'Đã hết vật phẩm này!' };
+  const n = Math.max(1, Math.min(available, Math.floor(Number(qty) || 1)));
+  if (n === 1) {
+    const single = useBagConsumable(profile, itemId, world);
+    return { ...single, used: single.ok ? 1 : 0 };
+  }
+
+  if (itemId === 'cultivatePill') {
+    profile.items.cultivatePill -= n;
+    const gain = 450 * n;
+    profile.xp += gain;
+    return { ok: true, used: n, msg: `Nuốt ×${n} Tụ Khí Đan: +${gain.toLocaleString('vi-VN')} Tu Vi!` };
+  }
+
+  if (itemId === 'celestialPill') {
+    profile.items.celestialPill -= n;
+    const gain = 6000 * n;
+    profile.xp += gain;
+    return { ok: true, used: n, msg: `Dùng ×${n} Thiên Nguyên Đan: +${gain.toLocaleString('vi-VN')} Tu Vi!` };
+  }
+
+  if (itemId === 'chest') {
+    profile.items.chest -= n;
+    let totalJade = 0;
+    let gearCount = 0;
+    let overflowCount = 0;
+    const cap = profile.bagCapacity || 60;
+    for (let i = 0; i < n; i++) {
+      totalJade += 8 + Math.floor(Math.random() * 7);
+      const gear = rollGear(Math.max(1, profile.realmIdx + 1), Math.random() < 0.35 ? 3 : 2);
+      if (profile.bag.length < cap) {
+        profile.bag.push(gear);
+        gearCount++;
+      } else {
+        overflowCount++;
+      }
+    }
+    profile.jade += totalJade;
+    profile.items.iron = (profile.items.iron || 0) + n;
+    profile.items.sand = (profile.items.sand || 0) + n;
+    const gearNote = gearCount ? `, +${gearCount} Trang Bị` : '';
+    const fullNote = overflowCount ? ` (${overflowCount} món bỏ qua vì đầy túi)` : '';
+    return {
+      ok: true,
+      used: n,
+      msg: `Mở ×${n} Bảo Rương: +${totalJade.toLocaleString('vi-VN')} Ngọc, Thiết +${n}, Sa +${n}${gearNote}${fullNote}!`
+    };
+  }
+
+  let used = 0;
+  let lastMsg = '';
+  for (let i = 0; i < n; i++) {
+    const r = useBagConsumable(profile, itemId, world);
+    if (!r.ok) {
+      if (used === 0) return { ...r, used: 0 };
+      break;
+    }
+    used++;
+    lastMsg = r.msg;
+  }
+  return { ok: true, used, msg: used > 1 ? `Đã dùng ×${used} (${lastMsg})` : lastMsg };
 }

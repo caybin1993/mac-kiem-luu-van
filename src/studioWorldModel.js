@@ -1,4 +1,6 @@
 import {validatePowerCurve} from './powerCurve.js';
+import {isVisualWeather} from './mapWeather.js';
+import {validAmbientPreset} from './mapAudio.js';
 import {validRealmProgression} from './realmProgression.js';
 import {validateWeaponLoot} from './weaponLoot.js';
 import {validateEquipmentRules} from './equipmentSystem.js';
@@ -108,10 +110,10 @@ export function fromBase(id){
   w:z.w,h:z.h,ground:z.ground,spawn:copy(z.spawn),background:null,collisionMode:'inherit',decorations:[],colliders:[],
   portals:withIds(z.portals,'portal'),npcs:withIds(z.npcs,'npc'),resources:withIds(z.props,'resource'),
   spawnRules:z.spawns.map((s,i)=>({editorId:'mob-'+i,monsterId:s.catalogId,count:s.boss?1:s.count,x:null,y:null,radius:90})),
-  weather:'auto',dayNight:'auto',description:z.ambience?.description||z.desc||MAP_REPAINTS[id]?.desc||LANDSCAPES[id]?.[2]||'',drops:copy(z.drops||[])};
+  weather:'auto',visualWeather:'auto',ambientGain:100,ambientPreset:'auto',dayNight:'auto',description:z.ambience?.description||z.desc||MAP_REPAINTS[id]?.desc||LANDSCAPES[id]?.[2]||'',drops:copy(z.drops||[])};
 }
 export function newMap(id,name,w=1600,h=1800){
- return {id,name,chapter:'Nhân Giới · Tân Cảnh',realmTier:0,recommendedCp:0,isSafeZone:true,w,h,ground:'#435a40',spawn:{x:Math.round(w/2),y:Math.round(h/2)},background:null,collisionMode:'replace',decorations:[],colliders:[],portals:[],npcs:[],resources:[],spawnRules:[],weather:'auto',dayNight:'auto',description:'',drops:[]};
+ return {id,name,chapter:'Nhân Giới · Tân Cảnh',realmTier:0,recommendedCp:0,isSafeZone:true,w,h,ground:'#435a40',spawn:{x:Math.round(w/2),y:Math.round(h/2)},background:null,collisionMode:'replace',decorations:[],colliders:[],portals:[],npcs:[],resources:[],spawnRules:[],weather:'auto',visualWeather:'auto',ambientGain:100,ambientPreset:'auto',dayNight:'auto',description:'',drops:[]};
 }
 // Terrain references are restricted to existing, ordinary combat maps. Preserve
 // the original art footprint and independent map/portal/spawn identity.
@@ -218,7 +220,7 @@ export function validateProject(project,assetIds=null){
   if(z.background!==null&&!exists(z.background))fail('Ảnh nền không tồn tại.');
   if(z.background!==null&&z.collisionMode!=='replace')fail('Ảnh nền thay mới cần chế độ va chạm tự vẽ.');
   if((b||template)&&z.collisionMode==='replace'&&z.background===null)fail('Giữ nền cũ phải giữ collider gốc.');
-  if(!['auto',...WEATHER_CYCLE.map(w=>w.id)].includes(z.weather)||!['auto','day','night'].includes(z.dayNight))fail('Thiên tượng không hợp lệ.');
+  if(!['auto',...WEATHER_CYCLE.map(w=>w.id)].includes(z.weather)||!['auto','day','night'].includes(z.dayNight)||!isVisualWeather(z.visualWeather)||!validAmbientPreset(z.ambientPreset)||(z.ambientGain!=null&&(!Number.isFinite(z.ambientGain)||z.ambientGain<0||z.ambientGain>100)))fail('Thiên tượng không hợp lệ.');
   const fields=['decorations','colliders','portals','npcs','resources','spawnRules','drops'];
   if(fields.some(k=>!Array.isArray(z[k]))){fail('Thiếu danh sách lớp dữ liệu.');continue;}
   if(z.decorations.length>600||z.colliders.length>400||z.portals.length>40||z.npcs.length>80||z.resources.length>120||z.spawnRules.length>100){fail('Vượt số lượng tối đa đối tượng.');continue;}
@@ -298,7 +300,7 @@ export function buildRuntimeMap(m,project=null){
  Object.assign(z,{name:m.name,chapter:m.chapter,realm:m.realmTier,realmTier:m.realmTier,recommendedCp:m.recommendedCp,safe:m.isSafeZone,isSafeZone:m.isSafeZone,w:m.w,h:m.h,ground:m.ground,spawn:copy(m.spawn),
   portals:copy(m.portals),links:[...new Set(m.portals.map(p=>p.target))],npcs:copy(m.npcs),props:copy(m.resources),
   ambience:{...z.ambience,description:m.description,ground:m.ground},drops:copy(m.drops),
-  studio:{background:m.background,blank:!b&&!template&&!m.background,terrainSource:template?m.terrainSource:null,collisionMode:m.collisionMode,decorations:copy(m.decorations),colliders:copy(m.colliders),weather:m.weather,dayNight:m.dayNight,loot:copy(m.loot||{map:null,monsters:{}})}});
+  studio:{background:m.background,blank:!b&&!template&&!m.background,terrainSource:template?m.terrainSource:null,collisionMode:m.collisionMode,decorations:copy(m.decorations),colliders:copy(m.colliders),weather:m.weather,visualWeather:m.visualWeather||'auto',ambientGain:m.ambientGain??100,ambientPreset:m.ambientPreset||"auto",dayNight:m.dayNight,loot:copy(m.loot||{map:null,monsters:{}})}});
  z.spawns=m.spawnRules.map(r=>({...copy(effectiveMapMonster(project,m,r.monsterId)),count:r.count,...(r.x===null?{}:{studioHome:{x:r.x,y:r.y,radius:r.radius}})}));
  z.spawnRules=m.spawnRules.map(r=>({monsterId:r.monsterId,count:r.count}));
  return z;

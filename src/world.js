@@ -1,3 +1,6 @@
+import {footstepSurface} from './combatAudio.js';
+import {createSpatialAudioScene} from './spatialAudio.js';
+import {ambientProfile} from './mapAudio.js';
 import {hasReleaseCombat} from './releaseRuntime.js';
 import {drawBloodlineAura} from './bloodlineVisual.js';
 import {realmForProfile,meditationGainFor} from './realmProgression.js';
@@ -19,7 +22,7 @@ import {buildSwordTombBackground} from './swordTombMap.js';
 import {TOMB_MONSTERS,TOMB_ARTS,TOMB_WAVE_NAMES,preloadTomb,tombMapArt,tombObstacles,tombCast,drawTombThreat,drawTombImpact,drawTombMonster,drawTombAmbience} from './tombDungeon.js';
 import { recordQuestHubEvent } from './questHub.js';
 import { evolvedSkill, recordManualBoss, recordLineageClear, MANUALS } from './inheritance.js';
-import {progressionFor,studyOwner,studyVfxSlot,recordStudyKill,practiceStudy,studyDamageFactor} from './skillProgression.js';
+import {progressionFor,studyOwner,studyVfxSlot,studySkills,recordStudyKill,practiceStudy,studyDamageFactor} from './skillProgression.js';
 import { portalRoute, worldGroup } from './worldHierarchy.js';
 import { minimapProjection } from './minimapProjection.js';
 
@@ -37,6 +40,8 @@ import { drawFrontierAmbience,drawFrontierBossAura,frontierBody } from './fronti
 import { drawZoneAmbience } from './mapAmbience.js';
 import {spiritBossCast,threatAreas,threatHits} from './spiritCombat.js';
 import {legacyBossCast} from './legacyBossSkills.js';
+import {attachRaid,logRaidDamage,finishRaid,raidReport} from './worldRaid.js';
+import {finishSectBattle,tickSectWar,drawSectFlag} from './sectWar.js';
 import {drawBossSheet} from './bossAnimationSheets.js';
 import {monsterArtKey,tryGetCustomMonsterImage} from './archetypeSprites.js';
 import { isSettlement,buildSettlementBackground,settlementObstacles,drawSettlementAmbient } from './settlementArt.js';
@@ -58,7 +63,28 @@ import { castAdvanced, tickLegendHits } from './advancedSkills.js';
 import { aimSpec,planAim,drawSkillAim } from './skillAim.js';
 import { launchWeaponFlight,tickWeaponFlight,drawWeaponFlight } from './weaponFlight.js';
 import { enqueueSkillVfx, skillVfxForCast, drawSkillVfx, drawStyledProjectile } from './skillVfx.js';
-import { createFistSkillVfx, drawFistSkillVfx } from './weaponVfx.js';
+import {
+  BOW_BASIC_DRAW_SEC,
+  BOW_BASIC_HOLD_SEC,
+  BOW_BASIC_ARROW_SPEED,
+  createFistSkillVfx,
+  drawFistSkillVfx,
+  createBowSkillVfx,
+  drawBowSkillVfx,
+  initBowVfxSprites,
+  drawBowProjectileOverride,
+  emitBowProjectileImpact,
+  drawEnemySlowStatus,
+  getBowBasicMuzzle,
+  getBowFlightMuzzle,
+  drawBowFlightShadow,
+  isCustomBrushSkill,
+  createBrushSkillVfx,
+  drawBrushSkillVfx,
+  initBrushVfxSprites,
+  drawBrushProjectileOverride,
+  emitBrushProjectileImpact
+} from './weaponVfx.js';
 import { shouldSpawnWideSkillVfx, createWideSkillVfx, drawWideSkillVfx } from './wideSkillVfx.js';
 import { getActiveWeaponLevel, FORGE_MATERIALS, forgeBossRewards } from './weaponLevels.js';
 import { tickAutoHeal } from './autoHeal.js';
@@ -78,6 +104,14 @@ import { CollisionField,PLAYER_RADIUS,WALK,FLY } from './collision.js';
 import { tiledTerrainObstacles } from './terrainColliders.js';
 import { getRepaintArt } from './mapRepaint.js';
 import {hasLandscape,landscapeLayout,buildLandscapeBackground,bossArena,outsideBossArena,drawLandscapeArena,drawRealmArena} from './seamlessTerrain.js';
+import {landscapeMaterialRevision} from './landscapeMaterials.js';
+import {mapSignatureRevision,drawMapSignature,drawFloorSignatures,floorSignaturePoints} from './mapSignatureArt.js';
+import {ensureEncounter,encounterDamage,advanceEncounter,encounterAddDefeated,clearEncounterAdds,encounterCast,encounterTaunt,resolveEncounterPartyHit,tickEncounterParty,encounterReport} from './bossEncounter.js';
+import {DungeonAtmosphereDirector,blendDungeonWeather,blendDungeonDaylight,drawDungeonGround} from './dungeonAtmosphere.js';
+import {createMapMotionScene,drawMapMotion,pushMotionProps,reducedMapMotion} from './mapMotion.js';
+import {dayLightAt,drawDaylightTint,drawNightLights} from './mapDaylight.js';
+import {resolveVisualWeather,drawWeatherField} from './mapWeather.js';
+import {authoredSceneSpec,visibleAuthoredScene,drawAuthoredRepairs,pushAuthoredScene} from './authoredSceneMotion.js';
 import { runtimeColliders, rollStudioLoot, terrainBase } from './studioWorldModel.js';
 import { drawStudioBackground, drawStudioDecoration, drawStudioLayer, studioImage } from './studioWorldRender.js';
 import {baoSkin} from './baoCac.js';
@@ -181,11 +215,6 @@ export class GameWorld {
     this.legendHits = [];
     this.studioVfxHits = [];
     this.texts = [];
-    this.rainDrops = Array.from({ length: 42 }, () => ({
-      x: Math.random() * 500,
-      y: Math.random() * 900,
-      len: 10 + Math.random() * 10
-    }));
 
     this.tribulation = null;
     this.trial = null;
@@ -193,7 +222,10 @@ export class GameWorld {
     this.weatherTimer = 90;
     this.isNight = false;
     this.shake = 0;
+    this._visualHitstop = 0;
     this.saveTimer = 0;
+    initBowVfxSprites();
+    initBrushVfxSprites();
 
     this.loadZone(this.profile.zoneId || 'village', true);
     const st = computeStats(this.profile);
@@ -241,7 +273,7 @@ export class GameWorld {
   }
 
   loadZone(zoneId, keepSpawn = false, customPos = null) {
-    this._tombTheme=null;
+    this._tombTheme=null;this._dungeonDirector?.reset();
     this._elementPending=null;this._elementGuardUntil=0;this._elementGuard=0;
     if(this.tribulation)this.cancelTribulation();
     this._studioPlayerCast=null;
@@ -442,6 +474,7 @@ export class GameWorld {
     studioQuestProgress(this,'visit',zone.id);
     if (!zone.instance) recordQuestHubEvent(this.profile, 'visit', zone.id);
     this.onLootLog(`Tiến vào ${zone.name}${zone.spirit?' · Điểm vào an toàn':''}`);
+    this._musicCombatAt=-Infinity;this._musicBossAt=-Infinity;this._musicBoss=null;this._musicResultUntil=0;this._musicNext=0;
     sound.setZone(zone);
     this.onHudSync();
     if (preserveTravel && this.autoTravel && !this.questFlight) {
@@ -452,7 +485,7 @@ export class GameWorld {
   buildZoneBackground(zone,worldZones=ZONES) {
     const runtimeId=zone.id;
     if(hasLandscape(zone)){
-      if(this.zoneBgKey===runtimeId&&this.zoneBgCanvas&&this.zoneBgArt==='landscape')return this.zoneBgCanvas;
+      if(this.zoneBgKey===runtimeId&&this.zoneBgCanvas&&this.zoneBgArt==='landscape'&&this.zoneBgCanvas.landscapeMaterialRevision===landscapeMaterialRevision()&&this.zoneBgCanvas.mapSignatureRevision===mapSignatureRevision(zone))return this.zoneBgCanvas;
       this.zoneBgCanvas=buildLandscapeBackground(zone,landscapeLayout(zone,worldZones));
       this.zoneBgKey=runtimeId;this.zoneBgArt='landscape';return this.zoneBgCanvas;
     }
@@ -740,6 +773,7 @@ export class GameWorld {
     if(affinity!==1&&enemy)emitAffinityFx(this,this.player,affinity>1?'advantage':'weak',monsterElement(enemy,elementRules),this.profile.lingGen);
     const guard=!this.arenaMatch&&elementRules.enabled&&this.time<(this._elementGuardUntil||0)?1-(this._elementGuard||0):1;
     const taken = Math.min(pvp?Math.max(1,Math.round(st.maxHp*pvp.maxHit)):Infinity,Math.max(4 * STAT_SCALE, Math.round((raw - st.def * .42) * st.dmgTakenMult*affinity*guard*(pvp?.damage||1))));
+    this.noteMusicCombat(enemy);
     this.player.hp = Math.max(0, this.player.hp-taken);
     this.player.hitTimer = .20;
     this.combo = 0;
@@ -823,7 +857,7 @@ export class GameWorld {
     return true;
   }
 
-  startWorldBossChallenge() {
+  startWorldBossChallenge(quietSandbox=false) {
     if(this.tribulation){this.onAlert('Hãy hoàn thành Thiên Kiếp trước.');return false;}
     this.autoHunt = false;
     this.tribulation = null;
@@ -858,14 +892,14 @@ export class GameWorld {
       }
     ];
     this.trial = { mode: 'worldboss', timer: 120, tidalTimer: 6.5, ring: null };
-    this.onAlert('YÊU VƯƠNG THẾ GIỚI: Phụ Giang Huyền Ngoan xuất thế! Né sóng thủy triều bằng Đạp Vân!');
+    if(!quietSandbox||this.profile?._studioSandbox!==true)this.onAlert('YÊU VƯƠNG THẾ GIỚI: Phụ Giang Huyền Ngoan xuất thế! Né sóng thủy triều bằng Đạp Vân!');
     this.onHudSync();
   }
 
 
   // Áp dụng sát thương / cái chết / hồi sinh quái dùng chung từ người chơi khác
   applyRemoteEnemyUpdate(data) {
-    if (!data || data.id == null) return;
+    if (this.trial || !data || data.id == null) return;
     const e = this.enemies.find((m) => String(m.id) === String(data.id));
     if (!e) return;
     if (data.dead) {
@@ -958,6 +992,7 @@ export class GameWorld {
   }
 
   returnToCity(targetCityId = null) {
+    if(this.trial?.worldRaid)finishSectBattle(this,finishRaid(this,'abandoned'));
     const cityId = (targetCityId && ZONES[targetCityId]) ? targetCityId : this.getHomeCityId();
     const cityName = ZONES[cityId]?.name || 'Làng Thê Hà';
     this.autoHunt = false;
@@ -1787,7 +1822,47 @@ export class GameWorld {
     this.player._lastSkillElem = st.weapon.elem || '';
     this.emitMountedFlightTrail(ang,280,false,true);
     this.emitWingPulse('attack',ang);
-    if (st.weapon.range >= 140) {
+    if (st.weapon.id === 'bow') {
+      this.player._bowBasic = {
+        age: 0,
+        angle: ang,
+        drawDur: BOW_BASIC_DRAW_SEC,
+        holdDur: BOW_BASIC_HOLD_SEC
+      };
+      const muzzle = getBowBasicMuzzle(this.player, ang);
+      if (target) {
+        this.projectiles.push({
+          weaponId: 'bow',
+          attackStats: st,
+          isBasicBow: true,
+          x: muzzle.x,
+          y: muzzle.y,
+          targetId: target.id,
+          lastTx: target.x,
+          lastTy: target.y - 8,
+          speed: BOW_BASIC_ARROW_SPEED,
+          releaseDelay: BOW_BASIC_DRAW_SEC,
+          dmg: st.atk * basicFactor(this.profile, st.weapon.id),
+          color: st.weapon.color,
+          radius: 6,
+          angle: ang
+        });
+      } else {
+        this.projectiles.push({
+          weaponId: 'bow',
+          isBasicBow: true,
+          visualOnly: true,
+          x: muzzle.x,
+          y: muzzle.y,
+          speed: BOW_BASIC_ARROW_SPEED,
+          releaseDelay: BOW_BASIC_DRAW_SEC,
+          life: 0.28,
+          color: st.weapon.color,
+          radius: 5,
+          angle: ang
+        });
+      }
+    } else if (st.weapon.range >= 140) {
       if (target) {
         this.projectiles.push({
           weaponId: st.weapon.id,
@@ -1848,7 +1923,7 @@ export class GameWorld {
     if (progressionFor(this.profile)&&wid!==this.profile.weaponId){
       const candidate=balancedSkill(this.profile,resolveLegacySkill(this.studioCombat,wid,evolvedSkill(this.profile,skill,wid)),Boolean(this.arenaMatch));
       if(this.getSkillCooldown(skill.id)>0||this.player.mp<candidate.mp)return;
-      this.switchDualSlot(hudSlot<5?'weapon':'weapon2');
+      this.switchDualSlot(wid===this.profile.dualWeapons?.[1]?'weapon2':'weapon');
     }
     const st = computeStats(this.profile);
     const slotIdx=studyVfxSlot(this.profile,skill,wid);
@@ -1880,7 +1955,7 @@ export class GameWorld {
     this.player._lastAtkColor = st.weapon?.color || '#79e8ff';
     this.effects.push({type:'impact',x:this.player.x,y:this.player.y-8,color:skill.color,radius:slotIdx===3?75:42,life:.48,maxLife:.48});
     trackDaily(this.profile, 'skills', 1);
-    sound.playSkill(st.weapon.elem);
+    sound.playSkill(st.weapon.elem,st.weapon.id,skill,Math.max(0,studySkills(this.profile,st.weapon.id).findIndex(k=>k.id===skill.id)));
 
     const aimed=manualPoint&&Number.isFinite(manualPoint.x)&&Number.isFinite(manualPoint.y)?planAim(this.player,this.zone,skill,slotIdx,manualPoint,this.enemies):null;
     const target=aimed?aimed.target:this.findTarget(skill.radius+95);
@@ -1926,6 +2001,30 @@ export class GameWorld {
         if (skill.id === 'fi1') this.shake = Math.max(this.shake, 2);
         else if (skill.id === 'fi2') this.shake = Math.max(this.shake, 4);
         else if (skill.id === 'fi4') this.shake = Math.max(this.shake, 7);
+        const legFx = skillVfxForCast(this,vfxWeapon,skill,slotIdx,position,ang,aimed);
+        if (legFx) legFx.suppressedByCustom = true;
+        enqueueSkillVfx(this, legFx);
+      } else if (vfxWeapon?.id === 'bow') {
+        const isPoint = slotIdx === 3 || slotIdx === 1 || (aimed && aimed.form === 'point') || skill.id === 'bo2' || skill.id === 'bo4';
+        const fxX = isPoint ? (position ? position.x : this.player.x + Math.cos(ang) * 70) : this.player.x;
+        const fxY = isPoint ? (position ? position.y : this.player.y + Math.sin(ang) * 70) : this.player.y;
+        this.effects.push(createBowSkillVfx(this, skill, { x: fxX, y: fxY, sx: this.player.x, sy: this.player.y, angle: ang, radius: skill.radius, bowFlight: this.weaponFlight }));
+        if (skill.id === 'bo1') this.shake = Math.max(this.shake, 1.5);
+        else if (skill.id === 'bo2') this.shake = Math.max(this.shake, 2.5);
+        else if (skill.id === 'bo3') this.shake = Math.max(this.shake, 3);
+        else if (skill.id === 'bo4') this.shake = Math.max(this.shake, 4.5);
+        const legFx = skillVfxForCast(this,vfxWeapon,skill,slotIdx,position,ang,aimed);
+        if (legFx) legFx.suppressedByCustom = true;
+        enqueueSkillVfx(this, legFx);
+      } else if (vfxWeapon?.id === 'brush' && isCustomBrushSkill(skill)) {
+        const isPoint = slotIdx === 3 || slotIdx === 1 || (aimed && aimed.form === 'point') || skill.id === 'br2' || skill.id === 'br4';
+        const fxX = isPoint ? (position ? position.x : this.player.x + Math.cos(ang) * 70) : this.player.x;
+        const fxY = isPoint ? (position ? position.y : this.player.y + Math.sin(ang) * 70) : this.player.y;
+        this.effects.push(createBrushSkillVfx(this, skill, { x: fxX, y: fxY, sx: this.player.x, sy: this.player.y, angle: ang, radius: skill.radius }));
+        if (skill.id === 'br1') this.shake = Math.max(this.shake, 2);
+        else if (skill.id === 'br2') this.shake = Math.max(this.shake, 3);
+        else if (skill.id === 'br3') this.shake = Math.max(this.shake, 3.5);
+        else if (skill.id === 'br4') this.shake = Math.max(this.shake, 5);
         const legFx = skillVfxForCast(this,vfxWeapon,skill,slotIdx,position,ang,aimed);
         if (legFx) legFx.suppressedByCustom = true;
         enqueueSkillVfx(this, legFx);
@@ -1980,13 +2079,18 @@ export class GameWorld {
       if (skill.type === 'proj') {
       if (target) {
         const count = slotIdx === 2 ? 3 : 1;
+        const bowMuzzle = st.weapon.id === 'bow' ? getBowFlightMuzzle(this.weaponFlight) : null;
         for (let c = 0; c < count; c++) {
           const spread = (c - (count - 1) / 2) * 0.22;
           this.projectiles.push({
           weaponId: st.weapon.id,
+            skillId: skill.id,
+            arrowIdx: c,
+            age: 0,
+            releaseDelay: st.weapon.id === 'bow' ? (skill.id === 'bo3' ? 0.17 + c * 0.04 : 0.16) : 0,
             attackStats: st,
-            x: this.player.x + Math.cos(ang + spread) * 14,
-            y: this.player.y - 10 + Math.sin(ang + spread) * 10,
+            x: (bowMuzzle ? bowMuzzle.x : this.player.x) + Math.cos(ang + spread) * 14,
+            y: (bowMuzzle ? bowMuzzle.y : this.player.y - 10) + Math.sin(ang + spread) * 10,
             targetId: target.id,
             speed: 560,
             dmg: st.atk * (skill.power / count) * st.skillDmgMult,
@@ -2064,13 +2168,13 @@ export class GameWorld {
     if(!this.tribulation)return;
     const tr=this.tribulation;
     saveProfile(this.profile);
-    sound.playThunder();
+    sound.playRealm?.(this.profile.realmIdx+1,'start');
     this.onAlert(`${tr.name}! Né vòng sét qua 3 đợt trong ${Math.ceil(tr.duration)} giây.${tr.shield<1?' Trúc Cơ Đan hộ thể.':''}`);
   }
 
   cancelTribulation(){
     if(!this.tribulation)return;
-    finishTribulation(this.profile,this.tribulation,false);this.tribulation=null;
+    finishTribulation(this.profile,this.tribulation,false);this.tribulation=null;this._musicResult='fail';this._musicResultUntil=this.time+6;this._musicNext=0;
     saveProfile(this.profile);
   }
 
@@ -2082,7 +2186,8 @@ export class GameWorld {
     const st = computeStats(this.profile);
     this.player.hp = st.maxHp;
     this.player.mp = st.maxMp;
-    sound.playBreakthrough();
+    this._musicResult='success';this._musicResultUntil=this.time+(this.profile.realmIdx>=14?10:7);this._musicNext=0;
+    sound.playRealm?.(this.profile.realmIdx);
     this.spawnRing(this.player.x, this.player.y, '#ffe675', 95);
     this.spawnText(this.player.x, this.player.y - 45, `ĐỘT PHÁ: ${st.realm.name}!`, '#ffe675', true);
     this.onAlert(`Chúc mừng Đạo hữu đột phá thành công lên ${st.realm.name}!`);
@@ -2191,7 +2296,7 @@ export class GameWorld {
 
   damageEnemy(e, rawDmg, st, isSkill = false, source = 'player') {
     if (e.dead) return;
-    const petHit=source==='pet';
+    const petHit=source==='pet'||source.startsWith('encounterAlly');
     if(!petHit&&this._strikeTalisman>0&&!this.arenaMatch)rawDmg*=1.2;
     const isCrit = Math.random() * 100 < st.crit;
     const rules=rulesFor(this.profile);
@@ -2201,7 +2306,7 @@ export class GameWorld {
     const resonance=isSkill&&!petHit?consumeResonance(this,st):null;
     if(affinity!==1&&emitAffinityFx(this,e,affinity>1?'advantage':'weak',attackElem,defElem))this.spawnText(e.x,e.y-48,affinity>1?'KHẮC HỆ':'BỊ KHẮC',affinity>1?'#ffe7a4':'#aebcca');
     if(isSkill&&!petHit&&advancedRules(rules).enabled&&rootType(this.profile)==='variant'&&attackElem===this.profile.lingGen)emitAffinityFx(this,e,'variant',attackElem,defElem,this.profile.lingGenVariant);
-    const dmg = hitDamage(rawDmg,st,e,{crit:isCrit,combo:petHit?0:this.combo,variance:.94+Math.random()*.12,affinity,resonance:resonance?.damage||0,pvp});
+    let dmg = hitDamage(rawDmg,st,e,{crit:isCrit,combo:petHit?0:this.combo,variance:.94+Math.random()*.12,affinity,resonance:resonance?.damage||0,pvp});
     if(resonance){
       emitAffinityFx(this,e,'resonance',resonance.a,resonance.b);
       if(resonance.hp)this.player.hp=Math.min(st.maxHp,this.player.hp+Math.round(st.maxHp*resonance.hp));
@@ -2215,7 +2320,10 @@ export class GameWorld {
     this.effects.push({type:'impact',x:e.x,y:e.y-8,color:petHit?(ELEMENTS[attackElem]?.color||'#8fe1c0'):isCrit?'#ffe69c':st.weapon.color,radius:isCrit?35:23,life:.26,maxLife:.26});
     if (isCrit) this.shake = Math.max(this.shake, 4);
     if(!petHit&&progressionFor(this.profile)&&isSkill&&st.elementCastSerial&&!(this._studyMasteryCasts??=new Set()).has(st.elementCastSerial)){this._studyMasteryCasts.add(st.elementCastSerial);if(this._studyMasteryCasts.size>128)this._studyMasteryCasts.delete(this._studyMasteryCasts.values().next().value);addWeaponHit(this.profile,st.weapon.id);practiceStudy(this.profile,st.studySkillId);}
-    e.hp -= dmg;
+    this.noteMusicCombat(e);
+    dmg=encounterDamage(this,e,dmg,{isSkill,source});
+    const beforeRaidHp=e.hp; e.hp -= dmg;logRaidDamage(this,e,source,beforeRaidHp);
+    if(advanceEncounter(this,e)&&e._encounter?.phase===3)sound.playBoss?.(e,'rage',this.player);
     e.hitFlash = 0.16;
     if (!petHit && isSkill && st.lifesteal > 0) {
       const leach = Math.max(4, Math.round(dmg * st.lifesteal * (pvp?.heal||1)));
@@ -2237,8 +2345,12 @@ export class GameWorld {
       e.hp = 0;
       e.dead = true;
       e.deathAnim = .7;
+      if(e.boss)sound.playBoss?.(e,'death',this.player);
       e.cast = null;
       e.respawn = this.trial ? 9999 : e.boss ? 14 : 3.2;
+      if(encounterAddDefeated(this,e)){this.spawnBurstShards(e.x,e.y-10,'#a7ded6',4,0,Math.PI*2);this.onHudSync?.();return;}
+      clearEncounterAdds(this,e);
+      if(this.trial?.worldRaid?.bossId===e.id){finishSectBattle(this,finishRaid(this,'victory'));this.finishDungeonAtmosphere();this.trial=null;this.autoHunt=false;this.onAlert('Boss đã bị tiêu diệt · xem kết quả tranh đoạt (thưởng mô phỏng).');this.onHudSync();return;}
       if(e.studioMonster){const d=e.studioMonster.animation?.clips.death;e.deathAnim=d?d.frames.length/d.fps:.7;e.respawn=Math.max(e.studioMonster.respawn,e.deathAnim);}
       if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
         syncEnemyState(e, { force: true });
@@ -2254,7 +2366,7 @@ export class GameWorld {
               if(!rewarded)this.profile.eventBoard=old;
             }
           }
-          t.clearDelay=2.3;t.timer=Math.max(t.timer,3);
+          this.finishDungeonAtmosphere();t.clearDelay=2.3;t.timer=Math.max(t.timer,3);
           this.autoHunt=false;this.spawnRing(e.x,e.y,'#eedcff',125);sound.playBreakthrough();
           this.onAlert(t.preview?'Đã hạ Thiên Lôi Yêu Vương · kiểm thử, không thưởng.':rewarded?'Đã hạ Thiên Lôi Yêu Vương! Nhận thưởng tại Thiên Cơ Lệnh.':'Đã hạ boss nhưng không lưu được chiến tích hoặc hết giờ sự kiện.');
           this.onHudSync();
@@ -2387,7 +2499,7 @@ export class GameWorld {
             recordChronicleActivity(this.profile,'dungeon',1,Date.now(),st.cp);
             if(recordLineageClear(this.profile,'dungeon'))this.onLootLog('+1 Ấn Truyền Thừa · Cổ Mộ');
             this.autoHunt = false;
-            this.trial = null;
+            this.finishDungeonAtmosphere();this.trial = null;
             saveProfile(this.profile);
             sound.playBreakthrough();
             this.onAlert('Vượt Cổ Mộ Tàng Kiếm · '+difficulty.name+'! +'+formatNumber(dungeonGold)+' Nguyên Bảo, +'+DUNGEON.reward.iron*mult+' Thiết, +'+DUNGEON.reward.sand*mult+' Sa.');
@@ -2405,7 +2517,7 @@ export class GameWorld {
           }
           this.player.hp = Math.min(st.maxHp, this.player.hp + Math.round(st.maxHp * 0.3));
           this.player.mp = Math.min(st.maxMp, this.player.mp + Math.round(st.maxMp * 0.3));
-          this.trial = null;
+          this.finishDungeonAtmosphere();this.trial = null;
           sound.playBreakthrough();
           this.onAlert(`Vượt Trấn Ma Tháp Tầng ${cleared}! (+1 Huyền Thiết, hồi 30% Sinh/Linh Lực)`);
         } else if (this.trial.mode === 'worldboss') {
@@ -2413,7 +2525,7 @@ export class GameWorld {
           if(recordLineageClear(this.profile,'worldboss'))this.onLootLog('+1 Ấn Truyền Thừa · Yêu Vương');
           this.profile.items.iron = (this.profile.items.iron || 0) + 3;
           this.profile.items.sand = (this.profile.items.sand || 0) + 2;
-          this.trial = null;
+          this.finishDungeonAtmosphere();this.trial = null;
           sound.playBreakthrough();
           this.onAlert('Hạ gục Yêu Vương Phụ Giang Huyền Ngoan! (+3 Huyền Thiết, +2 Minh Văn Sa)');
         }
@@ -2455,7 +2567,7 @@ export class GameWorld {
       if(this.profile.bag.length>=cap&&(this.autoFarmMode||this._farmBagPaused||d.farmBlocked||d.gear.rarityIdx>=2)){
         if(this.autoFarmMode&&ensureAutoFarm(this.profile).autoSalvage)salvageFarmJunk(this.profile);
         if(this.profile.bag.length>=cap){
-          d.farmBlocked=true;if(!this._farmBagPaused){this._farmBagPaused=true;this.toggleAutoHunt(false);this.onAlert?.('Túi đồ đầy! Trang bị còn trên mặt đất tối đa 3 phút, hãy dọn túi để nhặt.');}
+          d.farmBlocked=true;if(!this._farmBagPaused){this._farmBagPaused=true;this.toggleAutoHunt(false);this.onAlert?.('Túi đồ đầy! Hãy dọn túi để nhặt.');}
           return false;
         }
       }
@@ -2536,6 +2648,19 @@ export class GameWorld {
     sound.playPowerGain();this.onPowerGain?.(ev);
   }
 
+  bossEncounterReport(){return encounterReport(this);}
+  startRaidContest(id,mapId=null){
+    if(this.profile?._studioSandbox!==true||this.trial||this.tribulation||(mapId&&(!ZONES[mapId]||ZONES[mapId].safe||ZONES[mapId].instance)))return false;
+    this.startWorldBossChallenge(true);if(!this.trial)return false;
+    if(mapId){const boss=this.enemies.find(e=>e.boss),trial=this.trial;if(mapId!==this.zone.id){this.loadZone(mapId,true);this.trial=trial;}const anchor=this.enemies.find(e=>e.boss)||{x:this.zone.w*.5,y:this.zone.h*.3},field=this.terrainField('walk');const p=field.nearest(anchor,22)||anchor;Object.assign(boss,{x:p.x,y:p.y,homeX:p.x,homeY:p.y});const playerPos=field.nearest({x:p.x,y:p.y+135},16)||p;this.player.x=playerPos.x;this.player.y=playerPos.y;this._spiritArrival=null;this.enemies=[boss];this.herbs=[];this.snapCamera();}
+    const started=attachRaid(this,id,computeStats(this.profile));if(started)this.onAlert(this.trial.worldRaid.spec.name+' giáng thế tại '+this.zone.name+'! Né vùng nguy hiểm và phối hợp đội.');return started;
+  }
+  worldRaidReport(){return raidReport(this);}
+  dungeonAtmosphereFrame(){if(!this.trial&&!this._dungeonDirector?.key)return null;this._dungeonDirector??=new DungeonAtmosphereDirector();return this._dungeonDirector.update(this.zone,this.trial,this.enemies||[],this.player,this.time);}
+  finishDungeonAtmosphere(){this._dungeonDirector??=new DungeonAtmosphereDirector();this._dungeonDirector.finish(this.trial,this.time);this._musicNext=0;}
+  visualWeatherState(atmosphere=this.dungeonAtmosphereFrame()){return blendDungeonWeather(resolveVisualWeather(this.zone,{index:this.weatherIdx,remaining:this.weatherTimer,weather:this.getCurrentWeather()}),atmosphere);}
+  daylightState(atmosphere=this.dungeonAtmosphereFrame()){return blendDungeonDaylight(dayLightAt(this.zone,{index:this.weatherIdx,remaining:this.weatherTimer,nightFlag:this.isNight,weather:this.getCurrentWeather()}),atmosphere);}
+
   getCurrentWeather() {
     return WEATHER_CYCLE.find(w=>w.id===this.zone?.studio?.weather) || WEATHER_CYCLE[this.weatherIdx] || WEATHER_CYCLE[0];
   }
@@ -2544,9 +2669,13 @@ export class GameWorld {
     return WEATHER_CYCLE[(this.weatherIdx + 1) % WEATHER_CYCLE.length];
   }
 
+  noteMusicCombat(e){this._musicCombatAt=this.time;if(e?.boss){this._musicBoss=e;this._musicBossAt=this.time;}}
+  updateMusicState(){if(this.time<(this._musicNext||0))return;this._musicNext=this.time+.35;const b=this._musicBoss;const near=b&&!b.dead&&Math.hypot(b.x-this.player.x,b.y-this.player.y)<660;
+    const atmosphere=this.dungeonAtmosphereFrame();sound.updateMusic?.(atmosphere?.musicZone||this.zone,{trialMode:atmosphere?.musicMode,now:this.time,combatAt:this._musicCombatAt,bossAt:this._musicBossAt,bossAlive:!!near,rage:b?.phase===2,tribulation:!!this.tribulation,resultUntil:this._musicResultUntil,result:this._musicResult,realm:this.profile.realmIdx+(this.tribulation?1:0),defeated:this.player.defeatTimer>0,arena:!!this.arenaMatch});}
   update(dt) {
     this._frameDt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));
     this.time += dt;
+    this.updateMusicState();
     this._dualComboTimer = Math.max(0, (this._dualComboTimer || 0) - dt);
     this._dualComboCd = Math.max(0, (this._dualComboCd || 0) - dt);
     this._dualSynergyCd = Math.max(0, (this._dualSynergyCd || 0) - dt);
@@ -2585,12 +2714,19 @@ export class GameWorld {
     // Cooldowns
     this.player.atkTimer = Math.max(0, this.player.atkTimer - dt);
     this.player.atkAnim = Math.max(0, this.player.atkAnim - dt * 3.3);
+    if (this.player._bowBasic) {
+      this.player._bowBasic.age += dt;
+      if (this.player._bowBasic.age >= this.player._bowBasic.holdDur) {
+        this.player._bowBasic = null;
+      }
+    }
     this.player.dashCd = Math.max(0, this.player.dashCd - dt);
     this.player.invuln = Math.max(0, this.player.invuln - dt);
     this.player.hitTimer = Math.max(0, this.player.hitTimer - dt);
     for(const id of Object.keys(this.skillCooldowns)){const remaining=this.skillCooldowns[id]-dt;if(remaining<=0)delete this.skillCooldowns[id];else this.skillCooldowns[id]=remaining;}
     for(const timer of ['stunTimer','silenceTimer','freezeTimer'])if(this.player[timer]>0)this.player[timer]=Math.max(0,this.player[timer]-dt);
     this.shake = Math.max(0, this.shake - dt * 20);
+    this._visualHitstop = Math.max(0, (this._visualHitstop || 0) - dt);
     this.player.castLock = Math.max(0,(this.player.castLock||0)-dt);
     if(this.testOptions&&isAdminTestMode()){
       if(this.testOptions.god){this.player.hp=st.maxHp;this.player.invuln=.35;this.player.defeatTimer=0;}
@@ -2611,7 +2747,7 @@ export class GameWorld {
         const homeName = ZONES[homeId]?.name || 'Làng Thê Hà';
         this.player.hp = st.maxHp;
         this.player.mp = st.maxMp;
-        this.returnToCity(homeId);
+        const failedTrial=!!this.trial;this.returnToCity(homeId);if(failedTrial){this._musicResult='fail';this._musicResultUntil=this.time+5;this._musicNext=0;}
         this.onAlert(`Trọng thương! Đã được truyền tống về ${homeName}.`);
       }
       tickPet(this,st,dt,{suppress:true});
@@ -2875,6 +3011,11 @@ export class GameWorld {
       }
       if (!sword && this.player.stepTimer <= 0 && this.player.dashActive <= 0) {
         this.player.stepTimer = 0.19;
+        if(!this.isFlyingOnSword()&&!this.player.meditating&&this.player.defeatTimer<=0&&this.time>=(this._footstepAt||0)){
+          this._footstepAt=this.time+Math.max(.24,Math.min(.44,42/Math.max(1,movedRate)));
+          this._footstepIndex=((this._footstepIndex||0)+1)%3;
+          sound.playFootstep?.(footstepSurface(this.zone,this.player,this._mapMotion?.zone===this.zone?this._mapMotion.scene:null,this.visualWeatherState()?.kind),this._footstepIndex);
+        }
         this.effects.push({
           type: 'dust',
           x: this.player.x + (Math.random() * 10 - 5),
@@ -2892,7 +3033,7 @@ export class GameWorld {
     updatePetMotion(this,dt);
     this.player.wingUltimateTimer=Math.max(0,(this.player.wingUltimateTimer||0)-dt);
 
-    const weaponSideTarget = ['up','down'].includes(this.player.dirMode) ? 1 : -this.player.facing;
+    const weaponSideTarget = ['up','down'].includes(this.player.dirMode) ? (this.profile.weaponId === 'bow' && Math.cos(this.player.aimAngle) < 0 ? -1 : 1) : -this.player.facing;
     this.player.weaponSide += (weaponSideTarget-this.player.weaponSide)*(1-Math.exp(-dt*11));
 
 
@@ -2940,10 +3081,19 @@ export class GameWorld {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       if (pr.visualOnly) {
+        pr.age = (pr.age || 0) + dt;
+        if (pr.releaseDelay && pr.age < pr.releaseDelay) {
+          if (pr.isBasicBow) {
+            const m = getBowBasicMuzzle(this.player, this.player._bowBasic?.angle ?? pr.angle);
+            pr.x = m.x;
+            pr.y = m.y;
+          }
+          continue;
+        }
         pr.x += (pr.vx || Math.cos(pr.angle || 0) * pr.speed) * dt;
         pr.y += (pr.vy || Math.sin(pr.angle || 0) * pr.speed) * dt;
         pr.life = (pr.life ?? 0.4) - dt;
-        if (Math.random() < 0.6) {
+        if (pr.weaponId !== 'bow' && Math.random() < 0.6) {
           this.effects.push({
             type: 'shard',
             x: pr.x,
@@ -2961,13 +3111,38 @@ export class GameWorld {
       }
       const target = this.enemies.find((e) => e.id === pr.targetId && !e.dead);
       if (!target) {
+        if (pr.weaponId === 'bow' && Number.isFinite(pr.lastTx) && Number.isFinite(pr.lastTy)) {
+          const dxLast = pr.lastTx - pr.x;
+          const dyLast = pr.lastTy - pr.y;
+          const rem = Math.hypot(dxLast, dyLast);
+          if (rem > 8) {
+            pr.visualOnly = true;
+            pr.angle = Math.atan2(dyLast, dxLast);
+            pr.life = Math.min(0.18, rem / Math.max(120, pr.speed || BOW_BASIC_ARROW_SPEED) + 0.02);
+            continue;
+          }
+        }
         this.projectiles.splice(i, 1);
         continue;
       }
+      pr.lastTx = target.x;
+      pr.lastTy = target.y - 8;
       const dx = target.x - pr.x;
       const dy = target.y - 8 - pr.y;
       const d = Math.hypot(dx, dy);
-      if (Math.random() < 0.65) {
+      pr.age = (pr.age || 0) + dt;
+      if (pr.releaseDelay && pr.age < pr.releaseDelay) {
+        const liveM = pr.isBasicBow
+          ? getBowBasicMuzzle(this.player, this.player._bowBasic?.angle ?? pr.angle)
+          : getBowFlightMuzzle(this.weaponFlight);
+        if (liveM) {
+          pr.x = liveM.x;
+          pr.y = liveM.y;
+        }
+        pr.angle = Math.atan2(target.y - 8 - pr.y, target.x - pr.x);
+        continue;
+      }
+      if (pr.weaponId !== 'bow' && Math.random() < 0.65) {
         this.effects.push({
           type: 'shard',
           x: pr.x,
@@ -2983,8 +3158,14 @@ export class GameWorld {
       if (d < Math.max(16, pr.speed*dt)) {
         if (pr.slow) target.slowTimer = Math.max(target.slowTimer, pr.slow);
         this.damageEnemy(target, pr.dmg, pr.attackStats||st, Boolean(pr.isSkill));
-        this.spawnRing(target.x, target.y - 8, pr.color, 20);
-        this.spawnBurstShards(target.x, target.y - 8, pr.color, 5, Math.atan2(dy, dx), 2.4);
+        if (pr.weaponId === 'bow') {
+          emitBowProjectileImpact(this, target.x, target.y - 8, Math.atan2(dy, dx), pr);
+        } else if (pr.weaponId === 'brush') {
+          emitBrushProjectileImpact(this, target.x, target.y - 8, Math.atan2(dy, dx), pr);
+        } else {
+          this.spawnRing(target.x, target.y - 8, pr.color, 20);
+          this.spawnBurstShards(target.x, target.y - 8, pr.color, 5, Math.atan2(dy, dx), 2.4);
+        }
         this.projectiles.splice(i, 1);
       } else {
         pr.angle = Math.atan2(dy, dx);
@@ -3021,8 +3202,11 @@ export class GameWorld {
       if(e.studioMonster){tickStudioMonster(this,e,dt,st);return;}
       const role=ROLE_STATS[e.role];
       const d=Math.hypot(this.player.x-e.x,this.player.y-e.y);
-      if(e.boss && e.hp/e.maxHp<=.5 && e.phase!==2){
+      const encounter=ensureEncounter(this,e);
+      if(encounter)advanceEncounter(this,e);
+      if(!encounter&&e.boss && e.hp/e.maxHp<=.5 && e.phase!==2){
         e.phase=2;
+        sound.playBoss?.(e,'rage',this.player);
         this.spawnRing(e.x,e.y,'#ff9d55',70);
         this.spawnText(e.x,e.y-75,'CUỒNG NỘ','#ffb16a',true);
       }
@@ -3034,12 +3218,14 @@ export class GameWorld {
           e.attackAnim=.28;
           e.atkCd=role?role.cd*(e.phase===2?.72:1):e.boss?(e.phase===2?1.15:1.65):1.05;
           if(e.role==='ranged')this.effects.push({type:'monsterRay',x:e.x,y:e.y-10,tx:a.x,ty:a.y,color:'#ffbb7d',life:.34,maxLife:.34});
-          if(a.thunderStyle){sound.playThunder();this.shake=Math.max(this.shake,5);}
+          if(e.boss)sound.playBoss?.(e,'impact',this.player);
+          if(a.thunderStyle){if(!e.boss)sound.playThunder();this.shake=Math.max(this.shake,5);}
           const color=a.color||(e.boss?'#ff9d55':'#ffcc8d');
           for(const area of threatAreas(a)){
-            this.effects.push(a.thunderStyle?{type:'thunderBossImpact',style:a.thunderStyle,x:area.x,y:area.y,color,radius:area.radius,life:.58,maxLife:.58}:a.tombStyle?{type:'tombImpact',style:a.tombStyle,angle:a.angle,x:area.x,y:area.y,color,radius:area.radius,life:.52,maxLife:.52}:{type:'impact',x:area.x,y:area.y,color,radius:area.radius,life:.42,maxLife:.42,bossPattern:a.legacyBoss?a.spiritStyle:null});
-            this.spawnBurstShards(area.x,area.y,color,a.spiritStyle?7:e.boss?15:5);
+            this.effects.push(a.thunderStyle?{type:'thunderBossImpact',style:a.thunderStyle,x:area.x,y:area.y,color,radius:area.radius,life:.58,maxLife:.58}:a.tombStyle?{type:'tombImpact',style:a.tombStyle,angle:a.angle,x:area.x,y:area.y,color,radius:area.radius,life:.52,maxLife:.52}:{type:'impact',x:area.x,y:area.y,color,radius:area.radius,life:.42,maxLife:.42,bossPattern:(a.legacyBoss||a.encounter)?a.spiritStyle:null});
+            this.spawnBurstShards(area.x,area.y,color,a.encounter?4:a.spiritStyle?7:e.boss?15:5);
           }
+          resolveEncounterPartyHit(this,e,a);
           const pet=petThreatTarget(this);
           if(pet&&threatHits(a,pet.x,pet.y))damagePet(this,e.atk*a.power,st,e);
           if(threatHits(a,this.player.x,this.player.y)){
@@ -3058,7 +3244,7 @@ export class GameWorld {
       const aggroRange = e.thunderBoss?430:role?.aggro || (e.boss ? 295 : 185);
       const pet=petThreatTarget(this),petDist=pet?Math.hypot(pet.x-e.x,pet.y-e.y):Infinity;
       const choosePet=pet&&petDist<aggroRange&&petDist<d*.94;
-      const localTarget=choosePet?pet:this.player,localDist=choosePet?petDist:d;
+      const localTarget=encounterTaunt(this,e,choosePet?pet:this.player),localDist=Math.hypot(localTarget.x-e.x,localTarget.y-e.y);
       let remoteTarget = null;
       let remoteDist = Infinity;
       if (!this.trial && !this.arenaMatch && !this.zone?.instance && !this.zone?.safe) {
@@ -3131,6 +3317,8 @@ export class GameWorld {
             const nightmare=this.trial.difficulty==="nightmare";
             e.cast=spiritBossCast({...this.zone,bossCast:{name:nightmare?"Vạn Kiếm Huyền Trận":"Huyền Giáp Kiếm Trận",color:nightmare?"#db9cff":"#f6c98d",radius:nightmare?56:45,pattern:nightmare?"orbit":"cross"}},e,localTarget,e.cast);
           }
+          if(encounter)e.cast=encounterCast(this,e,localTarget,e.cast);
+          if(e.boss){this.noteMusicCombat(e);sound.playBoss?.(e,'cast',this.player);}
         }
       } else {
         const home=Math.hypot(e.homeX-e.x,e.homeY-e.y);
@@ -3239,10 +3427,12 @@ export class GameWorld {
       if (this.tribulation && tr.timer <= 0 && !tr.strikes.length) {
         const result=finishTribulation(this.profile,tr,this.player.hp>0&&this.player.defeatTimer<=0);this.tribulation=null;
         if(result?.success){this.completeBreakthrough();this.onLootLog(`Thiên Kiếp: ${result.grade}/3 sao · +${result.dust} Linh Tinh`);}
-        else saveProfile(this.profile);
+        else {this._musicResult='fail';this._musicResultUntil=this.time+6;this._musicNext=0;sound.playRealm?.(this.profile.realmIdx+1,'fail');saveProfile(this.profile);}
       }
     }
 
+    // Studio-only allies use the same damage and warning zones.
+    tickEncounterParty(this,st,dt);tickSectWar(this,dt);
     // Update Trial Timer & World Boss Tidal Surge
     if (this.trial) {
       this.trial.timer -= dt;
@@ -3251,7 +3441,7 @@ export class GameWorld {
         this.trial.waveDelay -= dt;
         if (this.trial.waveDelay <= 0) this.spawnDungeonWave();
       }
-      if (this.trial.mode === 'worldboss') {
+      if (this.trial.mode === 'worldboss' && !this.enemies.some(e=>e.boss&&e._encounter&&!e.dead)) {
         this.trial.tidalTimer -= dt;
         if (this.trial.tidalTimer <= 0) {
           this.trial.tidalTimer = 6.0;
@@ -3276,10 +3466,11 @@ export class GameWorld {
         }
       }
       if (this.trial && this.trial.timer <= 0) {
+        if(this.trial.worldRaid)finishSectBattle(this,finishRaid(this,'timeout'));
         const homeId = this.getHomeCityId();
         const homeName = ZONES[homeId]?.name || 'Làng Thê Hà';
         this.trial = null;
-        this.returnToCity(homeId);
+        this.returnToCity(homeId);this._musicResult='fail';this._musicResultUntil=this.time+5;this._musicNext=0;
         this.onAlert(`Hết giờ thí luyện! Đã trở về ${homeName}.`);
       }
     }
@@ -3365,16 +3556,6 @@ export class GameWorld {
       if (tx.life <= 0) this.texts.splice(i, 1);
     }
 
-    if (this.zone.rain) {
-      this.rainDrops.forEach((r) => {
-        r.x -= 130 * dt;
-        r.y += 420 * dt;
-        if (r.y > (this.viewH || 800)) {
-          r.y = -20;
-          r.x = Math.random() * ((this.viewW || 450) + 120);
-        }
-      });
-    }
 
     // Smooth Camera Follow with slight velocity lookahead
     const vw = this.viewW || 400;
@@ -3421,7 +3602,7 @@ export class GameWorld {
     }
     const tombArtReady=this._tombTheme==='dungeon'&&this.zone.id==='swordTomb'?tombMapArt():null;
     if(tombArtReady&&this.zoneBgArt!==tombArtReady){this.zoneBgCanvas=null;this.zoneBgKey=null;}
-    if(seamless&&(!this.zoneBgCanvas||this.zoneBgKey!==this.zone.id||this.zoneBgArt!=='landscape'))this.buildZoneBackground(this.zone);
+    if(seamless&&(!this.zoneBgCanvas||this.zoneBgKey!==this.zone.id||this.zoneBgArt!=='landscape'||this.zoneBgCanvas.landscapeMaterialRevision!==landscapeMaterialRevision()||this.zoneBgCanvas.mapSignatureRevision!==mapSignatureRevision(this.zone)))this.buildZoneBackground(this.zone);
     else if (!seamless&&!customGround && !isTiledBiomeZone(this.zone) && (repaintReady || gameAssets.ready || this.zone.frontier || isSettlement(this.zone) || this.zone.id === 'swordTomb') && (!this.zoneBgCanvas || this.zoneBgKey !== this.zone.id || (repaintReady&&this.zoneBgArt!==repaintReady) || (this.zone.frontier&&this.zoneBgArt!==frontierArtReady))) {
       this.buildZoneBackground(this.zone);
     }
@@ -3454,7 +3635,7 @@ export class GameWorld {
       const bsx = this.zoneBgCanvas.width / this.zone.w;
       const bsy = this.zoneBgCanvas.height / this.zone.h;
       ctx.save();
-      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingEnabled = !seamless;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(
         this.zoneBgCanvas,
@@ -3477,9 +3658,21 @@ export class GameWorld {
     }
 
     const studioView={x:this.camera.x,y:this.camera.y,w:vw,h:vh};
+    const authoredSpec=authoredSceneSpec(this.zone);
+    const authoredReady=Boolean(authoredSpec&&!customGround&&!seamless&&(this.zone.id==='village'?getVillageMapImage():this.zone.garden?getGardenMapImage():isSettlement(this.zone)?this.zoneBgCanvas&&gameAssets.ready&&gameAssets.maps[terrain.id]:this.zoneBgCanvas&&this.zoneBgArt===(terrain.id==='pine'?gameAssets.maps.pine:repaintReady)&&this.zoneBgArt));
+    const authoredScene=visibleAuthoredScene(this.zone,this.zoneBgCanvas,studioView,{ready:authoredReady});
+    drawAuthoredRepairs(ctx,authoredScene);
+    if(!customGround&&!seamless)drawFloorSignatures(ctx,this.zone,this.obstacles||[],studioView,this.time);
     if(!seamless&&!customGround&&!this.zone.safe&&!this.zone.instance)drawLandscapeArena(ctx,this.zone);
     if(!customGround)drawRealmArena(ctx,this.zone,studioView);
     drawStudioLayer(ctx,this.zone,'ground',studioView);
+    if(this._mapMotion?.zone!==this.zone||this._mapMotion?.obstacles!==this.obstacles||this._mapMotion?.bg!==this.zoneBgCanvas){this._mapMotion={zone:this.zone,obstacles:this.obstacles,bg:this.zoneBgCanvas,scene:createMapMotionScene(this.zone,this.obstacles||[],seamless?(this.zoneBgCanvas?.motionFeatures||[]):[],seamless?(this.zoneBgCanvas?.signaturePoints||[]):floorSignaturePoints(this.zone,this.obstacles||[]))};}
+    const atmosphere=this.dungeonAtmosphereFrame(),daylight=this.daylightState(atmosphere),visualWeather=this.visualWeatherState(atmosphere);
+    if(!this._mapMotion.audioScene)this._mapMotion.audioScene=createSpatialAudioScene(this.zone,this._mapMotion.scene,this.obstacles||[],seamless?(this.zoneBgCanvas?.motionFeatures||[]):[],ambientProfile({id:this.zone.studio?.terrainSource||this.zone.id}));
+    sound.updateAmbient(atmosphere?.audioZone||this.zone,visualWeather,daylight,this.time,{scene:atmosphere?.audioScene||this._mapMotion.audioScene,listener:this.player});
+    const lifeLight={...daylight,roost:Math.max(daylight.roost,visualWeather.shelter),shelter:visualWeather.shelter};
+    drawSectFlag(ctx,this);
+    if(atmosphere)drawDungeonGround(ctx,atmosphere,studioView,this.time,{animate:!reducedMapMotion()});else drawMapMotion(ctx,this._mapMotion.scene,studioView,this.time,{light:lifeLight,weatherDynamic:true});
     if(!customGround&&isSettlement(this.zone))drawSettlementAmbient(ctx,this.zone,this.time,Boolean(gameAssets.ready&&gameAssets.maps[this.zone.id]));
 
     if(this.zone.frontier)drawFrontierAmbience(ctx,terrain,this.time,this.camera,vw,vh);
@@ -3489,15 +3682,17 @@ export class GameWorld {
     ctx.lineWidth = 3;
     ctx.strokeRect(24, 30, this.zone.w - 48, this.zone.h - 60);
 
-    const wNowRender = this.getCurrentWeather();
-    const isNightNow = this.zone.studio?.dayNight==='day'?false:this.zone.studio?.dayNight==='night'?true:(this.isNight || wNowRender.night || this.zone.id === 'valley' || this.zone.id === 'ink' || this.zone.id === 'dragon');
-    drawZoneAmbience(ctx, this.zone, this.time, this.camera, vw, vh, isNightNow);
-    if(this.zone.id==='swordTomb'&&this._tombTheme==='dungeon')drawTombAmbience(ctx,this.zone,this.time);
+    const isNightNow=daylight.night>=.5;
+    if(!atmosphere)drawZoneAmbience(ctx, this.zone, this.time, this.camera, vw, vh, isNightNow,true);
+    if(!atmosphere&&this.zone.id==='swordTomb'&&this._tombTheme==='dungeon')drawTombAmbience(ctx,this.zone,this.time);
 
     // Ground AoE Array Rings (under entities like Vạn Binh Vấn Đạo)
+    drawBowFlightShadow(ctx, this.weaponFlight);
     this.effects.forEach((fx) => {
       if(fx.type==='petSkill'||fx.type==='petSoul'){drawPetCombatVfx(ctx,fx,'ground');return;}
       if (fx.type === 'fistSkillVfx') { drawFistSkillVfx(ctx, fx, 'ground', this.player); return; }
+      if (fx.type === 'bowSkillVfx' || fx.type === 'bowImpactVfx') { drawBowSkillVfx(ctx, fx, 'ground'); return; }
+      if (fx.type === 'brushSkillVfx' || fx.type === 'brushImpactVfx') { drawBrushSkillVfx(ctx, fx, 'ground', this.player); return; }
       if (fx.type === 'wideSkillVfx') { drawWideSkillVfx(ctx, fx, 'ground', this.player); return; }
       if ((fx.type==='advancedSkill'||fx.type==='signatureSkill') && fx.style){if(!fx.suppressedByCustom)drawSkillVfx(ctx,fx,'ground');return;}
       if (fx.type !== 'arrayRing') return;
@@ -3663,7 +3858,10 @@ export class GameWorld {
 
     // Y-Sorted Upright World Drawables (Herbs, NPCs, Drops, Monsters, Player)
     const drawList = [];
-    for(const d of this.zone.studio?.decorations||[])if(d.layer==='object'&&d.x+d.width>studioView.x&&d.x-d.width<studioView.x+vw&&d.y+d.height>studioView.y&&d.y-d.height<studioView.y+vh)drawList.push({y:d.y,fn:()=>drawStudioDecoration(ctx,d)});
+    pushAuthoredScene(ctx,authoredScene,drawList,this.time);
+    if(seamless)pushMotionProps(ctx,this.zone,this.zoneBgCanvas?.motionProps,drawList,studioView,this.time);
+    if(seamless)for(const p of this.zoneBgCanvas?.signaturePoints||[])if(p.x+p.size>studioView.x&&p.x-p.size<studioView.x+vw&&p.y+p.size>studioView.y&&p.y-p.size<studioView.y+vh)drawList.push({y:p.y,fn:()=>drawMapSignature(ctx,this.zone,p,studioView,this.time)});
+    for(const d of this.zone.studio?.decorations||[])if(d.layer==='object'&&d.x+d.width>studioView.x&&d.x-d.width<studioView.x+vw&&d.y+d.height>studioView.y&&d.y-d.height<studioView.y+vh)drawList.push({y:d.y,fn:()=>drawStudioDecoration(ctx,d,this.time)});
     const fieldLabels = [];
 
     this.herbs.forEach((h) => {
@@ -3949,6 +4147,8 @@ export class GameWorld {
             ctx.stroke();
           }
           if(!drawThunderBoss(ctx,e,this.time)&&!drawTombMonster(ctx,e,this.time)&&!drawStudioMonster(ctx,e)&&!(e.boss&&(drawBossStudioOverride(ctx,e,this.time,hSize)||drawBossSheet(ctx,e.customAssetKey,e,this.time,hSize))))drawMonsterAnimated(ctx,spr,pineChibi?{...e,variant:null}:authored&&!sheetSpr?{...e,variant:artKey===art.customAssetKey?null:e.variant,stablePose:true}:e,this.time,wSize,hSize,body);
+          if(e._encounter?.guard>0&&!e.dead){const r=Math.min(64,hSize*.42);ctx.save();ctx.strokeStyle='#edcf87';ctx.globalAlpha=.75;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,hSize*.3,r,13,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#15242b';ctx.fillRect(-28,-hSize*.65-10,56,5);ctx.fillStyle='#edcf87';ctx.fillRect(-27,-hSize*.65-9,54*e._encounter.guard/100,3);ctx.restore();}
+          drawEnemySlowStatus(ctx,e,this.time,wSize,hSize);
           ctx.restore();
           if(e.dead) return;
           const close = Math.hypot(e.x-this.player.x,e.y-this.player.y)<165;
@@ -4056,6 +4256,7 @@ export class GameWorld {
     const activeWing = this.profile.wings ? this.profile.wings.equipped : null;
     const activeWingLv = activeWing ? ((this.profile.wings.levels && this.profile.wings.levels[activeWing]) || 1) : 1;
     // Linh sủng tự đi quanh: xếp lớp theo tọa độ thực của sprite.
+    for(const ally of this.trial?.encounterParty?.members||[]){if(ally.hp<=0||Math.abs(ally.x-this.camera.x-vw/2)>vw/2+90||Math.abs(ally.y-this.camera.y-vh/2)>vh/2+90)continue;drawList.push({y:ally.y,fn:()=>{drawCharacterSprite(ctx,ally.x,ally.y,{characterId:ally.characterId,gender:ally.gender,weapon:ally.weapon,facing:ally.facing,walkPhase:ally.walkPhase,isMoving:ally.moving,attacking:ally.attackAnim,showWeapon:true,scale:1});fieldLabels.push({kind:'player',text:ally.name+' · AI',x:ally.x,y:ally.y-42,color:ally.color,priority:62,bar:{fraction:ally.hp/ally.maxHp,color:ally.color}});}});}
     const companionPose=petPose(this);
     if(companionPose)drawList.push({y:companionPose.y-10,fn:()=>drawPet(ctx,this,companionPose)});
     drawList.push({
@@ -4077,6 +4278,7 @@ export class GameWorld {
           weaponLevel: getActiveWeaponLevel(this.profile, this.profile.weaponId),
           weaponAppearance: equippedWeaponAppearance(this.profile),
           enhanceLv: this.profile.slotEnhance?.[this.profile.activeWeaponSlot === 'weapon2' ? 'weapon2' : 'weapon'] || 0,
+          bowBasic: this.player._bowBasic || null,
           showWeapon: !this.weaponFlight,
           weaponStowed: shouldStowWeapon(this.zone, !!(this.trial || this.arenaMatch || this.weaponFlight || this.player.atkAnim > .04)),
           weaponSide: this.player.weaponSide,
@@ -4105,14 +4307,22 @@ export class GameWorld {
 
     // Y-sorting: merge tall modular props (tea bushes, Camellia trees, pavilion, pines, rocks) right into drawList!
     if (isTiledBiomeZone(this.zone)) {
-      pushTiledBiomeProps(ctx, this.zone, drawList, this.camera, vw, vh);
+      pushTiledBiomeProps(ctx, this.zone, drawList, this.camera, vw, vh,this.time);
     }
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach((item) => item.fn());
     drawStudioLayer(ctx,this.zone,'foreground',studioView);
+    // Shade scenery and actors, then restore light sources before bright projectiles, skills and labels.
+    drawDaylightTint(ctx,this.zone,daylight,studioView);
+    drawWeatherField(ctx,this.zone,visualWeather,studioView,this.time,daylight,{animate:!reducedMapMotion()});
+    drawNightLights(ctx,this._mapMotion.scene,studioView,this.time,daylight,{animate:!reducedMapMotion(),shelter:visualWeather.shelter,only:atmosphere?'lantern':null});
 
     // Projectiles (with directional glow)
-    this.projectiles.forEach(pr=>drawStyledProjectile(ctx,pr));
+    this.projectiles.forEach((pr) => {
+      if (pr.weaponId === 'bow') drawBowProjectileOverride(ctx, pr);
+      else if (pr.weaponId === 'brush') drawBrushProjectileOverride(ctx, pr);
+      else drawStyledProjectile(ctx, pr);
+    });
     drawWeaponFlight(ctx,this.weaponFlight);
     if(this.skillAim?.plan)drawSkillAim(ctx,this.skillAim.plan,this.zoom||1);
 
@@ -4137,6 +4347,12 @@ export class GameWorld {
       } else if (fx.type === 'fistSkillVfx') {
         ctx.globalAlpha = 1;
         drawFistSkillVfx(ctx, fx, 'front', this.player);
+      } else if (fx.type === 'bowSkillVfx' || fx.type === 'bowImpactVfx') {
+        ctx.globalAlpha = 1;
+        drawBowSkillVfx(ctx, fx, 'front');
+      } else if (fx.type === 'brushSkillVfx' || fx.type === 'brushImpactVfx') {
+        ctx.globalAlpha = 1;
+        drawBrushSkillVfx(ctx, fx, 'front', this.player);
       } else if (fx.type === 'wideSkillVfx') {
         ctx.globalAlpha = 1;
         drawWideSkillVfx(ctx, fx, 'front', this.player);
@@ -4311,26 +4527,19 @@ export class GameWorld {
 
     ctx.restore();
 
-    if (isNightNow) {
-      ctx.fillStyle = 'rgba(10, 20, 46, 0.24)';
-      ctx.fillRect(0, 0, vw, vh);
-    }
-    if (wNowRender.rain) {
-      ctx.strokeStyle = 'rgba(154, 224, 255, 0.38)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      this.rainDrops.forEach((r) => {
-        ctx.moveTo(r.x, r.y);
-        ctx.lineTo(r.x - 4, r.y + r.len);
-      });
-      ctx.stroke();
-    }
 
     // Subtle cinematic vignette without obscuring the map.
     const v=ctx.createRadialGradient(vw/2,vh*.48,vw*.20,vw/2,vh*.48,Math.max(vw,vh)*.66);
     v.addColorStop(0,'rgba(4,12,25,0)'); v.addColorStop(1,'rgba(3,9,18,.34)');
     ctx.fillStyle=v; ctx.fillRect(0,0,vw,vh);
     this.drawZoneAtmosphere(ctx,vw,vh);
+    if (this._visualHitstop > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(236, 253, 245, ${Math.min(0.14, this._visualHitstop * 3.5)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.restore();
+    }
     this.drawQuestFlightOverlay(ctx,vw,vh);
     this.renderMinimap();
   }
@@ -4344,7 +4553,8 @@ export class GameWorld {
       for(let i=0;i<18;i++){const x=((i*167+Math.sin(this.time*.55+i)*24)%w+w)%w,y=((i*131-this.time*(6+i%5))%h+h)%h;ctx.globalAlpha=.22+.13*Math.sin(i+this.time);ctx.fillStyle=i%3?'#b5ecc9':'#ffdba0';ctx.fillRect(x,y,2,2);}
       ctx.restore();return;
     }
-    const cold=id==='frost', tomb=id==='swordTomb';
+    if(id==='frost')return; // snow is supplied by the shared dynamic weather renderer
+    const cold=false, tomb=id==='swordTomb';
     ctx.save();
     for(let i=0;i<(tomb?18:34);i++){
       const pace=8+(i%7)*5;

@@ -7,6 +7,7 @@ import { renderOnlineHub } from './onlineHub.js?v=20261228duel1';
 import { renderChronicleModal } from './chronicleUI.js';
 import { renderInheritancePanel } from './inheritanceUI.js';
 import { evolvedSkill, branchDetail } from './inheritance.js';
+import { describeSkillDetail } from './skillDescriptions.js';
 import { getChronicleTitle } from './chronicle.js';
 import { renderForgeModal, tribulationMarkup } from './forgeTribulationUI.js';
 import { OPS_DEFAULT, activeEvents, eventRates, EVENT_TYPES, formatVnDate } from './gameOps.js';
@@ -87,11 +88,13 @@ import {
   expandBagCapacity,
   calcGearCompare,
   useBagConsumable,
+  useBagConsumableBatch,
   brewAlchemy,
   redeemGiftCode,
   unlockOrEquipMount,
   upgradeMount,
   unlockOrEquipWing,
+  unequipWing,
   upgradeWing,
   claimDailyTask,
   claimCheckin,
@@ -101,7 +104,7 @@ import {
   saveCurrentToPreset,
   getActiveQuest,
   saveProfile
-} from './state.js?v=20261227guest1';
+} from './state.js?v=20261229batch1';
 import { getGearIconUrl, getMountIconUrl, getWingIconUrl, getWeaponArtUrl, getOrbIconUrl, getUiIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
 import { sound, audioSettingsMarkup, bindAudioSettings } from './audio.js';
@@ -633,7 +636,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
           </div>
           ${pane==='enhance'&&!isCodex?enhBlock:''}
           ${pane==='forge'||isCodex?levelStrip:''}
-          ${pane==='skills'||isCodex?`<div class="arsenal-skill-head"><b>Chiêu thức</b><span>${studySkills(p,w.id).filter(s=>skillUnlocked(p,s,w.id)).length}/${studySkills(p,w.id).length} đã mở</span></div><div class="arsenal-skill-list">${studySkills(p,w.id).map((s,i)=>{const e=evolvedSkill(p,s,w.id),unlocked=skillUnlocked(p,s,w.id);return `<details class="arsenal-skill ${unlocked?'':'is-locked'}" ${i===6?'open':''}><summary><span class="arsenal-skill-icon"><img src="${getSkillIconUrl(s)}" alt=""/><i>${i+1}</i></span><span class="arsenal-skill-meta"><b>${s.name}</b><small>${s.rank||'Cơ bản'} · ${s.mp} MP · ${s.cd}s</small></span><span class="arsenal-skill-state ${unlocked?'is-open':''}">${unlocked?'Đã mở':'Khóa'}</span></summary><div class="arsenal-skill-info">${s.desc||''}<small>${unlocked?'':'Điều kiện: '+skillRequirement(s,p,w.id)}</small>${studyStatus(p,s,w.id)?.manual&&!unlocked?`<button class="ui-btn-sm" data-study-learn="${s.id}" data-study-weapon="${w.id}" ${studyStatus(p,s,w.id).canLearn?'':'disabled'}>Lĩnh ngộ</button>`:''}${e.manualName?`<div class="arsenal-manual-note">${e.manualName} Tầng ${e.manualLevel} · ${branchDetail(e.manualBranch,e.manualLevel)}</div>`:''}${i===6?`<button type="button" class="ui-btn-sm arsenal-library-link" data-vbc-library="${w.id}">Tàng Kinh Các ›</button>`:''}</div></details>`;}).join('')}</div>`:''}
+          ${pane==='skills'||isCodex?`<div class="arsenal-skill-head"><b>Chiêu thức</b><span>${studySkills(p,w.id).filter(s=>skillUnlocked(p,s,w.id)).length}/${studySkills(p,w.id).length} đã mở</span></div><div class="arsenal-skill-list">${studySkills(p,w.id).map((s,i)=>{const e=evolvedSkill(p,s,w.id),unlocked=skillUnlocked(p,s,w.id),info=describeSkillDetail(e,w.id,p,i);return `<details class="arsenal-skill ${unlocked?'':'is-locked'}" ${i===6?'open':''}><summary><span class="arsenal-skill-icon"><img src="${getSkillIconUrl(s)}" alt=""/><i>${i+1}</i></span><span class="arsenal-skill-meta"><b>${s.name}</b><small>${s.rank||'Cơ bản'} · ${info.shortDmg} · ${info.shortTarget} · ${s.mp} MP · ${s.cd}s</small></span><span class="arsenal-skill-state ${unlocked?'is-open':''}">${unlocked?'Đã mở':'Khóa'}</span></summary><div class="arsenal-skill-info"><div class="arsenal-skill-summary">${info.summary}</div><div class="arsenal-skill-specs"><div class="arsenal-skill-spec-row"><span>Sát thương:</span><b>${info.damageLine}</b></div><div class="arsenal-skill-spec-row"><span>Mục tiêu:</span><b>${info.targetLabel}</b></div><div class="arsenal-skill-spec-row"><span>Phạm vi:</span><b>${info.areaLabel}</b></div><div class="arsenal-skill-spec-row"><span>Hiệu ứng:</span><b>${info.effectLine}</b></div></div><small>${unlocked?'':'Điều kiện: '+skillRequirement(s,p,w.id)}</small>${studyStatus(p,s,w.id)?.manual&&!unlocked?`<button class="ui-btn-sm" data-study-learn="${s.id}" data-study-weapon="${w.id}" ${studyStatus(p,s,w.id).canLearn?'':'disabled'}>Lĩnh ngộ</button>`:''}${e.manualName?`<div class="arsenal-manual-note">${e.manualName} Tầng ${e.manualLevel} · ${branchDetail(e.manualBranch,e.manualLevel)}</div>`:''}${i===6?`<button type="button" class="ui-btn-sm arsenal-library-link" data-vbc-library="${w.id}">Tàng Kinh Các ›</button>`:''}</div></details>`;}).join('')}</div>`:''}
         </div>`;
     };
 
@@ -1124,7 +1127,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     const cap = p.bagCapacity || 60;
     const cat = world._bagCat || 'all';
     const sortBy = world._bagSort || 'rarity';
-    const elementFilter=Object.hasOwn(GEAR_ELEMENT_FILTERS,world._bagElement)?world._bagElement:'*';
+    const elementFilter='*';
     const pf = p.pickupFilter || 'all';
     const slotFilter = world._bagSlotFilter || null;
     const ITEM_META = {
@@ -1460,6 +1463,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       detailHtml = `<div class="wardrobe-hint">Đang mở thông tin ${it.name}.</div>`;
     } else if (sel && sel.kind === 'stack') {
       const m = sel.meta;
+      const allowBatch = Boolean(m.usable && sel.qty > 1 && !['guardTalisman', 'strikeTalisman'].includes(sel.itemId));
+      const storedQty = Math.max(1, Math.min(sel.qty, Math.floor(Number(world._bagUseQty?.[sel.itemId]) || (sel.itemId === 'cultivatePill' || sel.itemId === 'chest' || sel.itemId === 'celestialPill' ? sel.qty : 1))));
+      const curQty = allowBatch ? storedQty : 1;
+      const baseUseLbl = m.useLbl || 'Sử Dụng';
+      const batchBtnLbl = allowBatch ? `${baseUseLbl} (×${curQty})` : baseUseLbl;
       popupHtml = `
         <div class="gear-cmp-backdrop" id="gear-cmp-backdrop">
           <div class="gear-cmp-popup is-single" role="dialog" aria-label="Thông tin vật phẩm">
@@ -1477,10 +1485,29 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                 </div>
               </div>
               <div style="font-size:11.5px;color:#d6edf5;line-height:1.5;margin-top:8px">${m.desc}</div>
+              ${allowBatch ? `
+                <div class="bag-batch-box" style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(9,24,28,0.72);border:1px solid rgba(110,231,183,0.22)">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
+                    <span style="font-size:11px;color:#a7d7d0">Số lượng dùng:</span>
+                    <div style="display:flex;align-items:center;gap:4px">
+                      <button type="button" class="ui-btn-sm" id="b-qty-dec" style="min-width:26px;padding:2px 7px">-</button>
+                      <input type="number" id="b-qty-input" min="1" max="${sel.qty}" value="${curQty}" aria-label="Số lượng" style="width:58px;text-align:center;background:#0a191e;color:#ffe494;border:1px solid rgba(255,228,148,0.35);border-radius:5px;padding:3px 4px;font-size:12px;font-weight:700" />
+                      <button type="button" class="ui-btn-sm" id="b-qty-inc" style="min-width:26px;padding:2px 7px">+</button>
+                    </div>
+                  </div>
+                  <input type="range" id="b-qty-range" min="1" max="${sel.qty}" value="${curQty}" aria-label="Thanh chọn số lượng" style="width:100%;accent-color:#34d399;cursor:pointer;margin:2px 0 6px" />
+                  <div style="display:flex;gap:5px;flex-wrap:wrap">
+                    <button type="button" class="ui-btn-sm" data-bqty="1" style="flex:1;padding:3px 6px;font-size:10.5px">×1</button>
+                    ${sel.qty >= 10 ? `<button type="button" class="ui-btn-sm" data-bqty="10" style="flex:1;padding:3px 6px;font-size:10.5px">×10</button>` : ''}
+                    ${sel.qty >= 50 ? `<button type="button" class="ui-btn-sm" data-bqty="50" style="flex:1;padding:3px 6px;font-size:10.5px">×50</button>` : ''}
+                    <button type="button" class="ui-btn-sm" data-bqty="${sel.qty}" style="flex:1.2;padding:3px 6px;font-size:10.5px;color:#ffe494">Tối đa (${sel.qty})</button>
+                  </div>
+                </div>
+              ` : ''}
             </div>
             ${(m.usable || m.jump) ? `
               <div class="gear-cmp-actions">
-                ${m.usable ? `<button class="ui-btn-sm red" id="b-use-stack">${m.useLbl || 'Sử Dụng'}</button>` : ''}
+                ${m.usable ? `<button class="ui-btn-sm red" id="b-use-stack">${batchBtnLbl}</button>` : ''}
                 ${m.jump ? `<button class="ui-btn-sm" id="b-jump-modal">${m.jumpLbl}</button>` : ''}
               </div>
             ` : ''}
@@ -1744,11 +1771,42 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         rerender();
       }
     });
+    const syncBatchQty = (nextQty) => {
+      if (!sel || sel.kind !== 'stack') return 1;
+      const q = Math.max(1, Math.min(sel.qty, Math.floor(Number(nextQty) || 1)));
+      world._bagUseQty = world._bagUseQty || {};
+      world._bagUseQty[sel.itemId] = q;
+      const inp = bodyEl.querySelector('#b-qty-input');
+      const rng = bodyEl.querySelector('#b-qty-range');
+      const btn = bodyEl.querySelector('#b-use-stack');
+      if (inp) inp.value = String(q);
+      if (rng) rng.value = String(q);
+      if (btn) btn.textContent = sel.qty > 1 ? `${sel.meta.useLbl || 'Sử Dụng'} (×${q})` : (sel.meta.useLbl || 'Sử Dụng');
+      return q;
+    };
+    bodyEl.querySelector('#b-qty-dec')?.addEventListener('click', () => {
+      const inp = bodyEl.querySelector('#b-qty-input');
+      syncBatchQty((Number(inp?.value) || 1) - 1);
+    });
+    bodyEl.querySelector('#b-qty-inc')?.addEventListener('click', () => {
+      const inp = bodyEl.querySelector('#b-qty-input');
+      syncBatchQty((Number(inp?.value) || 1) + 1);
+    });
+    bodyEl.querySelector('#b-qty-input')?.addEventListener('input', (ev) => syncBatchQty(ev.target.value));
+    bodyEl.querySelector('#b-qty-range')?.addEventListener('input', (ev) => syncBatchQty(ev.target.value));
+    bodyEl.querySelectorAll('[data-bqty]').forEach((btn) => {
+      btn.addEventListener('click', () => syncBatchQty(btn.dataset.bqty));
+    });
     bodyEl.querySelector('#b-use-stack')?.addEventListener('click', () => {
       if (sel && sel.kind === 'stack') {
-        const res = useBagConsumable(p, sel.itemId, world);
+        const qtyInput = bodyEl.querySelector('#b-qty-input');
+        const qty = qtyInput ? Number(qtyInput.value) : 1;
+        const res = useBagConsumableBatch(p, sel.itemId, world, qty);
         if (res.ok) sound.playBreakthrough();
         world.onLootLog(res.msg);
+        if ((p.items?.[sel.itemId] || 0) <= 0) world._bagSelectedKey = null;
+        saveProfile(p);
+        onRefreshHud?.();
         rerender();
       }
     });
@@ -1779,11 +1837,18 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
             <b style="color:#ffe58f">Linh Ngọc: ${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(p.jade)} · Nguyên Bảo: ${formatCompactNumber(p.nguyenBao || 0)} · Vũ Linh: ${pxImg(getUiIconUrl('feather'), 'xs')} ${p.items.feather || 0}</b>
             <div style="font-size:10.5px;color:#9cf7ea">${MOUNTS.length} phi kiếm · ${WINGS.length} vũ dực · tăng lực chiến và tốc độ</div>
           </div>
-          ${
-            mState.equipped
-              ? `<button id="m-ride-toggle" class="ui-btn-sm red">${mState.mounted ? 'Thu Kiếm' : 'Ngự Kiếm'}</button>`
-              : ''
-          }
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${
+              mState.equipped
+                ? `<button id="m-ride-toggle" class="ui-btn-sm red">${mState.mounted ? 'Thu Kiếm' : 'Ngự Kiếm'}</button>`
+                : ''
+            }
+            ${
+              wState.equipped
+                ? `<button id="m-wing-unequip" class="ui-btn-sm">Thu Cánh</button>`
+                : ''
+            }
+          </div>
         </div>
         <div class="section-pill-tabs">
           <button class="ui-btn-sm ${subTab === 'wings' ? 'red' : ''}" data-mw-tab="wings">Vũ Dực (${WINGS.length} Cánh)</button>
@@ -1854,9 +1919,11 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                     </div>
                   </div>
                   <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
-                    <button class="ui-btn-sm ${active ? '' : 'red'}" data-wing-eq="${w.id}" ${active ? 'disabled' : ''}>
-                      ${!owned ? `Mở (${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(w.cost)})` : active ? 'Đang Đeo' : 'Trang Bị'}
-                    </button>
+                    ${
+                      active
+                        ? `<button class="ui-btn-sm" data-wing-unequip="${w.id}">Tháo Cánh</button>`
+                        : `<button class="ui-btn-sm red" data-wing-eq="${w.id}">${!owned ? `Mở (${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(w.cost)})` : 'Trang Bị'}</button>`
+                    }
                     ${
                       owned
                         ? lv >= 10 ? '<button class="ui-btn-sm" disabled>Lv tối đa</button>' : `<button class="ui-btn-sm" data-wing-up="${w.id}">Thăng (${(p.items.feather || 0) >= needFeather ? `${needFeather} Vũ Linh` : `${pxImg(getUiIconUrl('jade'), 'xs')} ${formatCompactNumber(upCost)}`})</button>`
@@ -1895,6 +1962,24 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
         const res = upgradeMount(p, b.dataset.mountUp);
         if (res.ok) sound.playPickup();
         world.onLootLog(res.msg);
+        rerender();
+      });
+    });
+    bodyEl.querySelector('#m-wing-unequip')?.addEventListener('click', () => {
+      const res = unequipWing(p);
+      if (res.ok) sound.playPickup();
+      world.onLootLog(res.msg);
+      saveProfile(p);
+      onRefreshHud?.();
+      rerender();
+    });
+    bodyEl.querySelectorAll('[data-wing-unequip]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const res = unequipWing(p);
+        if (res.ok) sound.playPickup();
+        world.onLootLog(res.msg);
+        saveProfile(p);
+        onRefreshHud?.();
         rerender();
       });
     });

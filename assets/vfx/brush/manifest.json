@@ -1,0 +1,16 @@
+{
+  "version": "20261229brush1",
+  "frameWidth": 288,
+  "frameHeight": 320,
+  "frames": 7,
+  "sprites": {
+    "ink_dragon_beam": "ink_dragon_beam.png",
+    "golden_seal_dome": "golden_seal_dome.png",
+    "heavenly_book_dragons": "heavenly_book_dragons.png",
+    "chain_bagua_seal": "chain_bagua_seal.png",
+    "coiled_ink_dragon": "coiled_ink_dragon.png",
+    "brush_yinyang_twindragon": "brush_yinyang_twindragon.png",
+    "ink_vortex_dragons": "ink_vortex_dragons.png",
+    "bagua_pillars_tornado": "bagua_pillars_tornado.png"
+  }
+}

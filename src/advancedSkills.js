@@ -1,6 +1,6 @@
 import {studyVfxSlot} from './skillProgression.js';
 import { makeSkillVfx, enqueueSkillVfx } from './skillVfx.js';
-import { createFistSkillVfx } from './weaponVfx.js';
+import { createFistSkillVfx, createBowSkillVfx, createBrushSkillVfx, isCustomBrushSkill } from './weaponVfx.js';
 import { shouldSpawnWideSkillVfx, createWideSkillVfx } from './wideSkillVfx.js';
 import { emitEditedVfx } from './studioVfxRuntime.js';
 import { editedCastGeometry } from './studioVfxModel.js';
@@ -52,22 +52,27 @@ export function castAdvanced(world, st, skill, target, angle, aimed=null) {
   }
   if((pending.length||visual)&&phases.length>1){
     world.legendHits??=[];
-    for(const [delay,share] of phases.slice(1))world.legendHits.push({delay,share,targets:pending,stats:st,slow:skill.slow||0,zone:world.zone,visual});
+    for(const [phaseIdx,[delay,share]] of phases.slice(1).entries())world.legendHits.push({delay,share,targets:pending,stats:st,slow:skill.slow||0,zone:world.zone,visual,weaponId:st.weapon.id,legend:skill.legend||0,phase:phaseIdx+2});
   }
   if(skill.guard)p.invuln=Math.max(p.invuln||0,skill.guard);
   const heal=Math.min(st.maxHp-p.hp,Math.round(st.maxHp*(skill.healPct||0)+Math.min(st.maxHp*.28,drain)));
   if(heal>0){p.hp+=heal;world.spawnText(cx,cy-35,'+'+heal,'#79ffd3');}
   if(visual)emitEditedVfx(world,visual.cast,visual.weapon,visual.slot);
   else {
+    const useCustomBrush=st.weapon.id==='brush'&&isCustomBrushSkill(skill);
     if(st.weapon.id==='fist'){world.effects.push(createFistSkillVfx(world,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r}));}
+    else if(st.weapon.id==='bow'){world.effects.push(createBowSkillVfx(world,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r,points,bowFlight:world.weaponFlight}));}
+    else if(useCustomBrush){world.effects.push(createBrushSkillVfx(world,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r,points}));}
     else if(shouldSpawnWideSkillVfx(st.weapon.id,skill,slot)){world.effects.push(createWideSkillVfx(world,st.weapon.id,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r,points}));}
     const advFx=makeSkillVfx({weapon:st.weapon.id,skill,slot,sourceX:cx,sourceY:cy,x:tx,y:ty,angle,facing:p.facing,points,seed:Math.floor(world.time*911)+53,advanced:true});
-    if(st.weapon.id==='fist'&&advFx)advFx.suppressedByCustom=true;
+    if((st.weapon.id==='fist'||st.weapon.id==='bow'||useCustomBrush)&&advFx)advFx.suppressedByCustom=true;
     enqueueSkillVfx(world,advFx);
   }
   world.spawnText(cx,cy-54,skill.manualName?`${skill.name} · ${skill.manualName}`:skill.name,skill.color,true);
   const fistShake=st.weapon.id==='fist'?(skill.legend===4?9:skill.form==='guard'&&skill.legend?7:skill.form==='field'?7:skill.form==='fan'?6:skill.form==='orbit'?5:4):0;
-  world.shake=Math.max(world.shake,fistShake||(skill.legend?Math.min(10,5+skill.legend):form==='guard'?2:5));
+  const bowShake=st.weapon.id==='bow'?(skill.legend===4?8:skill.legend===1?6:skill.legend===3?6:skill.id==='bow-asc-2'?5:skill.legend===2?4:3):0;
+  const brushShake=(st.weapon.id==='brush'&&isCustomBrushSkill(skill))?(skill.legend===4?8:skill.legend?6:5):0;
+  world.shake=Math.max(world.shake,fistShake||bowShake||brushShake||(skill.legend?Math.min(10,5+skill.legend):form==='guard'?2:5));
   return hits.length;
 }
 
@@ -79,6 +84,11 @@ export function tickLegendHits(world,dt){
  world.legendHits=world.legendHits.filter(h=>h.delay>0);
  for(const hit of due){
   if(hit.zone!==world.zone)continue;
+  if(hit.weaponId==='bow'||hit.weaponId==='brush'){
+   const beatShake=hit.legend===4?(hit.phase>=3?9:7):hit.legend===2?(hit.weaponId==='brush'?7:5):4;
+   world.shake=Math.max(world.shake||0,beatShake);
+   if(hit.legend===4&&hit.phase>=3)world._visualHitstop=Math.max(world._visualHitstop||0,0.038);
+  }
   if(hit.visual&&world.profile?._studioSandbox)emitEditedVfx(world,hit.visual.cast,hit.visual.weapon,hit.visual.slot,false);
   for(const target of hit.targets){
    if(hit.zone!==world.zone)break;

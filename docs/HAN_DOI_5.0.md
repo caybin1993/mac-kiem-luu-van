@@ -217,3 +217,56 @@ Các test còn lại xem `scripts/` và `functions/test.mjs`. Các trang preview
 
 ### 2026-12-29 — Vẽ riêng 8 bản đồ Phàm Giới
 - 8 nền PNG 768×1024, tích hợp GameWorld, World Editor, atlas. Giữ nguyên collision/cổng/save; tải ảnh theo map. PASS map-repaint-test, collision-test, studio-world-test, smoke-test và node --check. Chỉ local; xem docs/MAP_REPAINT_5.0.md.
+
+### 2026-12-29 — Mặt nền và vật thể bản đồ 16-bit
+- 16 chất liệu nền + 16 sprite PNG RGBA nguyên bản cho 29 bản đồ dùng địa hình liền mạch trong bản nháp 48 map; giữ nguyên ảnh vẽ riêng và map đặc biệt. Studio dùng cùng renderer và kho ảnh rời. Nền lát gạch ngọc/đường ngọc/trụ ấn cho Đài Ấn Tịch Dương; các môi trường khác chọn theo chủ đề.
+- Không đổi hình học, va chạm, cổng, quái, boss, save. Xem `docs/LANDSCAPE_MATERIALS_5.0.md`. Chỉ cập nhật local.
+### 2026-12-29 — Dấu ấn riêng 48 bản đồ
+- 48 sprite nguyên bản RGBA (29 map có vật thể đứng, 19 map có trang trí nền), bố trí không đối xứng và thêm chi tiết đường đi. World Editor và game dùng chung cách render; giữ nguyên collision, cổng, quái, Boss, world.json và save.
+- PASS seamless-terrain-test: 133 điểm hợp lệ, 48 map, 38 khu Boss, 110 đường cổng. Studio nhận 48 asset. Chưa xác nhận nhóm smoke/Studio/collision riêng do cảnh báo telemetry, chưa đo FPS điện thoại. Chỉ local; xem docs/MAP_SIGNATURE_ART_5.0.md.
+### 2026-12-29 — Cảnh vật chuyển động
+- 48 profile môi trường, tách 1.996 sprite vật liệu để lay/phát sáng theo vị trí; 12 map có nước, 4 map thác. Cây và tinh thể đặt thủ công có nhận diện hoạt ảnh. Bản đồ vẽ liền cảnh giữ nền cũ, thêm hiệu ứng phù hợp. Studio có nút bật/tắt xem trước, renderer dùng chung, cache và cull, không đổi va chạm/save/online.
+- PASS map-motion-test và node --check; kiểm tra Studio 3 map không lỗi console. Chưa xác nhận nhóm hồi quy cũ do cảnh báo telemetry, chưa đo FPS điện thoại thật. Xem docs/MAP_MOTION_5.0.md.
+### 2026-12-29 — Tách lớp cảnh vật ảnh nền cũ
+- 16 atlas PNG và 82 sprite nguyên bản (54 tán cây, 28 lớp sáng), nền vá trong suốt; giữ thân/bóng, tắt hiệu ứng trở về ảnh gốc. Runtime và Studio render cùng lớp, cull và giới hạn 22/40, cache 3 atlas. Không thay dữ liệu game/save/collision/online.
+- PASS authored-scene-motion-test, map-motion-test (48 map), node --check; Studio xác nhận kho 82 ảnh và bật/tắt. Chưa đo FPS thiết bị thật; chưa tách toàn bộ vật thể. Xem docs/AUTHORED_SCENE_MOTION_5.0.md.
+
+### 2026-12-29 — Sinh cảnh động 6 loại
+- 48 profile, 41 map có neo sinh cảnh mới: cá bơi, bướm bay, chim bay, đèn lồng đung đưa, khói bếp, mây trôi; atlas pixel nhỏ lưu cache, cull và tối đa 21 nhóm game. Studio hiển thị số neo, dùng Cảnh động và bộ lọc riêng. Sửa hồi quy nạp lớp cây tách từ nền cũ.
+- PASS map-ecology-test và node --check; Studio kiểm tra Làng Thê Hà/Nguyệt Kính Hồ. Chưa xác nhận hồi quy gộp vì auto-review chặn telemetry; chưa đo FPS điện thoại. Không đổi save/va chạm hay triển khai online. Xem docs/MAP_ECOLOGY_5.0.md.
+
+### 2026-12-29 — Ngày đêm sinh động
+- 4 mốc ánh sáng mượt (18 giây chuyển pha), 3 bảng màu địa giới, đèn lồng tự sáng với halo cache, đom đóm gần thực vật, chim bay về neo nghỉ hoặc mờ dần nếu không có neo, bướm tắt vào đêm. Giữ weather clock, buff, loot, save, collision và online. Studio xem trước riêng 4 mốc/tự động và lọc đom đóm, không ghi preview vào dự án.
+- Studio xác nhận UI, node --check; kiểm thử riêng VM scripts/map-daylight-test.mjs. Xem docs/MAP_DAYLIGHT_5.0.md; chưa đo FPS điện thoại thật.
+
+### 2026-12-29 — Thời tiết động
+- 48 map/7 nhóm khí hậu, đồng bộ 7 dạng thời tiết với ngày đêm và sinh cảnh; World Editor xem trước hoặc chọn thiên tượng hình ảnh cho bản nháp.
+- Kiểm thử VM biệt lập 48 map, 576 tổ hợp, trần 44 hạt game/62 Studio. Xem chi tiết MAP_WEATHER_5.0.md.
+- Không cập nhật online, không ghi save người chơi.
+
+### 2026-12-29 — Âm thanh môi trường
+- 48 cấu hình, 23 chất âm Web Audio nguyên bản, đồng bộ ngày đêm/thời tiết, 7 luồng vòng lặp và 12 mẫu cache tối đa; ẩn tab dừng âm môi trường. Giữ nhạc nền và SFX, thêm thanh âm lượng độc lập, Studio xem thử và chọn preset/âm lượng theo bản đồ.
+- PASS kiểm thử mixer biệt lập 576 tổ hợp, node --check; browser xác nhận ngày/đêm/mưa, chuyển map phòng thử. Chưa xác nhận test GameWorld mở rộng vì cảnh báo telemetry, chưa đo trên điện thoại thật. Không cập nhật online. Xem MAP_AUDIO_5.0.md.
+
+### 2026-12-30 — Âm thanh không gian theo vị trí
+- 48 preset, nguồn âm bám địa hình/neo sinh cảnh, suy giảm theo khoảng cách và stereo trái/phải. Studio chọn điểm nghe, hiển thị nguồn âm; phòng chạy thử nghe theo nhân vật. Giữ trần 7 vòng lặp, không tải âm mới.
+- PASS spatial-audio-test (288 tổ hợp) và map-audio-mixer-test (576 tổ hợp), node --check. Chưa xác nhận nghe trực tiếp trong trình duyệt hoặc điện thoại. Không thay save, không cập nhật online. Xem docs/MAP_SPATIAL_AUDIO_5.0.md.
+### 2026-12-30 — Âm thanh chiến đấu
+- 13 binh khí, 156 chiêu theo ID, 36 Boss trong bản nháp (4 giai đoạn), 8 nền × 3 biến thể, 15 cảnh giới × 3 sự kiện. SFX tổng hợp nguyên bản 16 kHz, trần 12 luồng mới, LRU 28 mẫu, stereo theo vị trí Boss, dừng âm khi ẩn tab. Phòng nghe và kiểm thử Studio `/studio/audio.html`.
+- PASS combat-audio-test (382 mẫu), spatial-audio-test (288), map-audio-mixer-test (576), node --check. Chưa nghe trên trình duyệt/điện thoại; smoke GameWorld chưa chạy lại vì cảnh báo telemetry trước đó. Giữ save, không cập nhật online. Xem docs/COMBAT_AUDIO_5.0.md.
+
+### 2026-12-30 — Nhạc nền thích ứng
+- 48 bản đồ/8 họ chủ đề cổ phong, 7 trạng thái, biến thể 15 cảnh giới; crossfade 1,7 giây, giữ combat 7,5s/Boss 9s, trần 2 vòng nhạc, LRU 3, PCM 16 kHz dựng theo nhu cầu. Giữ lựa chọn MP3 cũ; thêm nghe thử và chuỗi chuyển nhạc tại `/studio/audio.html#music`, nút nghe nhạc trong preview map.
+- PASS adaptive-music-test (2.352 cấu hình, 56 vòng kết xuất), adaptive-music-engine-test, combat-audio-test, spatial-audio-test, map-audio-mixer-test, node --check. Chưa nghe UI trực tiếp hoặc điện thoại thật; smoke chung chưa chạy lại vì cảnh báo telemetry trước đó. Không đổi save/online. Xem docs/ADAPTIVE_MUSIC_5.0.md.
+
+### 2026-12-30 — Không khí phụ bản
+- 6 hồ sơ cho Cổ Mộ 3 độ khó, Trấn Ma Tháp, Phụ Giang Huyền Ngoan và Thiên Lôi Yêu Vương; 7 giai đoạn theo trial thật, linh văn/linh quang pixel, sương/bụi/mưa/tro lửa, âm cảnh theo neo, nhạc thích ứng, chuyển cảnh 1,35 giây và crossfade nhạc 1,7 giây. Phòng xem thử tiếng Việt tại `/studio/dungeons.html`.
+- PASS dungeon-atmosphere-test (42 cấu hình, 252 tổ hợp ngày đêm/chuyển cảnh), adaptive-music-test, adaptive-music-engine-test, combat-audio-test, spatial-audio-test, map-audio-mixer-test, node --check. Server local 5280 chưa kết nối được khi kiểm tra UI; chưa thử điện thoại thật, smoke tổng chưa chạy lại do cảnh báo telemetry trước đó. Giữ nguyên cơ chế chiến đấu, save và không cập nhật online. Xem docs/DUNGEON_ATMOSPHERE_5.0.md.
+
+### 2026-12-30 — Chiến thuật Boss và tranh đoạt
+- 6 hồ sơ Boss phụ bản 3 pha: hộ trận, triệu hồi, phá giáp, né vùng sát thương; 6 biến thể Boss thế giới thử nghiệm, 2 đội đối thủ AI, ghi HP thực tế, xếp hạng và quỹ thưởng mô phỏng. Studio /studio/boss-encounters.html và /studio/world-raids.html. Giữ nguyên save, không online.
+- PASS boss-encounter-world-test, world-raid-test, boss-runtime-test (10 Boss cũ), boss-encounter-test. Kiểm tra UI local đã mở được trận.
+
+### 2026-12-30 — Lịch Boss và Chiến Công Các
+- 8 lượt/ngày theo UTC+7, đủ 4 giới, mở điểm danh 10 phút trước và vào trong 15 phút sau giờ mở. Đấu trên từng bản đồ thực, 180 giây, kho lệnh/đổi thưởng thử riêng trong sessionStorage và kết quả mỗi lượt chỉ cấp một lần.
+- Studio /studio/raid-calendar.html. PASS raid-calendar-test (8 bản đồ), world-raid-test, boss-encounter-world-test, boss-runtime-test, boss-encounter-test, dungeon-atmosphere-test và node --check. Không sửa save hoặc cập nhật online. Xem docs/RAID_CALENDAR_5.0.md.

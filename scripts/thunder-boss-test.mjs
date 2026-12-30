@@ -26,12 +26,12 @@ for(let i=0;i<3;i++){
  w.render();
 }
 assert.equal(new Set(names).size,3);
-boss.hp=boss.maxHp*.49;boss.atkCd=0;w.update(.05);assert.equal(boss.phase,2);
+w.damageEnemy(boss,1e12,S.computeStats(p),true);assert.equal(boss._encounter.phase,2);for(const add of w.enemies.filter(a=>a.encounterAdd===boss.id&&!a.dead))w.damageEnemy(add,1e12,S.computeStats(p),true);w.damageEnemy(boss,1e12,S.computeStats(p),true);assert.equal(boss._encounter.phase,3);assert.equal(boss.phase,2);
 assert.equal(T.thunderFrame({moving:true},0),2);assert.equal(T.thunderFrame({moving:true},.2),3);assert.equal(T.thunderFrame({cast:{}},0),4);assert.equal(T.thunderFrame({attackAnim:.2},0),5);
 for(let i=0;i<6;i++){const png=fs.readFileSync('assets/thunder-boss/frame-'+i+'.png');assert.equal(png.readUInt32BE(16),384);assert.equal(png.readUInt32BE(20),384);assert.equal(png[25],6);}
 T.drawThunderBoss(ctx,{...boss,facing:-1,cast:null},0);assert(scales.some(([x,y])=>x<0&&y===1));
 assert(drawn.some(x=>typeof x==='string'&&x.includes('thunder-boss/frame-')));
-w.damageEnemy(boss,9999999,S.computeStats(p),true);assert(boss.dead);assert(w.trial.clearDelay>0);
+for(let i=0;i<30&&!boss.dead;i++){for(const add of w.enemies.filter(a=>a.encounterAdd===boss.id&&!a.dead))w.damageEnemy(add,1e12,S.computeStats(p),true);w.damageEnemy(boss,1e12,S.computeStats(p),true);}assert(boss.dead);assert(w.trial.clearDelay>0);
 assert.equal(p.xp,initial.xp);assert.equal(p.kills,initial.kills);assert.equal(p.jade,initial.jade);assert.equal(p.nguyenBao,initial.gold);assert.equal(JSON.stringify(p.items),initial.items);assert.equal(w.drops.length,0);
 for(let i=0;i<52;i++)w.update(.05);assert.equal(w.trial,null);assert.equal(w.zone.safe,true);
 console.log('PASS: boss di chuyển, 3 chiêu sát thương thật, cuồng nộ, sprite và flipX, thử boss không tăng thưởng, tự trở về sau chiến thắng.');

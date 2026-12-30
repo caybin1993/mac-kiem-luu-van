@@ -21,7 +21,10 @@ const initialJade=p.jade;
 const initialNguyenBao=p.nguyenBao||0;
 for(let wave=0;wave<3;wave++){
  assert.equal(w.trial.wave,wave);
- for(const e of w.enemies.slice())w.damageEnemy(e,999999,state.computeStats(p),true);
+ for(let step=0;step<12&&w.enemies.some(e=>!e.dead);step++){
+  for(const e of w.enemies.slice())if(!e.dead)w.damageEnemy(e,999999,state.computeStats(p),true);
+  w.update(.05);
+ }
  if(wave<2){for(let i=0;i<40;i++)w.update(.05);assert.equal(w.trial.wave,wave+1);assert(w.enemies.some(e=>!e.dead));}
 }
 assert.equal(w.trial,null);assert.equal(p.jade,initialJade);assert.equal(p.nguyenBao,initialNguyenBao+160);assert.equal(p.dungeonClears,1);
@@ -371,7 +374,8 @@ const bagHtml=wardrobe.wardrobeMarkup({p:wp,st:state.computeStats(wp),sel:null,s
 assert.equal((bagHtml.match(/class="bag-slot empty"/g)||[]).length,20);
 assert(bagHtml.includes('b-clear-slot'));
 assert(!bagHtml.includes('id="bag-search"'));
-assert(bagHtml.includes('id="bag-sort"'));
+assert(!bagHtml.includes('id="bag-sort"'));
+assert(!bagHtml.includes('id="bag-element"'));
 wardrobe.drawWardrobeAvatar(canvas(),wp);
 console.log('PASS: ten gear slots, separate inventory, empty-slot filtering, safe equip/unequip and full-bag protection');
 

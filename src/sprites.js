@@ -8,6 +8,7 @@ import { drawMountInWorld, drawWingsInWorld, getMountMetrics } from './itemArt.j
 import {getAppearanceImage,drawWeaponRarityAura} from './weaponAppearance.js';
 import { getWeaponLevelSprite, getWeaponLevelInfo } from './weaponLevels.js';
 import { renderWeaponVFX } from './weaponVfx.js';
+import { computeBowBasicPose, drawBowBasicVisual } from './bowVfx.js';
 
 const spriteCache = new Map();
 // Cache sprite đã áp dụng ctx.filter (áo đỏ/đen/tint) để không phải chạy filter mỗi frame gây tụt FPS
@@ -228,6 +229,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     weaponLevel = 1,
     weaponAppearance = null,
     enhanceLv = 0,
+    bowBasic = null,
     costumeLook = null,
     spritePack = null
   } = opts;
@@ -236,11 +238,20 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
   const follower = (rideX = 0, rideY = 0, bob = 0, front = false) => {
     if (!weaponVisible) return;
     if (weaponStowed && attacking <= 0.04) {
+      if (weapon === 'fist') {
+        drawSheathedWeapon(ctx, weapon, {rideX,rideY,bob,scale,facing,dirMode,weaponLevel,weaponAppearance,walkPhase,front});
+        return;
+      }
       if ((dirMode === 'up') === front) drawSheathedWeapon(ctx, weapon, {rideX,rideY,bob,scale,facing,dirMode,weaponLevel,weaponAppearance,walkPhase});
       return;
     }
-    if (!!(attacking > 0.04) !== front) return;
-    drawFollowingWeapon(ctx, weapon, { rideX, rideY, bob, scale, facing, dirMode, walkPhase, isMoving, aimAngle, attacking, weaponSide, weaponLevel, weaponAppearance, enhanceLv });
+    if (weapon === 'fist') {
+      drawFollowingWeapon(ctx, weapon, { rideX, rideY, bob, scale, facing, dirMode, walkPhase, isMoving, aimAngle, attacking, weaponSide, weaponLevel, weaponAppearance, enhanceLv, bowBasic, front });
+      return;
+    }
+    const drawFront = attacking > 0.04 || dirMode === 'up';
+    if (drawFront !== front) return;
+    drawFollowingWeapon(ctx, weapon, { rideX, rideY, bob, scale, facing, dirMode, walkPhase, isMoving, aimAngle, attacking, weaponSide, weaponLevel, weaponAppearance, enhanceLv, bowBasic });
   };
 
   const sidePack = spritePack || (gameAssets.ready && gameAssets.playerSide
@@ -360,7 +371,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
         }
       }
 
-      if (activeWing) {
+      if (activeWing && !isUp) {
         ctx.save();
         ctx.translate(rideX, rideY - (activeMount ? 2 : bob) - 4);
         drawWingsInWorld(ctx, activeWing, walkPhase, isMoving, mountDir, wingLv, {...wingAction,attacking},wingSkin);
@@ -391,6 +402,12 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     ctx.drawImage(drawImg,-wTarget/2,-hTarget+footBaselineOffset-(activeMount?0:bob),wTarget,hTarget);
 
     ctx.restore();
+    if (!tintOnly && activeWing && isUp) {
+      ctx.save();
+      ctx.translate(rideX, rideY - (activeMount ? 2 : bob) + 7);
+      drawWingsInWorld(ctx, activeWing, walkPhase, isMoving, mountDir, wingLv, {...wingAction,attacking},wingSkin);
+      ctx.restore();
+    }
     follower(rideX, rideY, activeMount ? 0 : bob, true);
     ctx.restore();
     return;
@@ -601,6 +618,17 @@ export function sheathedWeaponPose(weapon, o = {}) {
   const small = ['fist','claw','fan','brush'].includes(weapon);
   const long = ['staff','spear','scythe','banner'].includes(weapon);
   const sword = weapon === 'sword' || weapon === 'blade';
+  if (weapon === 'bow' && o.dirMode === 'up') {
+    return {
+      x: (o.rideX || 0) + 12 * unit,
+      y: (o.rideY || 0) - (o.bob || 0) - 17 * unit,
+      size: 48 * unit,
+      angle: 0.05,
+      fallbackAngle: 0.15,
+      flipX: 1,
+      layer: 'front'
+    };
+  }
   return {
     x: (o.rideX || 0) + side * (small ? 17 : 19) * unit,
     y: (o.rideY || 0) - (o.bob || 0) - (small ? 7 : 17) * unit,
@@ -614,6 +642,10 @@ export function sheathedWeaponPose(weapon, o = {}) {
 
 export function drawSheathedWeapon(ctx, weapon, o = {}) {
   if (!WEAPONS[weapon]) return;
+  if (weapon === 'fist') {
+    drawWornFistGauntlets(ctx, o, true);
+    return;
+  }
   const p = sheathedWeaponPose(weapon,o),look=o.weaponAppearance;
   if(look)p.size*=look.size;
   const image = getAppearanceImage(look) || getWeaponLevelSprite(weapon,look?.level||o.weaponLevel || 1) || gameAssets.weaponSprites?.[weapon];
@@ -630,8 +662,11 @@ export function drawSheathedWeapon(ctx, weapon, o = {}) {
 
 // Weapon is a separate world-space companion, not part of the character sprite.
 export function weaponFollowPose(weapon, o) {
+  if (weapon === 'bow' && (o.attacking || 0) > 0.04) {
+    return computeBowBasicPose(o);
+  }
   const unit=o.scale/2;
-  const side=o.weaponSide ?? (o.dirMode==='down'||o.dirMode==='up'?1:-o.facing);
+  const side=o.weaponSide ?? (o.dirMode==='down'||o.dirMode==='up'?(Math.cos(o.aimAngle)<0?-1:1):-o.facing);
   const phase=o.walkPhase;
   const t=Math.max(0,Math.min(1,o.attacking||0));
   const strike=Math.sin(t*Math.PI);
@@ -644,9 +679,10 @@ export function weaponFollowPose(weapon, o) {
   const long=['staff','spear','scythe','banner'].includes(weapon);
   const size=(compact?38:long?56:49)*unit;
   const idleAngle=-side*.20+Math.sin(phase*.6)*.08;
-  const angle=idleAngle+strike*(compact?.25:.72)*(Math.cos(o.aimAngle)<0?-1:1);
+  const angle=weapon==='bow'?lerpAngleBow(idleAngle,o.aimAngle+(o.weaponLevel>=5?0:Math.PI/4),Math.min(1,travel*1.4)):idleAngle+strike*(compact?.25:.72)*(Math.cos(o.aimAngle)<0?-1:1);
   return {x,y,size,angle,strike,side};
 }
+function lerpAngleBow(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2))-Math.PI;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
 
 // Same existing equipped sprite, rendered independently during flight.
 export function drawFlyingWeapon(ctx,weapon,level,x,y,angle,color,look=null,time=0){
@@ -659,7 +695,87 @@ export function drawFlyingWeapon(ctx,weapon,level,x,y,angle,color,look=null,time
  ctx.restore();
  if(look){ctx.save();ctx.translate(x,y);drawWeaponRarityAura(ctx,look,{size:sz,time,flight:true});ctx.restore();}
 }
+function drawWornFistGauntlets(ctx, o, stowed = false) {
+  const unit = (o.scale || 2) / 2;
+  const lv = o.weaponLevel || 1;
+  const look = o.weaponAppearance;
+  const image = getAppearanceImage(look) || getWeaponLevelSprite('fist', look?.level || lv) || gameAssets.weaponSprites?.fist;
+  const phase = o.walkPhase || 0;
+  const swing = o.isMoving ? Math.sin(phase) * 2.2 * unit : Math.sin(phase * 0.6) * 0.5 * unit;
+  const t = Math.max(0, Math.min(1, o.attacking || 0));
+  const punch = t > 0.04 ? Math.sin(t * Math.PI) * 14 * unit : 0;
+  const aim = o.aimAngle || 0;
+  const dir = o.dirMode || 'down';
+  const baseY = (o.rideY || 0) - (o.bob || 0) - 1 * unit;
+  const baseX = o.rideX || 0;
+  const isFrontPass = o.front !== false;
+
+  let hands;
+  if (dir === 'left' || dir === 'right') {
+    const f = dir === 'left' ? -1 : 1;
+    // In side view: back hand sits behind the torso (front=false), front hand sits in front (front=true)
+    hands = isFrontPass
+      ? [{ side: 'front', x: baseX + f * 7 * unit + swing * 0.8 + Math.cos(aim) * punch, y: baseY + Math.sin(aim) * punch, ang: punch > 0 ? aim + Math.PI / 2 : -f * 0.12, alpha: 1 }]
+      : [{ side: 'back', x: baseX + f * 10 * unit - swing * 0.9, y: baseY - 1 * unit, ang: f * 0.15, alpha: 0.92 }];
+  } else if (dir === 'up') {
+    if (isFrontPass || punch <= 0) return;
+    hands = [
+      { side: 'right', x: baseX + 12.5 * unit + Math.cos(aim) * punch, y: baseY + Math.sin(aim) * punch, ang: aim + Math.PI / 2, alpha: 1 }
+    ];
+  } else {
+    if (!isFrontPass) return;
+    const rightPunch = punch > 0;
+    hands = [
+      { side: 'left', x: baseX - 12.5 * unit, y: baseY + swing, ang: 0.12, alpha: 1 },
+      { side: 'right', x: baseX + 12.5 * unit + (rightPunch ? Math.cos(aim) * punch : 0), y: baseY - swing + (rightPunch ? Math.sin(aim) * punch : 0), ang: rightPunch ? aim + Math.PI / 2 : -0.12, alpha: 1 }
+    ];
+  }
+
+  const gw = 13 * unit;
+  const gh = 16 * unit;
+  const iw = image ? (image.naturalWidth || image.width || 0) : 0;
+  const ih = image ? (image.naturalHeight || image.height || 0) : 0;
+  const canSlice = iw >= 16 && ih >= 8;
+  const enhLv = stowed ? 0 : Math.max(0, Math.floor(Number(o.enhanceLv) || 0));
+
+  for (const h of hands) {
+    ctx.save();
+    ctx.globalAlpha *= h.alpha;
+    ctx.translate(Math.round(h.x), Math.round(h.y));
+    ctx.rotate(h.ang);
+    if (!stowed && (lv >= 6 || enhLv >= 10 || punch > 0)) {
+      const glowR = gw * (punch > 0 ? 0.95 : 0.72);
+      const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, glowR);
+      glow.addColorStop(0, punch > 0 ? 'rgba(255,220,105,0.55)' : 'rgba(229,179,99,0.34)');
+      glow.addColorStop(1, 'rgba(229,179,99,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (canSlice) {
+      ctx.imageSmoothingEnabled = false;
+      const halfW = Math.floor(iw / 2);
+      const sx = h.side === 'right' || h.side === 'front' ? halfW : 0;
+      ctx.drawImage(image, sx, 0, halfW, ih, -gw / 2, -gh / 2, gw, gh);
+    } else if (image) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(image, -gw / 2, -gh / 2, gw, gh);
+    } else {
+      ctx.fillStyle = '#9c6635';
+      ctx.fillRect(-4 * unit, -5 * unit, 8 * unit, 10 * unit);
+      ctx.fillStyle = '#ffd24d';
+      ctx.fillRect(-4 * unit, -2 * unit, 8 * unit, 2 * unit);
+    }
+    ctx.restore();
+  }
+}
+
 export function drawFollowingWeapon(ctx, weapon, o) {
+  if (weapon === 'fist') {
+    drawWornFistGauntlets(ctx, o, false);
+    return;
+  }
   const p=weaponFollowPose(weapon,o);
   const lv=o.weaponLevel||1,look=o.weaponAppearance;
   const elem=WEAPONS[weapon].elem||'Kim';
@@ -672,29 +788,33 @@ export function drawFollowingWeapon(ctx, weapon, o) {
   ctx.translate(p.x,p.y);
   ctx.imageSmoothingEnabled=look?false:!!lvSprite;
   if(look)drawWeaponRarityAura(ctx,look,{size:drawSize,time:vfxTime,layer:'back'});
-  if(lv>=6){
+  if(lv>=6 && !p.suppressBackVfx){
     renderWeaponVFX(ctx,0,0,lv,elem,{size:drawSize,time:vfxTime,layer:'back'});
-  }else if(!look){
+  }else if(!look && !p.suppressBackVfx){
     // Subtle default aura for Lv.1-5 without evolution VFX.
     const glow=ctx.createRadialGradient(0,0,0,0,0,drawSize*.56);
     glow.addColorStop(0,col+'28');glow.addColorStop(1,col+'00');
     ctx.fillStyle=glow;ctx.fillRect(-drawSize*.56,-drawSize*.56,drawSize*1.12,drawSize*1.12);
   }
-  ctx.save();
-  ctx.rotate(p.angle);
-  if(image){
-    // Bỏ shadowBlur mỗi frame để tránh tụt FPS khi nhiều nhân vật đứng chung
-    ctx.drawImage(image,-drawSize/2,-drawSize/2,drawSize,drawSize);
+  if(p.isBowBasic){
+    drawBowBasicVisual(ctx,p,image,drawSize,()=>drawMiniWeapon(ctx,weapon),vfxTime);
   }else{
-    ctx.scale(p.size/24,p.size/24);ctx.translate(0,3);
-    drawMiniWeapon(ctx,weapon);
+    ctx.save();
+    ctx.rotate(p.angle);
+    if(image){
+      // Bỏ shadowBlur mỗi frame để tránh tụt FPS khi nhiều nhân vật đứng chung
+      ctx.drawImage(image,-drawSize/2,-drawSize/2,drawSize,drawSize);
+    }else{
+      ctx.scale(p.size/24,p.size/24);ctx.translate(0,3);
+      drawMiniWeapon(ctx,weapon);
+    }
+    ctx.restore();
   }
-  ctx.restore();
-  if(lv>=6){
+  if(lv>=6 && !p.suppressBackVfx){
     renderWeaponVFX(ctx,0,0,lv,elem,{size:drawSize,time:vfxTime,layer:'front'});
   }
-  if(look)drawWeaponRarityAura(ctx,look,{size:drawSize,time:vfxTime});
-  const enhLv = Math.max(0, Math.floor(Number(o.enhanceLv) || 0));
+  if(look && !p.suppressBackVfx)drawWeaponRarityAura(ctx,look,{size:drawSize,time:vfxTime});
+  const enhLv = p.suppressBackVfx ? 0 : Math.max(0, Math.floor(Number(o.enhanceLv) || 0));
   if (enhLv >= 10) {
     const colEnh = enhLv >= 50 ? `hsl(${(vfxTime * 95) % 360},96%,74%)`
       : enhLv >= 40 ? '#ff6e42'

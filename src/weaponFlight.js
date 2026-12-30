@@ -1,5 +1,6 @@
 import {equippedWeaponAppearance} from './weaponAppearance.js';
 import { weaponFollowPose,drawFlyingWeapon } from './sprites.js';
+import { launchBowFlight,tickBowFlight,drawBowFlightForeground } from './bowVfx.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>t*t*(3-2*t);
@@ -8,6 +9,7 @@ function rear(w){
  return {x:p.x+pose.x,y:p.y+pose.y};
 }
 export function launchWeaponFlight(w,weapon,level,skill,point,angle){
+ if(weapon==='bow'){launchBowFlight(w,level,skill,point,angle,equippedWeaponAppearance(w.profile,weapon));return;}
  if(!['sword','blade','spear','scythe'].includes(weapon))return;
  const p=w.player,origin=rear(w),r=skill.radius||100;
  const end=point||{x:p.x+Math.cos(angle)*Math.min(105,r),y:p.y+Math.sin(angle)*Math.min(105,r)};
@@ -19,6 +21,7 @@ export function launchWeaponFlight(w,weapon,level,skill,point,angle){
 }
 export function tickWeaponFlight(w,dt){
  const f=w.weaponFlight;if(!f)return;
+ if(f.mode==='bowAscend'){tickBowFlight(w,dt);return;}
  if(f.zone!==w.zone||w.player.defeatTimer>0||f.weapon!==w.profile.weaponId||f.look?.uid!==equippedWeaponAppearance(w.profile,f.weapon)?.uid){w.weaponFlight=null;return;}
  f.age+=dt;const end=f.out+f.hold+f.back;
  if(f.age>=end){w.weaponFlight=null;return;}
@@ -31,6 +34,7 @@ export function tickWeaponFlight(w,dt){
 }
 export function drawWeaponFlight(ctx,f){
  if(!f)return;
+ if(f.mode==='bowAscend'){drawBowFlightForeground(ctx,f);return;}
  const p=f.pos||f.origin;ctx.save();ctx.lineCap='butt';
  const pts=[...f.trail,p],power=f.look?.intensity>0?Math.min(1.2,.64+f.look.rank*.07):1;
  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],t=i/pts.length;ctx.globalAlpha=t*.5;ctx.strokeStyle=f.color;ctx.lineWidth=2+t*8*power;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.globalAlpha=t*.85;ctx.strokeStyle='#eaffed';ctx.lineWidth=1+t;ctx.stroke();if(i%2===0){ctx.fillStyle=f.color;ctx.fillRect(a.x-2,a.y-2,3,3);}}

@@ -40,7 +40,7 @@ for(const mode of ['normal','elite','nightmare']){
       }
       assert.equal(new Set(names).size,3);
     }
-    for(const e of w.enemies.slice())w.damageEnemy(e,9999999,S.computeStats(p),true);
+    for(const e of w.enemies.slice()){if(!e.boss){w.damageEnemy(e,9999999,S.computeStats(p),true);continue;}for(let i=0;i<30&&!e.dead;i++){w.damageEnemy(e,1e12,S.computeStats(p),true);for(const add of w.enemies.filter(a=>a.encounterAdd===e.id&&!a.dead))w.damageEnemy(add,1e12,S.computeStats(p),true);}assert(e.dead);}
     if(wave<2){for(let i=0;i<40;i++)w.update(.05);}
   }
   assert.equal(w.trial,null);const r=D.DUNGEON_MODES[mode].reward;

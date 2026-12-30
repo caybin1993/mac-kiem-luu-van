@@ -8,15 +8,15 @@
   <link rel="stylesheet" href="styles/theme.css?v=20261229bossbar1" />
   <link rel="stylesheet" href="styles/hud-classic.css" />
   <link rel="stylesheet" href="styles/hud-ornate.css?v=20261226l" />
-  <link rel="stylesheet" href="styles/arsenal-library.css?v=20261226s" />
+  <link rel="stylesheet" href="styles/arsenal-library.css?v=20261229skilldesc1" />
   <link rel="stylesheet" href="styles/studio-local-run.css" />
   <link rel="stylesheet" href="styles/world-hierarchy.css" />
   <link rel="stylesheet" href="styles/realm-atlas.css?v=20261227nogate" />
   <link rel="stylesheet" href="styles/pixel-frames.css?v=20261229bossbar1" />
   <link rel="stylesheet" href="styles/auth-parchment.css?v=20261227auth4" />
   <link rel="stylesheet" href="styles/auth-button-frames.css?v=20261227jade3" />
-  <link rel="stylesheet" href="styles/auth-image-buttons.css?v=20261227art2" />
-  <link rel="stylesheet" href="styles/hud-top-polish.css?v=20261227top1" />
+  <link rel="stylesheet" href="styles/auth-image-buttons.css?v=20261229loginform3" />
+  <link rel="stylesheet" href="styles/hud-top-polish.css?v=20261230alert1" />
   <link rel="stylesheet" href="styles/hud-bottom-polish.css?v=20261227bottom2" />
   <link rel="stylesheet" href="styles/game-scrollbars.css?v=20261227scroll1" />
   <link rel="stylesheet" href="styles/ling-gen.css" />
@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="styles/bloodline.css?v=20261229" />
   <link rel="stylesheet" href="styles/combat-feedback.css?v=20261228feedback2" />
   <link rel="stylesheet" href="styles/gear-prompt.css?v=20261228gearcard2" />
-  <link rel="stylesheet" href="styles/onboarding-landscape.css?v=20261228entry1" />
+  <link rel="stylesheet" href="styles/onboarding-landscape.css?v=20261229loginform2" />
   <link rel="stylesheet" href="styles/hud-tablets.css?v=20261229tablet1" />
   <link rel="stylesheet" href="styles/event-board.css?v=20261229tomb1" />
   <link rel="stylesheet" href="styles/bao-cac.css?v=20261229bao2" />
@@ -84,10 +84,27 @@
       <div id="login-card" class="xianxia-panel mklv-panel">
         <div class="mklv-corner tl"></div><div class="mklv-corner tr"></div><div class="mklv-corner bl"></div><div class="mklv-corner br"></div>
         <div class="panel-header-ornament mklv-panel-head">ĐĂNG NHẬP ĐẠO LỘ</div>
+        <div class="auth-form login-direct-form">
+          <label class="field-label mklv-label" for="login-email">Tài Khoản / Email</label>
+          <input id="login-email" type="text" autocomplete="username" placeholder="VD: caybin1 hoặc email@gmail.com" />
+          <label class="field-label mklv-label" for="login-password">Mật Khẩu</label>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="Tối thiểu 6 ký tự..." />
+          <div class="login-meta-row">
+            <label class="auth-remember-row">
+              <input id="login-remember-chk" type="checkbox" checked />
+              <span>Ghi nhớ tài khoản</span>
+            </label>
+            <button id="btn-login-changepw" type="button" class="login-link-btn">Đổi mật khẩu</button>
+          </div>
+          <div id="login-status-msg" class="auth-status-msg hidden"></div>
+          <button id="btn-login-local" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Chơi ngoại tuyến bằng bản lưu tài khoản</button>
+        </div>
         <div class="login-actions mklv-only-auth">
           <button id="btn-open-login" type="button" class="btn-primary-cinnabar mklv-btn-primary">Đăng Nhập</button>
-          <button id="btn-open-register" type="button" class="btn-secondary-jade mklv-btn-ghost">Đăng Ký</button>
-          <button id="btn-quick-guest" type="button" class="btn-secondary-jade mklv-btn-ghost">Chơi ngay (khách)</button>
+          <div class="login-sub-actions">
+            <button id="btn-open-register" type="button" class="btn-secondary-jade mklv-btn-ghost">Đăng Ký</button>
+            <button id="btn-quick-guest" type="button" class="btn-secondary-jade mklv-btn-ghost">Chơi ngay (khách)</button>
+          </div>
           <button id="btn-local-resume" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Tiếp tục bản lưu trên máy</button>
           <button id="btn-local-test" type="button" class="btn-secondary-jade mklv-btn-ghost hidden">Vào game kiểm thử local</button>
           <a id="btn-studio-draft" class="studio-local-back hidden" href="/studio/run.html">Chạy bản nháp Studio mới nhất →</a>
@@ -463,6 +480,6 @@
     </main>
   </div>
 
-  <script type="module" src="src/main.js?v=20261229boss1"></script>
+  <script type="module" src="src/main.js?v=20261230sync1"></script>
 </body>
 </html>

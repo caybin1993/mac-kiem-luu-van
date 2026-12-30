@@ -1,10 +1,10 @@
 // Wide-Spreading Elemental Skill VFX ("Chiêu Thức Lan Rộng")
 // Layered Canvas 2D renderer: Overhead Translucent Weapon Manifestation + Ground Formation + Multi-Point Bursts + Drifting Particles.
-// Supports: fan, sword, blade, spear, bow, staff, brush, scythe.
+// Supports: fan, sword, blade, spear, staff, brush, scythe. (fist & bow use dedicated custom VFX modules)
 
 const TAU = Math.PI * 2;
 const MAX_PARTICLES = 18;
-const SUPPORTED_WIDE_WEAPONS = new Set(['fan', 'sword', 'blade', 'spear', 'bow', 'staff', 'brush', 'scythe']);
+const SUPPORTED_WIDE_WEAPONS = new Set(['fan', 'sword', 'blade', 'spear', 'staff', 'brush', 'scythe']);
 
 const _glowByColor = new Map();
 

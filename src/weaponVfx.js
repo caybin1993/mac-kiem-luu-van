@@ -1,6 +1,40 @@
 // Lightweight 60 FPS Canvas 2D weapon evolution VFX module (zero external dependencies).
 // Only renders when weaponLevel >= 6. Supports both single-call and back/front layered rendering.
 export { FIST_VFX_ASSET_SPEC, createFistSkillVfx, drawFistSkillVfx, initFistVfxSprites } from './fistVfx.js';
+export {
+  BOW_SPRITE_ANGLE_OFFSET,
+  BOW_BASIC_ANCHOR_DIST,
+  BOW_BASIC_HEIGHT_OFFSET,
+  BOW_BASIC_DRAW_SEC,
+  BOW_BASIC_RECOIL_SEC,
+  BOW_BASIC_HOLD_SEC,
+  BOW_BASIC_RECOIL_PX,
+  BOW_BASIC_ARROW_SPEED,
+  BOW_VFX_ASSET_SPEC,
+  BOW_PALETTE,
+  createBowSkillVfx,
+  drawBowSkillVfx,
+  initBowVfxSprites,
+  drawBowProjectileOverride,
+  emitBowProjectileImpact,
+  drawEnemySlowStatus,
+  launchBowFlight,
+  tickBowFlight,
+  getBowBasicMuzzle,
+  getBowFlightMuzzle,
+  drawBowFlightShadow,
+  drawBowFlightForeground
+} from './bowVfx.js';
+export {
+  BRUSH_VFX_ASSETS,
+  BRUSH_PALETTE,
+  isCustomBrushSkill,
+  createBrushSkillVfx,
+  drawBrushSkillVfx,
+  initBrushVfxSprites,
+  drawBrushProjectileOverride,
+  emitBrushProjectileImpact
+} from './brushVfx.js';
 const TAU = Math.PI * 2;
 
 export const WEAPON_ELEMENT_PALETTES = Object.freeze({

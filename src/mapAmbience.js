@@ -59,7 +59,7 @@ function drawDiamond(ctx, x, y, r, color) {
   ctx.fill();
 }
 
-export function drawZoneAmbience(ctx, zone, t, camera, vw, vh, isNight) {
+export function drawZoneAmbience(ctx, zone, t, camera, vw, vh, isNight,weatherDynamic=false) {
   if (!zone || zone.safe) return;
   const theme = BIOME_THEME[zone.id];
 
@@ -101,7 +101,7 @@ export function drawZoneAmbience(ctx, zone, t, camera, vw, vh, isNight) {
     // Biome-specific drifting particles (scaled up for vast maps, viewport-culled)
     const total = Math.min(120, Math.max(72, Math.round((zone.w * zone.h) / 115000)));
     const m = theme.motif;
-    for (let i = 0; i < total; i++) {
+    for (let i = 0; i < total && !(weatherDynamic&&m==='snow'); i++) {
       const speedX = m === 'snow' ? 0.014 : m === 'ember' ? 0.008 : m === 'teaBlossom' ? 0.024 : 0.012;
       const speedY = m === 'ember' ? -0.032 : m === 'snow' ? 0.028 : m === 'teaBlossom' ? 0.022 : m === 'petal' || m === 'leaf' ? 0.022 : 0.009;
       const px = fract(i * 0.381966 + t * speedX * (0.7 + (i % 4) * 0.2)) * zone.w;
@@ -166,19 +166,6 @@ export function drawZoneAmbience(ctx, zone, t, camera, vw, vh, isNight) {
         ctx.fill();
       }
     }
-  } else if (isNight) {
-    // Fallback soft fireflies for any custom/instance zone at night
-    const count = 42;
-    for (let i = 0; i < count; i++) {
-      const fx = ((i * 197) % Math.max(80, zone.w - 80)) + 40 + Math.sin(t * 1.3 + i) * 16;
-      const fy = ((i * 263) % Math.max(80, zone.h - 80)) + 40 + Math.cos(t * 1.05 + i) * 16;
-      if (fx < camera.x - 16 || fx > camera.x + vw + 16 || fy < camera.y - 16 || fy > camera.y + vh + 16) continue;
-      ctx.globalAlpha = 0.35 + (Math.sin(t * 2.8 + i) + 1) * 0.25;
-      ctx.fillStyle = '#78ffe0';
-      ctx.beginPath();
-      ctx.arc(fx, fy, 2.2, 0, TAU);
-      ctx.fill();
-    }
   }
 
   // Subtle screen-space diagonal light shafts for rich atmosphere
@@ -187,7 +174,7 @@ export function drawZoneAmbience(ctx, zone, t, camera, vw, vh, isNight) {
     const base = camera.x + (t * 8) % 240;
     for (let k = -1; k < 4; k++) {
       const rx = base + k * 210;
-      ctx.fillStyle = theme.ray;
+      ctx.fillStyle = isNight ? 'rgba(162, 198, 242, 0.035)' : theme.ray;
       ctx.beginPath();
       ctx.moveTo(rx, camera.y - 20);
       ctx.lineTo(rx + 68, camera.y - 20);

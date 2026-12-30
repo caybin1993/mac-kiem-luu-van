@@ -101,11 +101,6 @@ export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter='*'
      <div class="bag-cat-tabs">
        ${[['all','tab_all','Tất cả'],['equip','tab_equip','Trang bị'],['pill','hpPot','Đan'],['mat','herb1','Vật liệu'],['misc','chest','Khác']].map(([id,icon,label])=>`<button class="bag-cat-btn ${cat===id?'active':''}" data-bcat="${id}" aria-label="${label}"><img src="${getUiIconUrl(icon)}" alt="" /><span>${label}</span></button>`).join('')}
      </div>
-     <div class="bag-toolbar ${cat==='all'||cat==='equip'||slotFilter?'has-elements':''}">
-
-       <select id="bag-sort" class="bag-sort-select" aria-label="Sắp xếp"><option value="rarity" ${sortBy==='rarity'?'selected':''}>Phẩm chất</option><option value="level" ${sortBy==='level'?'selected':''}>Bậc cao</option></select>
-       ${cat==='all'||cat==='equip'||slotFilter?'<select id="bag-element" aria-label="L\u1ecdc Ng\u0169 H\u00e0nh">'+Object.entries(GEAR_ELEMENT_FILTERS).map(([id,label])=>'<option value="'+id+'"'+(elementFilter===id?' selected':'')+'>'+escapeMarkup(label)+'</option>').join('')+'</select>':''}
-     </div>
      ${slotFilter?`<button class="wardrobe-filter" id="b-clear-slot">${GEAR_SLOTS.find(s=>s.id===slotFilter)?.name || 'Trang bị'} <b>×</b></button>`:''}
      <div class="bag-grid-frame">${!filtered.length&&(slotFilter||cat!=='all'||elementFilter!=='*')?'<div class="wardrobe-empty-note">Không có vật phẩm phù hợp.</div>':''}<div class="bag-grid">
        ${filtered.map(e=>{const elemTag=e.kind==='gear'?gearElementBadge(e.item,{profile:p}):'';return `<button class="bag-slot rar-${e.rar} ${sel?.key===e.key?'selected':''}" data-bkey="${e.key}" title="${escapeMarkup(e.name+(e.kind==='gear'?' · '+gearElementLabel(e.item,{profile:p}):''))}" aria-label="${escapeMarkup(e.name+(e.kind==='gear'?' · '+gearElementLabel(e.item,{profile:p}):''))}${e.kind==='stack'?', số lượng '+e.qty:''}">
@@ -117,7 +112,7 @@ export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter='*'
        </button>`;}).join('')}
        ${Array.from({length:emptyCellsCount},()=>'<div class="bag-slot empty" aria-hidden="true"></div>').join('')}
      </div></div>
-     <div class="wardrobe-bag-footer"><span>${stackCount} chồng vật phẩm</span><div><button id="b-expand-bag" class="ui-btn-sm" title="Mở rộng 10 ô với 100 Linh Ngọc" ${cap>=120?'disabled':''}>+10 ô · 100 ngọc</button><button id="m-salvage-low" class="ui-btn-sm">Rã nhanh</button></div></div>
+     <div class="wardrobe-bag-footer"><span>${stackCount} chồng vật phẩm</span><div><button id="b-expand-bag" class="ui-btn-sm" title="Mở rộng 10 ô với 2.000 Linh Ngọc" ${cap>=120?'disabled':''}>+10 ô · 2.000 ngọc</button><button id="m-salvage-low" class="ui-btn-sm">Rã nhanh</button></div></div>
    </section>
  </div>
  ${inlineDetail&&sel?`<div class="wardrobe-detail ${sel?'has-selection':''}" id="wardrobe-detail">${sel?'<button id="b-close-detail" class="wardrobe-close-detail" aria-label="Đóng chi tiết">×</button>':''}${detailHtml}</div>`:''}

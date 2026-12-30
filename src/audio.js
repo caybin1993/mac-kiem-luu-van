@@ -1,7 +1,11 @@
+import {AdaptiveMusicEngine,musicFamily,musicMode,musicPlan} from './adaptiveMusic.js';
+import {BGM_THEMES} from './musicThemes.js';
+import {CombatSfxEngine,weaponAudio,skillAudio,stepAudio,bossAudio,realmAudio,impactAudio,thunderAudio} from './combatAudio.js';
+import {AmbientEngine,ambientProfile} from './mapAudio.js';
 // Web Audio API Xianxia Music & SFX Engine
 // Multi-layered procedural instruments: Guzheng (plucked zither), Dizi (bamboo flute
 // with vibrato & breath chiff), atmospheric bowed pad, temple bronze gong/chimes,
-// and synthesized mountain-temple convolution reverb.
+// and an adaptive rendered-loop mixer.
 // Zero external dependencies; settings stored separately in localStorage.
 
 const AUDIO_KEY = 'vbvd_audio_settings_v1';
@@ -9,97 +13,6 @@ const AUDIO_KEY = 'vbvd_audio_settings_v1';
 // Real 4-bar pentatonic chord progressions & expressive lead motifs per region.
 // Each theme defines scale frequencies (Hz), chord root offsets (scale index),
 // a sparse lyrical Dizi lead (null = rest), Guzheng arpeggio density, and percussion feel.
-const BGM_THEMES = {
-  safe: {
-    label: 'Thôn Trang · An Nhiên',
-    scale: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0],
-    chords: [0, 4, 3, 2],           // C - Am - G - Em feel
-    dizi:   [4, null, 5, 4, 3, null, 2, null, 4, 5, 6, null, 5, 4, 2, null],
-    arp:    [0, 2, 3, 5, 4, 2, 3, 5],
-    tempo:  360,                    // eighth-note step (ms) -> serene ~83 BPM
-    drum:   false,
-    gongBeat: 0,
-    bright: 1700
-  },
-  forest: {
-    label: 'Trúc Lâm · Thanh Phong',
-    scale: [293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5],
-    chords: [0, 3, 4, 2],
-    dizi:   [5, null, 6, 5, 4, 3, 2, null, 3, 4, 5, 7, 6, 5, 4, null],
-    arp:    [0, 3, 5, 3, 2, 4, 5, 7],
-    tempo:  330,
-    drum:   false,
-    gongBeat: 0,
-    bright: 1950
-  },
-  water: {
-    label: 'Hải Kính · Thủy Triều',
-    scale: [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99],
-    chords: [0, 2, 4, 3],
-    dizi:   [5, 6, null, 5, 3, null, 2, 3, 4, null, 5, 3, 2, 1, 0, null],
-    arp:    [0, 3, 4, 6, 5, 3, 2, 4],
-    tempo:  380,
-    drum:   false,
-    gongBeat: 8,
-    bright: 1550
-  },
-  fire: {
-    label: 'Xích Viêm · Cổ Chung',
-    scale: [220.0, 246.94, 293.66, 329.63, 392.0, 440.0, 493.88, 587.33, 659.25, 783.99],
-    chords: [0, 4, 2, 3],
-    dizi:   [5, 5, 7, null, 6, 5, 3, 5, 4, null, 3, 2, 3, 5, 4, null],
-    arp:    [0, 2, 3, 5, 0, 3, 5, 7],
-    tempo:  270,                    // driving heroic ~111 BPM
-    drum:   true,
-    gongBeat: 0,
-    bright: 2100
-  },
-  frost: {
-    label: 'Hàn Nguyệt · Băng Tâm',
-    scale: [329.63, 392.0, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0, 987.77, 1174.66],
-    chords: [0, 3, 2, 1],
-    dizi:   [7, null, 6, 5, 4, null, 3, null, 5, 6, 7, 8, 6, null, 5, null],
-    arp:    [0, 2, 4, 6, 3, 5, 6, 8],
-    tempo:  390,
-    drum:   false,
-    gongBeat: 0,
-    bright: 2400
-  },
-  thunder: {
-    label: 'Tử Lôi · Cửu Tiêu',
-    scale: [196.0, 233.08, 261.63, 293.66, 349.23, 392.0, 466.16, 523.25, 587.33, 698.46],
-    chords: [0, 3, 4, 2],
-    dizi:   [5, 7, 6, null, 5, 3, 5, 8, 7, 6, 5, null, 3, 4, 5, null],
-    arp:    [0, 3, 5, 7, 2, 4, 5, 8],
-    tempo:  255,                    // energetic ~117 BPM
-    drum:   true,
-    gongBeat: 0,
-    bright: 2250
-  },
-  heaven: {
-    label: 'Tiên Lộ · Vân Hà',
-    scale: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77],
-    chords: [0, 4, 3, 2],
-    dizi:   [5, null, 7, 8, 7, 5, 6, null, 5, 4, 5, 7, 8, null, 9, null],
-    arp:    [0, 2, 3, 5, 7, 5, 3, 2],
-    tempo:  340,
-    drum:   true,
-    gongBeat: 0,
-    bright: 2350
-  },
-  void: {
-    label: 'Mặc Khư · Hỗn Nguyên',
-    scale: [174.61, 207.65, 233.08, 261.63, 311.13, 349.23, 415.3, 466.16, 523.25, 622.25],
-    chords: [0, 4, 1, 3],
-    dizi:   [5, null, 4, 3, 1, null, 2, 4, 5, 7, 6, null, 4, 3, 0, null],
-    arp:    [0, 2, 4, 5, 3, 1, 4, 6],
-    tempo:  395,
-    drum:   true,
-    gongBeat: 8,
-    bright: 1450
-  }
-};
-
 export const WEAPON_SFX = {
   sword:    { freq: 720, endFreq: 210, type: 'sawtooth', dur: 0.11, gain: 0.055, overtone: 1240 },
   blade:    { freq: 340, endFreq: 95,  type: 'sawtooth', dur: 0.15, gain: 0.075, overtone: 520 },
@@ -116,22 +29,6 @@ export const WEAPON_SFX = {
   claw:     { freq: 640, endFreq: 130, type: 'square',   dur: 0.08, gain: 0.05,  overtone: 860 }
 };
 
-function resolveThemeKey(zone) {
-  if (!zone) return 'safe';
-  if (zone.safe || zone.garden) return 'safe';
-  const id = String(zone.id || '').toLowerCase();
-  const biome = String(zone.biome || zone.baseMap || '').toLowerCase();
-  if (biome === 'sea' || /marsh|lake|sea(?!l)|tide/.test(id)) return 'water';
-  if (biome === 'frost' || /frost|snow|ice/.test(id)) return 'frost';
-  if (biome === 'heaven' || /dawn|heaven|cloud|sealterrace/.test(id)) return 'heaven';
-  if (biome === 'thunder' || biome === 'astral' || /peak|thunder|star|sanctum|dragon/.test(id)) {
-    return id.includes('ember') ? 'fire' : 'thunder';
-  }
-  if (/ember|fire|furnace|bell/.test(id)) return 'fire';
-  if (biome === 'swords' || /ink|archive|void|tomb|prism|origin/.test(id)) return 'void';
-  return 'forest';
-}
-
 function loadSettings() {
   try {
     const raw = localStorage.getItem(AUDIO_KEY);
@@ -139,26 +36,14 @@ function loadSettings() {
     const p = JSON.parse(raw);
     return {
       enabled: p.enabled !== false,
+      bgmStyle: p.bgmStyle==='classic'?'classic':'adaptive',
       bgmVolume: Number.isFinite(p.bgmVolume) ? Math.max(0, Math.min(1, p.bgmVolume)) : 0.55,
+      ambientVolume: Number.isFinite(p.ambientVolume) ? Math.max(0, Math.min(1, p.ambientVolume)) : 0.32,
       sfxVolume: Number.isFinite(p.sfxVolume) ? Math.max(0, Math.min(1, p.sfxVolume)) : 0.8
     };
   } catch {
     return null;
   }
-}
-
-function makeReverbImpulse(ctx, seconds = 2.1, decay = 2.4) {
-  const len = Math.floor(ctx.sampleRate * seconds);
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const data = buf.getChannelData(ch);
-    for (let i = 0; i < len; i++) {
-      const env = Math.pow(1 - i / len, decay);
-      // Warm gentle tail with soft early diffusion
-      data[i] = (Math.random() * 2 - 1) * env * 0.45;
-    }
-  }
-  return buf;
 }
 
 class SoundEngine {
@@ -171,7 +56,10 @@ class SoundEngine {
     this.enabled = saved ? saved.enabled : true;
     this.bgmVolume = saved ? saved.bgmVolume : 0.55;
     this.sfxVolume = saved ? saved.sfxVolume : 0.8;
+    this.ambientVolume = saved ? saved.ambientVolume : 0.32;
+    this.ambient = null;this.ambientZone=null;
     this.themeKey = 'safe';
+    this.bgmStyle=saved?.bgmStyle||'adaptive';this.musicZone={id:'village',safe:true};this.musicState={};this.musicPlan=musicPlan(this.musicZone);
     this.bgmPlaying = false;
     this.bgmTimer = null;
     this.stepIdx = 0;
@@ -181,8 +69,8 @@ class SoundEngine {
     try {
       localStorage.setItem(AUDIO_KEY, JSON.stringify({
         enabled: this.enabled,
-        bgmVolume: this.bgmVolume,
-        sfxVolume: this.sfxVolume
+        bgmVolume: this.bgmVolume, bgmStyle:this.bgmStyle,
+        sfxVolume: this.sfxVolume, ambientVolume:this.ambientVolume
       }));
     } catch { /* ignore storage restrictions */ }
   }
@@ -191,9 +79,9 @@ class SoundEngine {
     return {
       enabled: this.enabled,
       bgmVolume: this.bgmVolume,
-      sfxVolume: this.sfxVolume,
+      sfxVolume: this.sfxVolume, ambientVolume:this.ambientVolume, ambientLabel:this.ambientZone?ambientProfile(this.ambientZone).label:'Chưa vào bản đồ',
       themeKey: this.themeKey,
-      themeLabel: BGM_THEMES[this.themeKey]?.label || BGM_THEMES.safe.label
+      bgmStyle:this.bgmStyle, themeLabel:this.bgmStyle==='classic'?'Nhạc nền cũ':this.adaptiveMusic?.current?.plan.label||this.musicPlan?.label||BGM_THEMES.safe.label
     };
   }
 
@@ -203,7 +91,7 @@ class SoundEngine {
     if (!AudioCtx) return;
     this.ctx = new AudioCtx();
 
-    // BGM Bus: dry + lush mountain-temple reverb send
+    // BGM bus with light peak compression
     this.bgmGain = this.ctx.createGain();
     this.bgmGain.gain.value = this.enabled ? this.bgmVolume : 0;
 
@@ -211,28 +99,19 @@ class SoundEngine {
     compressor.threshold.value = -16;
     compressor.ratio.value = 3.5;
 
-    const reverb = this.ctx.createConvolver();
-    reverb.buffer = makeReverbImpulse(this.ctx, 2.2, 2.5);
-    const wetFilter = this.ctx.createBiquadFilter();
-    wetFilter.type = 'lowpass';
-    wetFilter.frequency.value = 2600;
-    const wetGain = this.ctx.createGain();
-    wetGain.gain.value = 0.42;
-
-    this.bgmWet = this.ctx.createGain();
-    this.bgmWet.gain.value = 1;
-    this.bgmWet.connect(reverb);
-    reverb.connect(wetFilter);
-    wetFilter.connect(wetGain);
-    wetGain.connect(compressor);
-
+    // Adaptive loops already contain spatial timbre; avoid continuous convolution on mobile.
+    this.bgmWet=null;
     this.bgmGain.connect(compressor);
     compressor.connect(this.ctx.destination);
+    this.adaptiveMusic=new AdaptiveMusicEngine(this.ctx,this.bgmGain);
 
     // Separate SFX Bus
     this.sfxGain = this.ctx.createGain();
     this.sfxGain.gain.value = this.enabled ? this.sfxVolume : 0;
     this.sfxGain.connect(this.ctx.destination);
+    this.combatSfx=new CombatSfxEngine(this.ctx,this.sfxGain);
+    this.ambient=new AmbientEngine(this.ctx);this.ambient.setVolume(this.ambientVolume);
+    if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',()=>{if(document.hidden){this.ambient?.stop();this.combatSfx?.stop();this.adaptiveMusic?.stop();this._bgmEl?.pause();}else if(this.bgmPlaying)this.refreshMusic();});
   }
 
   syncGains() {
@@ -240,6 +119,9 @@ class SoundEngine {
     const now = this.ctx.currentTime;
     if (this.bgmGain) this.bgmGain.gain.setTargetAtTime(this.enabled ? this.bgmVolume : 0, now, 0.05);
     if (this.bgmWet) this.bgmWet.gain.setTargetAtTime(this.enabled ? this.bgmVolume : 0, now, 0.05);
+    if(this.ambient){this.ambient.enabled=this.enabled;this.ambient.setVolume(this.ambientVolume);if(!this.enabled)this.ambient.stop();}
+    if(!this.enabled||this.sfxVolume<=.001)this.combatSfx?.stop();
+    if(!this.enabled||this.bgmVolume<=.001){this.adaptiveMusic?.stop();this._bgmEl?.pause();}else if(this.bgmPlaying)this.refreshMusic();
     if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(this.enabled ? this.sfxVolume : 0, now, 0.03);
   }
 
@@ -269,15 +151,29 @@ class SoundEngine {
     this.syncGains();
   }
 
+  setAmbientVolume(val){this.ambientVolume=Math.max(0,Math.min(1,Number(val)||0));this.saveSettings();this.syncGains();}
+
+  updateAmbient(zone,weather,light,time,spatial=null){
+    if(!this.ambient||this.ambientAllowed===false)return;this.ambientZone=zone;
+    this.ambient.update(zone,weather,light,time,{enabled:this.enabled,hidden:typeof document!=='undefined'&&document.hidden,spatial});
+  }
+
   setZone(zone) {
-    const next = resolveThemeKey(zone);
-    if (next === this.themeKey) return;
-    this.themeKey = next;
-    this.stepIdx = 0;
-    if (this.bgmPlaying) {
-      this.stopBgm();
-      this.startBgm();
+    this.ambientZone=zone;this.musicZone=zone;this.themeKey=musicFamily(zone);this.musicState={safe:zone.safe};this.musicPlan=musicPlan(zone,'explore');this.refreshMusic();
+  }
+  updateMusic(zone,state={}){
+    this.musicZone=zone;this.themeKey=musicFamily(zone);this.musicState=state;
+    const mode=musicMode({...state,safe:zone.safe&&!state.arena});const p=musicPlan(zone,mode,state.realm);
+    this.musicPlan=p;this.refreshMusic();
+  }
+  setBgmStyle(style,save=true){const next=style==='classic'?'classic':'adaptive';if(next===this.bgmStyle)return;const was=this.bgmPlaying;this.stopBgm();this.bgmStyle=next;if(save)this.saveSettings();if(was)this.startBgm();}
+  refreshMusic(){
+    if(!this.bgmPlaying||!this.enabled||this.bgmVolume<=.001||typeof document!=='undefined'&&document.hidden)return;
+    if(this.bgmStyle==='classic'&&typeof Audio!=='undefined'&&!this._classicFailed){
+      if(!this._bgmEl){this._bgmEl=new Audio('assets/audio/ingame-bgm.mp3');this._bgmEl.loop=true;this._bgmEl.preload='auto';this._bgmEl.onerror=()=>{this._classicFailed=true;this._bgmEl?.pause();this.refreshMusic();};}
+      this._bgmEl.volume=Math.max(0,Math.min(1,this.bgmVolume*.62));if(this._bgmEl.paused&&!this._classicStarting&&!this._classicBlocked){this._classicStarting=true;Promise.resolve(this._bgmEl.play()).catch(()=>{this._classicBlocked=true;}).finally(()=>{this._classicStarting=false;});}return;
     }
+    if(this.ctx?.state==='running')this.adaptiveMusic?.request(this.musicPlan);
   }
 
   ensureReady() {
@@ -482,67 +378,21 @@ class SoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
-  playWeaponAttack(weaponId = 'sword', pitch = 1) {
-    const cfg = WEAPON_SFX[weaponId] || WEAPON_SFX.sword;
-    this.tone({
-      freq: cfg.freq * pitch,
-      endFreq: cfg.endFreq * pitch,
-      type: cfg.type,
-      duration: cfg.dur,
-      gain: cfg.gain
-    });
-    if (cfg.overtone > 0) {
-      this.tone({
-        freq: cfg.overtone * pitch,
-        endFreq: cfg.overtone * 0.72 * pitch,
-        type: 'sine',
-        duration: cfg.dur * 0.85,
-        gain: cfg.gain * 0.45,
-        delay: 0.012
-      });
-    }
-    if (weaponId === 'claw') {
-      this.tone({
-        freq: cfg.freq * 1.15 * pitch,
-        endFreq: 180 * pitch,
-        type: 'square',
-        duration: 0.06,
-        gain: 0.038,
-        delay: 0.055
-      });
-    }
+  playCombatRecipe(recipe,options={}) {
+    if(!this.enabled||this.sfxVolume<=.001||typeof document!=='undefined'&&document.hidden||!this.ensureReady())return false;
+    return this.combatSfx?.play(recipe,options)||false;
   }
-
-  playSlash(pitch = 1) {
-    this.playWeaponAttack('sword', pitch);
+  playWeaponAttack(weaponId='sword',pitch=1){const r=weaponAudio(weaponId),q=Math.round(Math.max(.7,Math.min(1.4,Number(pitch)||1))*10)/10;return this.playCombatRecipe({...r,key:r.key+':'+q,freq:r.freq*q},{gain:.19,priority:2,interval:.06});}
+  playSlash(pitch=1){return this.playWeaponAttack('sword',pitch);}
+  playSkill(elem='Kim',weaponId=null,skill=null,slot=0){
+    // Legacy UI and utility calls still work; real combat supplies exact skill ID.
+    if(!weaponId)weaponId=({Kim:'sword','Hỏa':'blade','Thủy':'staff','Mộc':'bow','Thổ':'fist',Phong:'fan','Vũ':'umbrella','Mặc':'brush','Huyết':'scythe','Âm':'banner','Sát':'claw'})[elem]||'sword';
+    return this.playCombatRecipe(skillAudio(weaponId,skill||{id:'utility',type:'cone'},slot),{gain:.23,priority:3,interval:.045});
   }
-
-  playSkill(elem = 'Kim') {
-    const map = {
-      Kim: [740, 1120],
-      'Hỏa': [290, 110],
-      'Thủy': [620, 880],
-      'Mộc': [480, 680],
-      Phong: [560, 920],
-      'Vũ': [660, 440],
-      'Mặc': [360, 520],
-      'Huyết': [240, 130],
-      'Lôi': [820, 190]
-    };
-    const [f1, f2] = map[elem] || [520, 760];
-    this.tone({ freq: f1, endFreq: f2, type: 'triangle', duration: 0.19, gain: 0.075 });
-    this.tone({ freq: f1 * 1.5, endFreq: f2 * 1.25, type: 'sine', duration: 0.16, gain: 0.035, delay: 0.025 });
-  }
-
-  playHit(crit = false) {
-    this.tone({
-      freq: crit ? 320 : 180,
-      endFreq: 65,
-      type: crit ? 'square' : 'triangle',
-      duration: crit ? 0.12 : 0.08,
-      gain: crit ? 0.075 : 0.045
-    });
-  }
+  playHit(crit=false){return this.playCombatRecipe(impactAudio(crit),{gain:crit?.17:.11,priority:1,interval:.075});}
+  playFootstep(surface,variant=0){return this.playCombatRecipe(stepAudio(surface,variant),{gain:.075,priority:0,interval:.20});}
+  playBoss(boss,event,listener){const dx=(boss.x||0)-(listener?.x||0),dy=(boss.y||0)-(listener?.y||0),dist=listener?Math.hypot(dx,dy):0;if(dist>640)return false;return this.playCombatRecipe(bossAudio(boss,event),{gain:.28*Math.max(.12,1-dist/720),pan:Math.max(-.75,Math.min(.75,dx/420)),priority:event==='rage'||event==='death'?4:3,interval:.10});}
+  playRealm(index,event='success'){return this.playCombatRecipe(realmAudio(index,event),{gain:.32,priority:5,interval:.15});}
 
   playPickup() {
     this.tone({ freq: 660, endFreq: 990, type: 'sine', duration: 0.11, gain: 0.055 });
@@ -558,26 +408,7 @@ class SoundEngine {
     this.tone({ freq: 440, endFreq: 720, type: 'sine', duration: 0.16, gain: 0.055 });
   }
 
-  playThunder() {
-    if (!this.ensureReady() || this.sfxVolume <= 0.001) return;
-    const bufferSize = this.ctx.sampleRate * 0.32;
-    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
-    }
-    const src = this.ctx.createBufferSource();
-    src.buffer = buffer;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 520;
-    const gain = this.ctx.createGain();
-    gain.gain.value = 0.14;
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.sfxGain || this.ctx.destination);
-    src.start();
-  }
+  playThunder(){return this.playCombatRecipe(thunderAudio(),{gain:.26,priority:4,interval:.16});}
 
   playBreakthrough() {
     const notes = [523.25, 659.25, 783.99, 1046.5];
@@ -586,91 +417,10 @@ class SoundEngine {
     });
   }
 
-  previewTheme() {
-    const th = BGM_THEMES[this.themeKey] || BGM_THEMES.safe;
-    this.playPad(th.scale[0], 2.4, 0.038, 0);
-    this.playTempleGong(th.scale[0], 0.055, 0);
-    this.playGlissando(th.scale, 0, 5, 0.065, 0.065, th.bright);
-    this.playDizi(th.scale[5], 0.9, 0.075, 0.36);
-    this.playDizi(th.scale[7], 1.1, 0.068, 1.15);
-  }
+  previewTheme(){if(!this.bgmPlaying)this.startBgm();else{this._classicBlocked=false;this.ensureReady();this.refreshMusic();}}
+  startBgm(){if(!this.enabled)return;this.bgmPlaying=true;this._classicBlocked=false;this.ensureReady();this.refreshMusic();if(this.ctx?.state==='suspended')this.ctx.resume().then(()=>this.refreshMusic()).catch(()=>{});}
+  stopBgm(){this.bgmPlaying=false;this.adaptiveMusic?.stop();try{this._bgmEl?.pause();}catch{}if(this.bgmTimer){clearInterval(this.bgmTimer);this.bgmTimer=null;}}
 
-  startBgm() {
-    if (!this.enabled || this.bgmPlaying) return;
-    // Prefer real MP3 Xianxia BGM (assets/audio/ingame-bgm.mp3) when running in browser
-    if (typeof Audio !== 'undefined') {
-      this.bgmPlaying = true;
-      if (!this._bgmEl) {
-        this._bgmEl = new Audio('assets/audio/ingame-bgm.mp3');
-        this._bgmEl.loop = true;
-        this._bgmEl.preload = 'auto';
-        this._bgmEl.onerror = () => { this._bgmEl = null; };
-      }
-      if (this._bgmEl) {
-        this._bgmEl.volume = Math.max(0, Math.min(1, this.bgmVolume * 0.62));
-        const p = this._bgmEl.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-        return;
-      }
-    }
-    const th = BGM_THEMES[this.themeKey] || BGM_THEMES.safe;
-    this.bgmPlaying = true;
-    const tick = () => {
-      if (!this.enabled || !this.ctx || this.ctx.state !== 'running' || this.bgmVolume <= 0.001) return;
-      const step = this.stepIdx % 32;
-      const bar = Math.floor(step / 8);          // 0..3
-      const beatInBar = step % 8;                // 0..7
-      const chordIdx = th.chords[bar % th.chords.length];
-      const rootFreq = th.scale[chordIdx];
-
-      // Pad & distant temple gong at bar boundaries
-      if (beatInBar === 0) {
-        this.playPad(rootFreq, (th.tempo * 8.4) / 1000, 0.034, 0);
-        if (bar === 0 || (th.gongBeat === 8 && bar === 2)) {
-          this.playTempleGong(th.scale[0], 0.048, 0);
-        }
-      }
-
-      // Guzheng gentle broken chord arpeggio (with a sweeping glissando on phrase start)
-      if (step === 0) {
-        this.playGlissando(th.scale, chordIdx, 5, 0.048, 0.055, th.bright);
-      } else if (beatInBar % 2 === 0 || (th.drum && beatInBar % 2 === 1 && bar % 2 === 1)) {
-        const arpNote = th.scale[Math.min(th.scale.length - 1, chordIdx + (th.arp[beatInBar] % 6))];
-        const vel = beatInBar === 0 ? 0.095 : beatInBar === 4 ? 0.075 : 0.055;
-        this.playGuzheng(arpNote, 0.92, vel, 0, th.bright);
-      }
-
-      // Soaring lyrical Dizi flute melody
-      const diziIdx = th.dizi[step % th.dizi.length];
-      if (diziIdx !== null && diziIdx !== undefined && beatInBar % 2 === 0) {
-        const f = th.scale[Math.min(th.scale.length - 1, diziIdx)];
-        this.playDizi(f, (th.tempo * 2.55) / 1000, 0.068, 0);
-      }
-
-      // Restrained Taiko pulse on intense maps
-      if (th.drum) {
-        if (beatInBar === 0 || beatInBar === 4) {
-          this.playTaiko(beatInBar === 0, 0.068);
-        } else if (beatInBar === 6 && bar % 2 === 1) {
-          this.playTaiko(false, 0.042);
-        }
-      }
-
-      this.stepIdx++;
-    };
-    this.bgmTimer = setInterval(tick, th.tempo);
-  }
-
-  stopBgm() {
-    this.bgmPlaying = false;
-    if (this._bgmEl) {
-      try { this._bgmEl.pause(); } catch {}
-    }
-    if (this.bgmTimer) {
-      clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
-    }
-  }
 }
 
 export const sound = new SoundEngine();
@@ -679,6 +429,7 @@ export function audioSettingsMarkup() {
   const s = sound.getSettings();
   const bgmPct = Math.round(s.bgmVolume * 100);
   const sfxPct = Math.round(s.sfxVolume * 100);
+  const ambientPct=Math.round(s.ambientVolume*100);
   return `
     <div class="cult-card">
       <div class="ui-row" style="align-items:center;gap:8px">
@@ -690,6 +441,7 @@ export function audioSettingsMarkup() {
       </div>
     </div>
     <div class="cult-card" style="display:grid;gap:12px">
+      <label style="display:grid;gap:4px">Chế độ nhạc nền<select id="audio-bgm-style"><option value="adaptive" ${s.bgmStyle==='adaptive'?'selected':''}>Thích ứng theo bản đồ &amp; chiến đấu</option><option value="classic" ${s.bgmStyle==='classic'?'selected':''}>Nhạc nền cũ</option></select></label>
       <label style="display:grid;gap:4px">
         <div style="display:flex;justify-content:space-between;font-size:12px">
           <span>Nhạc nền (Cổ Tranh · Sáo Trúc · Chuông Chùa)</span>
@@ -704,6 +456,7 @@ export function audioSettingsMarkup() {
         </div>
         <input id="audio-sfx-range" type="range" min="0" max="100" step="5" value="${sfxPct}" />
       </label>
+      <label style="display:grid;gap:4px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>Âm thanh môi trường</span><b id="audio-ambient-val" style="color:#8cf5dc">${ambientPct}%</b></div><input id="audio-ambient-range" type="range" min="0" max="100" step="5" value="${ambientPct}" /><small style="color:#9eb8ca">${s.ambientLabel}</small></label>
       <div class="ui-row" style="gap:8px">
         <button id="audio-test-bgm" class="ui-btn-sm" style="flex:1">Nghe thử BGM vùng</button>
         <button id="audio-test-sfx" class="ui-btn-sm" style="flex:1">Nghe thử binh khí</button>
@@ -719,6 +472,7 @@ export function bindAudioSettings(bodyEl, weaponId, onSync) {
     sound.setEnabled(!sound.enabled);
     onSync?.();
   });
+  bodyEl.querySelector('#audio-bgm-style')?.addEventListener('change',e=>{sound.setBgmStyle(e.target.value);onSync?.();});
   bodyEl.querySelector('#audio-bgm-range')?.addEventListener('input', (e) => {
     const pct = Number(e.target.value) || 0;
     sound.setBgmVolume(pct / 100);
@@ -733,6 +487,7 @@ export function bindAudioSettings(bodyEl, weaponId, onSync) {
     if (lbl) lbl.textContent = `${pct}%`;
     onSync?.();
   });
+  bodyEl.querySelector('#audio-ambient-range')?.addEventListener('input',e=>{const pct=Number(e.target.value)||0;sound.setAmbientVolume(pct/100);const label=bodyEl.querySelector('#audio-ambient-val');if(label)label.textContent=pct+'%';onSync?.();});
   bodyEl.querySelector('#audio-test-bgm')?.addEventListener('click', () => {
     if (!sound.enabled) sound.setEnabled(true);
     sound.previewTheme();

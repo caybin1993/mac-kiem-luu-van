@@ -1,6 +1,7 @@
 // Reusable Seamless Tile + Modular Y-Sorted Props engine for large hunting maps.
 // First adopted by Vụ Trà Bình (`tea`), ready for any future hunting map.
 
+import {withMapSway,reducedMapMotion} from './mapMotion.js';
 const _imgCache = new Map();
 export function primeTiledBiomeImage(src,img){if(img)_imgCache.set(src,img);}
 const _patternCache = new WeakMap();
@@ -235,7 +236,7 @@ export function drawTiledBiomeGround(ctx, zone, time, camera, vw, vh) {
 }
 
 // Push Layer 2 tall modular props into the shared Y-sorted `drawList` alongside players, monsters & herbs
-export function pushTiledBiomeProps(ctx, zone, drawList, camera, vw, vh) {
+export function pushTiledBiomeProps(ctx, zone, drawList, camera, vw, vh,time=null) {
   const cfg = zone.tiledBiome;
   if (!cfg) return;
   const ver = cfg.ver || '20261227tb1';
@@ -243,6 +244,7 @@ export function pushTiledBiomeProps(ctx, zone, drawList, camera, vw, vh) {
   const vx1 = camera.x + vw + 180;
   const vy0 = camera.y - 220;
   const vy1 = camera.y + vh + 220;
+  let swayCount=0;
 
   for (const p of zone.props || []) {
     if (!p.propId || p.ground) continue;
@@ -254,9 +256,7 @@ export function pushTiledBiomeProps(ctx, zone, drawList, camera, vw, vh) {
     const footY = p.sortY ?? p.y;
     const drawX = Math.round(p.x - w / 2);
     const drawY = Math.round(footY - h + (p.footOffset || 0));
-    drawList.push({
-      y: footY,
-      fn: () => {
+    const draw=()=>{
         if (p.flipX) {
           ctx.save();
           ctx.translate(Math.round(p.x), drawY);
@@ -266,8 +266,9 @@ export function pushTiledBiomeProps(ctx, zone, drawList, camera, vw, vh) {
         } else {
           ctx.drawImage(img, drawX, drawY, w, h);
         }
-      }
-    });
+      };
+    const sway=time!==null&&!reducedMapMotion()&&swayCount<22&&/^(camellia_tree|pine_tree|tea_bush|tea_hedge|reeds)/.test(p.propId);if(sway)swayCount++;
+    drawList.push({y:footY,fn:()=>sway?withMapSway(ctx,p.x,footY,time,draw):draw()});
   }
 }
 

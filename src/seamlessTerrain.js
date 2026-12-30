@@ -2,6 +2,9 @@
 // Large features and their collision use the same geometry; all routes are reserved first.
 import {drawTerrainLandmark} from './frontierIllustration.js';
 import {MAP_REPAINTS} from './mapRepaint.js';
+import {landscapeMaterialRevision,landscapeMaterialSpec,materialPattern,drawMaterialProp} from './landscapeMaterials.js';
+import {mapSignatureRevision,signatureLandmarks} from './mapSignatureArt.js';
+import {isMovingMaterial} from './mapMotion.js';
 
 const palette=(base,light,dark,path,stone,accent,water)=>({base,light,dark,path,stone,accent,water,high:light,rim:accent});
 const THEMES={
@@ -31,6 +34,7 @@ export const LANDSCAPES=Object.freeze({
  dewGrove:['bloom','grove','Vườn linh lộ'],bambooHollow:['forest','bamboo','Trúc lâm u ảnh'],saltDunes:['sand','ridge','Cổ đạo cồn cát'],moonLake:['sea','water','Hồ nguyệt kính'],
  fungalVault:['ink','crystal','Tử tinh linh động'],bronzeCourt:['ruin','ruins','Thanh đồng bí điện'],cloudTerrace:['cloud','temple','Bạch vân thạch đài'],starSanctum:['star','crystal','Tinh lôi vực'],
  heavenIsle:['cloud','temple','Tiên đảo thiên khuyết'],emeraldSea:['sea','water','Bích hải tiều'],ancientSwords:['ruin','ruins','Cổ kiếm mộ'],astralPalace:['star','temple','Tinh tú thần điện'],nineHeavens:['star','ridge','Cửu tiêu lôi đài'],
+ dawnSealTerrace:['jade','temple','Đài ấn tịch dương'],glassTideBasin:['sea','crystal','Hải kính lưu ly'],emberBellMonastery:['fire','temple','Tịch chung hỏa lư'],voidInkArchive:['ink','ruins','Mặc không tàn các'],originPrismCourt:['star','crystal','Lưỡng nghi hỗn khư'],
  ma_mon_quan:['blood','ruins','Ma môn cổ quan'],huyet_sa_hoang:['blood','ridge','Huyết sa hoang nguyên'],u_minh_ma_uyen:['abyss','crystal','U minh vực'],
  van_moc_khe:['jade','grove','Vân mộc khe'],u_truc_tieu_canh:['swamp','bamboo','U trúc tiểu cảnh'],ngan_nguyet_do:['sea','water','Ngân nguyệt cổ độ'],huyen_tinh_dong:['cave','crystal','Huyền tinh động']
 });
@@ -69,6 +73,16 @@ const ellipse=(g,x,y,rx,ry,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,
 const stroke=(g,points,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();points.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();};
 const ring=(g,x,y,r,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(x,y,r,0,TAU);g.stroke();};
 function polygon(g,p,c){g.fillStyle=c;g.beginPath();p.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.closePath();g.fill();}
+function groundAccents(g,l,z,rand){
+ const t=l.t,theme=l.spec[0],plant=['forest','bloom','swamp','river','jade'].includes(theme),spark=['cave','ink','star','sea','abyss','fire','blood'].includes(theme),isRoad=p=>l.paths.some(line=>line.slice(1).some((q,j)=>segmentDistance(p,line[j],q)<85));
+ // Small clusters of fallen leaves, moss, stone chips, mineral glints or snow — floor-only.
+ for(const f of l.features){const n=f.r>100?22:7;for(let i=0;i<n;i++){const a=rand()*TAU,d=f.r*(1.02+rand()*.40),x=Math.round(f.x+Math.cos(a)*d),y=Math.round(f.y+Math.sin(a)*d);if(x<45||y<55||x>z.w-45||y>z.h-55||isRoad({x,y})||l.arena&&distance({x,y},l.arena)<l.arena.r+30||l.features.some(o=>o.visual==='pond'&&distance({x,y},o)<o.r))continue;
+  const p=4+rand()*8;g.globalAlpha=.55+rand()*.25;
+  if(plant){const color=theme==='bloom'&&i%3===0?t.accent:mix(t.base,t.light,.65);g.fillStyle=mix(t.base,t.dark,.55);g.fillRect(x-p,y+3,p*2,4);g.fillStyle=color;g.fillRect(x,y-p,p*.45,p);g.fillRect(x-p*.55,y-p*.5,p*.5,p*.5);g.fillRect(x+p*.45,y-p*.7,p*.5,p*.7);}
+  else if(spark){polygon(g,[{x:x-p,y},{x,y:y-p*.7},{x:x+p*.8,y:y+p*.2},{x,y:y+p*.5}],mix(t.stone,t.accent,i%5===0?.68:.22));g.fillStyle=t.light;g.fillRect(x,y-p*.5,Math.max(2,p*.28),2);}
+  else{g.fillStyle=mix(t.base,t.dark,.28);g.fillRect(x-p,y,p*1.7,p*.63);g.fillStyle=mix(t.stone,t.light,.38);g.fillRect(x-p*.6,y-p*.22,p*1.1,p*.45);}
+ }}g.globalAlpha=1;
+}
 function arenaArt(g,a,t,spec){if(!a)return;const {x,y,r}=a,n=spec[1]==='temple'?8:spec[1]==='water'?16:12,pt=(a,k)=>({x:x+Math.cos(a)*r*k,y:y+Math.sin(a)*r*k});
  const shape=(k,c,dy=0)=>polygon(g,Array.from({length:n},(_,i)=>({...pt(i*TAU/n,k),y:pt(i*TAU/n,k).y+dy})),c);
  shape(1.06,t.dark,13);shape(1,t.accent);shape(.97,t.stone);shape(.90,mix(t.path,t.stone,.43));
@@ -92,22 +106,31 @@ export function drawRealmArena(g,z,view=null){
 }
 export function buildLandscapeBackground(z,layout){
  const l=layout||landscapeLayout(z);if(!l)return null;const c=document.createElement('canvas'),scale=Math.min(1,2048/Math.max(z.w,z.h));c.width=Math.round(z.w*scale);c.height=Math.round(z.h*scale);const g=c.getContext('2d'),t=l.t,rand=rng(z.id+'-art');g.imageSmoothingEnabled=true;g.scale(scale,scale);g.fillStyle=t.base;g.fillRect(0,0,z.w,z.h);
+ const material=landscapeMaterialSpec(l.spec),rev=landscapeMaterialRevision(),ground=materialPattern(g,material.ground),road=materialPattern(g,material.road);c.landscapeMaterialRevision=rev;c.mapSignatureRevision=mapSignatureRevision(z);c.signaturePoints=c.mapSignatureRevision?signatureLandmarks(z,l):[];c.motionProps=[];c.motionFeatures=l.features;
+ const paintProp=(visual,x,y,r,variant)=>{if((rev&2)&&isMovingMaterial(visual)){c.motionProps.push({spec:l.spec,visual,x,y,r,variant});return true;}return drawMaterialProp(g,l.spec,visual,x,y,r,variant);};
+ if(ground){g.imageSmoothingEnabled=false;g.fillStyle=ground;g.fillRect(0,0,z.w,z.h);g.globalAlpha=.20;g.fillStyle=t.base;g.fillRect(0,0,z.w,z.h);g.globalAlpha=1;}
  // Coherent color fields, then crisp fine-grain grass/sand/stone texture. No repeating image tiles or chunky streaks.
- for(let i=0;i<360;i++){const x=rand()*z.w,y=rand()*z.h,r=70+rand()*230;g.globalAlpha=.10+rand()*.10;ellipse(g,x,y,r,r*(.42+rand()*.45),i%3?t.dark:t.light);}g.globalAlpha=1;
+ for(let i=0;i<360;i++){const x=rand()*z.w,y=rand()*z.h,r=70+rand()*230;g.globalAlpha=(ground?.025:.10)+rand()*(ground?.05:.10);ellipse(g,x,y,r,r*(.42+rand()*.45),i%3?t.dark:t.light);}g.globalAlpha=1;
  const pixel=Math.max(1,1/scale);for(let i=0;i<48000;i++){const x=rand()*z.w,y=rand()*z.h;g.fillStyle=mix(t.base,i%3?t.light:t.dark,.10+rand()*.22);g.fillRect(x,y,pixel*(1+rand()*1.2),pixel*(1+rand()*1.2));}
  // Ground lanes are continuous, with curb and weathered highlights; every portal is linked.
- for(const p of l.paths){stroke(g,p,t.dark,174);stroke(g,p,mix(t.path,t.dark,.28),158);stroke(g,p,t.path,142);stroke(g,p,mix(t.path,t.light,.16),108);}
+ for(const p of l.paths){if(road){g.globalAlpha=.42;stroke(g,p,t.dark,156);g.globalAlpha=1;stroke(g,p,mix(t.path,t.dark,.28),146);stroke(g,p,road,138);g.globalAlpha=.16;stroke(g,p,t.path,134);g.globalAlpha=1;}else{stroke(g,p,t.dark,174);stroke(g,p,mix(t.path,t.dark,.28),158);stroke(g,p,t.path,142);stroke(g,p,mix(t.path,t.light,.16),132);}}
+ // Weathered edges: irregular tiny fragments of the local floor texture soften lanes.
+ for(const line of l.paths)for(let j=1;j<line.length;j++){const a=line[j-1],b=line[j],len=distance(a,b),dx=(b.x-a.x)/Math.max(1,len),dy=(b.y-a.y)/Math.max(1,len);for(let d=12;d<len;d+=14+rand()*15){for(const sign of [-1,1]){const offset=(64+rand()*18)*sign,x=a.x+dx*d-dy*offset,y=a.y+dy*d+dx*offset;g.globalAlpha=.38+rand()*.32;g.fillStyle=ground||t.base;g.fillRect(x-6,y-5,8+rand()*13,6+rand()*10);}}}g.globalAlpha=1;
  for(let i=0;i<6500;i++){const x=rand()*z.w,y=rand()*z.h;if(!l.paths.some(p=>p.slice(1).some((q,j)=>segmentDistance({x,y},p[j],q)<56)))continue;g.fillStyle=mix(t.path,i%2?t.light:t.dark,.19);g.fillRect(x,y,4+rand()*9,3);}
  // Wetlands and lava are actual collision footprints. Shore edge is the same radius as collider.
  const ponds=l.features.filter(f=>f.visual==='pond');for(const f of ponds){const shore=Array.from({length:38},(_,i)=>{const a=i*TAU/38,rr=f.r+14+Math.sin(i*2.4)*9+Math.cos(i*.8)*8;return{x:f.x+Math.cos(a)*rr,y:f.y+Math.sin(a)*rr};});polygon(g,shore,t.dark);ellipse(g,f.x,f.y,f.r+6,f.r+6,t.stone);}
  for(const f of ponds)ellipse(g,f.x,f.y,f.r,f.r,t.water);
  for(const f of ponds){for(let j=0;j<160;j++){const a=rand()*TAU,d=Math.sqrt(rand())*f.r*.91,x=f.x+Math.cos(a)*d,y=f.y+Math.sin(a)*d;g.fillStyle=mix(t.water,j%3?t.light:t.dark,.21+rand()*.24);g.fillRect(x,y,7+rand()*22,3);}for(let j=0;j<32;j++){const a=j*TAU/32,x=f.x+Math.cos(a)*(f.r+8),y=f.y+Math.sin(a)*(f.r+8);if(ponds.some(q=>q!==f&&Math.hypot(x-q.x,y-q.y)<q.r+15))continue;g.fillStyle=mix(t.stone,t.light,.44);g.fillRect(x-3,y-3,7,4);}}
+ groundAccents(g,l,z,rand);
  arenaArt(g,l.arena,t,l.spec);
  for(const f of l.features.filter(f=>f.visual!=='pond').sort((a,b)=>a.y-b.y)){
+  if(c.signaturePoints.some(p=>p.x===f.x&&p.y===f.y))continue;
   if(f.visual==='outcrop'||f.visual==='grove'){
-   ellipse(g,f.x,f.y,f.r,f.r,mix(t.base,t.dark,.48));const n=f.visual==='grove'?12:8;
-   for(let i=0;i<n;i++){const a=i*TAU/n,rad=f.r*(.25+rand()*.35);drawTerrainLandmark(g,f.visual==='grove'?(l.spec[1]==='grove'?'flower':'pine'):l.spec[1]==='crystal'?'crystal':'mesa',f.x+Math.cos(a)*rad,f.y+Math.sin(a)*rad,f.r/60,t,rand);}
-  }else drawTerrainLandmark(g,f.visual,f.x,f.y,f.r/11,t,rand);
+   if(!(rev&2))ellipse(g,f.x,f.y,f.r,f.r,mix(t.base,t.dark,.48));const n=f.visual==='grove'?10:7;
+   // Organic groupings: two uneven clumps, mixed scale, a little open ground between them.
+   const angle=rand()*TAU,lean=.16+rand()*.15,cluster=Array.from({length:n},(_,i)=>{const side=i%3===0?-1:1,a=angle+rand()*TAU,rad=f.r*(.08+rand()*.33);return{x:f.x+Math.cos(angle)*f.r*lean*side+Math.cos(a)*rad,y:f.y+Math.sin(angle)*f.r*lean*side+Math.sin(a)*rad,r:f.r*(.25+rand()*.24)};}).sort((a,b)=>a.y-b.y);
+   for(const p of cluster){const visual=f.visual==='grove'?(l.spec[1]==='grove'?'flower':l.spec[1]==='bamboo'?'bamboo':'pine'):l.spec[1]==='crystal'?'crystal':'mesa';if(!paintProp(visual,p.x,p.y,p.r,rand()))drawTerrainLandmark(g,visual,p.x,p.y,f.r/60,t,rand);}
+  }else if(!paintProp(f.visual,f.x,f.y,f.r,rand()))drawTerrainLandmark(g,f.visual,f.x,f.y,f.r/11,t,rand);
  }
  return c;
 }

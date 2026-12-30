@@ -2,3 +2,17 @@
 
 .mobile-nav{display:none}@media(max-width:760px){.mobile-nav{display:flex;gap:5px;background:#263732;padding:5px 10px;border-bottom:1px solid #50665a;justify-content:space-between}.mobile-nav a{font-size:12px;padding:4px 7px}.top{position:relative}.workspace .center{order:0;height:560px}.workspace .left{order:1;height:405px}.workspace .right{order:2}.left>.search{max-height:34px;align-self:start}.asset-grid{grid-auto-rows:76px}.asset-card{min-height:72px}.asset-card img{height:48px}.map-key{gap:4px;max-width:calc(100% - 16px)}.lower-tabs{overflow-x:auto}.lower{height:126px}.right{min-height:0}.inspector{overflow:visible}.section-title h2{font-size:12px}}
 .loot-row{display:grid;grid-template-columns:minmax(100px,1fr) 77px 55px 55px 32px;gap:5px;align-items:end;margin-bottom:6px}.loot-row input,.loot-row select{min-width:0;font-size:12px;padding:5px}.loot-row .field{margin:0}.loot-row button{padding:6px}.loot-row .field span{font-size:10px}@media(max-width:400px){.loot-row{grid-template-columns:minmax(80px,1fr) 57px 42px 42px 27px;gap:3px}}
+
+#motion-preview{font-size:12px;padding:6px 9px}#motion-preview[aria-pressed='true']{border-color:#79c7b0;background:#29483f;color:#d1f2de}#motion-preview[aria-pressed='false']{color:var(--muted)}
+/* Compact ambience filter in the existing preview controls. */
+.view-controls #ecology-preview{width:auto;max-width:145px;min-height:28px;padding:4px 6px;font-size:12px;color:var(--jade);border-color:#52675f}
+#ecology-meta{color:var(--jade)}
+.view-controls #daylight-preview{width:auto;max-width:150px;min-height:28px;padding:4px 6px;font-size:12px;color:var(--gold);border-color:#776744}
+#daylight-status{color:var(--gold);font-weight:650;white-space:nowrap}
+
+.view-controls #weather-preview{width:auto;max-width:150px;min-height:28px;padding:4px 6px;font-size:12px;color:#a8d7df;border-color:#506f76}
+#weather-status{color:#a8d7df;font-weight:650;white-space:nowrap}
+
+.view-controls .ambient-volume{display:flex;align-items:center;gap:4px;color:#a8d7df;font-size:11px}.view-controls #ambient-volume{width:66px;min-height:24px;padding:0;accent-color:#61ad9e}#ambient-profile{font-size:11px;color:#a8d7df;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ambient-preview[aria-pressed="true"]{background:#23564d;color:#d6fff3;border-color:#70aa98}
+
+.view-controls #ambient-listener{width:auto;max-width:160px;min-height:28px;padding:4px 6px;color:#a8d7df;font-size:12px}#ambient-location{font-size:11px;color:#98e0d4;white-space:nowrap}.view-controls #ambient-markers{accent-color:#70aa98;margin:0}

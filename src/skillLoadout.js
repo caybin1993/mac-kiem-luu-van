@@ -3,6 +3,8 @@ import {SLOT_NAMES} from './equipmentSystem.js';
 import { WEAPONS, skillUnlocked, skillRequirement } from './data.js';
 import {progressionFor,studySkills,studySkill} from './skillProgression.js';
 import { ELEMENTS, GENERATES, PAIRS, rulesFor, weaponElement } from './elementSystem.js';
+import { evolvedSkill } from './inheritance.js';
+import { describeSkillDetail } from './skillDescriptions.js';
 export const SLOT_COUNT=10;
 export const slotKey=i=>i===9?'0':String(i+1);
 export const isActiveSkill=s=>!!s&&s.type!=='passive'&&!s.passive&&s.active!==false;
@@ -17,7 +19,7 @@ export function normalizeSkillLoadouts(p){
  }p.skillLoadouts=out;return out;
 }
 export function skillSlots(p,wid=p.weaponId){if(!p.skillLoadouts||!Array.isArray(p.skillLoadouts[wid]))normalizeSkillLoadouts(p);return p.skillLoadouts[wid]||p.skillLoadouts.sword;}
-export function skillAtSlot(p,i,wid=p.weaponId){if(!Number.isInteger(i)||i<0||i>=SLOT_COUNT)return null;if(progressionFor(p)&&arguments.length<3){const cfg=p.dualSkillConfig||normalizeDualSkillConfig(p),g=i<5?1:2,w=cfg.weapons[g===1?"slot1":"slot2"];return studySkill(p,w,cfg.skills[g===1?"group1":"group2"][i%5]);}const id=skillSlots(p,wid)[i];return studySkill(p,wid,id)||null;}
+export function skillAtSlot(p,i,wid=p.weaponId){if(!Number.isInteger(i)||i<0||i>=SLOT_COUNT)return null;if(progressionFor(p)&&arguments.length<3){const cfg=p.dualSkillConfig||normalizeDualSkillConfig(p),g=cfg.activeSlot===2?(i<5?2:1):(i<5?1:2),w=cfg.weapons[g===1?"slot1":"slot2"];return studySkill(p,w,cfg.skills[g===1?"group1":"group2"][i%5]);}const id=skillSlots(p,wid)[i];return studySkill(p,wid,id)||null;}
 export function assignSkill(p,wid,skillId,slot){
  if(!WEAPONS[wid]||!Number.isInteger(slot)||slot<0||slot>=SLOT_COUNT)return false;
  const sk=studySkill(p,wid,skillId);
@@ -268,16 +270,20 @@ export function dualLoadoutMarkup(p, icon, filterMode = 'all', weaponArt = null)
         </div>
       </div>
       <div class="dual-learned-grid">
-        ${learnedPool.map((item) => `
+        ${learnedPool.map((item) => {
+          const ev = evolvedSkill(p, item.sk, item.w.id);
+          const dInfo = describeSkillDetail(ev, item.w.id, p);
+          return `
           <button type="button" class="dual-learned-card ${item.groupNum === 2 ? 'is-g2' : 'is-g1'} ${item.unlocked ? '' : 'is-locked'}" data-dskill-g="${item.groupNum}" data-dskill-id="${item.sk.id}" ${item.unlocked ? 'draggable="true"' : 'disabled'}>
             <img src="${icon(item.sk, item.w.id)}" alt="" />
             <div>
               <b>${item.sk.name}</b>
-              <small>${item.unlocked ? `${item.sk.mp} MP · ${item.sk.cd}s · ${item.keyLabel}` : skillRequirement(item.sk,p,item.w.id)}</small>
+              <small>${item.unlocked ? `${dInfo.shortDmg} · ${dInfo.shortTarget} · ${item.keyLabel}` : skillRequirement(item.sk,p,item.w.id)}</small>
             </div>
-          </button>
-        `).join('')}
+          </button>`;
+        }).join('')}
       </div>
+      <div class="dual-skill-detail" id="dual-skill-detail">Chạm vào một chiêu thức ở trên để xem sát thương, mục tiêu và mô tả chi tiết.</div>
       <div class="dual-hall-status" role="status">Chọn chiêu đã học rồi chạm ô tương ứng (hoặc kéo thả).</div>
     </div>
   </section>`;
@@ -309,7 +315,13 @@ export function bindDualLoadout(root, p, { icon, weaponArt, save, onChange, onAl
       b.classList.toggle('is-selected', b.dataset.dskillId === id && Number(b.dataset.dskillG) === g);
     });
     const wid = g === 2 ? p.dualSkillConfig.weapons.slot2 : p.dualSkillConfig.weapons.slot1;
-    const nm = studySkill(p,wid,id)?.name || 'chiêu';
+    const rawSk = studySkill(p,wid,id);
+    const nm = rawSk?.name || 'chiêu';
+    const detEl = host.querySelector('#dual-skill-detail');
+    if (detEl && rawSk) {
+      const info = describeSkillDetail(evolvedSkill(p, rawSk, wid), wid, p);
+      detEl.innerHTML = `<b>${nm}</b> (${info.costLine})<div class="arsenal-skill-summary">${info.summary}</div><div class="arsenal-skill-specs"><div class="arsenal-skill-spec-row"><span>Sát thương:</span><b>${info.damageLine}</b></div><div class="arsenal-skill-spec-row"><span>Mục tiêu:</span><b>${info.targetLabel}</b></div><div class="arsenal-skill-spec-row"><span>Phạm vi:</span><b>${info.areaLabel}</b></div><div class="arsenal-skill-spec-row"><span>Hiệu ứng:</span><b>${info.effectLine}</b></div></div>`;
+    }
     setStatus(`Đang chọn ${nm} · Chạm vào ô ${g === 2 ? '6–0' : '1–5'} để gán.`);
   };
   const assign = (srcG, skId, dstG, slotIdx) => {

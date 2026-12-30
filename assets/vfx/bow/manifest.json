@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "basePath": "assets/vfx/bow/",
+  "sprites": {
+    "bow_crescent": "bow_crescent.png",
+    "bow_arrows": "bow_arrows.png",
+    "bow_dragon": "bow_dragon.png",
+    "bow_formation": "bow_formation.png"
+  }
+}

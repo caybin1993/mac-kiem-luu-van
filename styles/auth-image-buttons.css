@@ -73,68 +73,163 @@
   --jade-light: brightness(.94) saturate(1.02);
 }
 
+/* Xianxia 9-slice jade button frames (matches bag buttons) + polished dark-jade inputs */
+#phone-shell #title-screen :is(#login-card, #auth-card) button:not(.login-link-btn) {
+  position: relative;
+  box-sizing: border-box;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 7px 10px !important;
+  border-image-source: url('../assets/ui/btn-xianxia-jade.png?v=20261228btn1') !important;
+  border-image-slice: 24 28 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48) !important;
+  color: #fff2d0 !important;
+  font-family: inherit !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
+  transition: filter 0.14s ease, transform 0.1s ease;
+  cursor: pointer;
+  line-height: 1.1 !important;
+}
+#phone-shell #title-screen :is(#login-card, #auth-card) button::before,
+#phone-shell #title-screen :is(#login-card, #auth-card) button::after {
+  content: none !important;
+  display: none !important;
+}
+#phone-shell #title-screen :is(#login-card, #auth-card) button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+#phone-shell #title-screen :is(#login-card, #auth-card) button:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+
+#phone-shell #title-screen :is(#login-card, #auth-card) .auth-form input:not([type="checkbox"]) {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(196, 158, 90, 0.62) !important;
+  background: linear-gradient(180deg, rgba(8, 20, 24, 0.96) 0%, rgba(14, 30, 34, 0.94) 100%) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.58), 0 1px 0 rgba(255, 226, 156, 0.14) !important;
+  color: #fff6dc !important;
+  font-size: 13px !important;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#phone-shell #title-screen :is(#login-card, #auth-card) .auth-form input:not([type="checkbox"])::placeholder {
+  color: rgba(182, 206, 200, 0.48) !important;
+}
+#phone-shell #title-screen :is(#login-card, #auth-card) .auth-form input:not([type="checkbox"]):focus {
+  border-color: #ebc675 !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(235, 198, 117, 0.42), 0 0 10px rgba(84, 198, 162, 0.22) !important;
+}
+#phone-shell #title-screen :is(#login-card, #auth-card) .field-label {
+  color: #e6d1a2 !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+#phone-shell #title-screen #login-card .login-direct-form {
+  width: 100%;
+  margin: 6px 0 10px;
+  gap: 6px;
+}
+#phone-shell #title-screen #login-card .login-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+#phone-shell #title-screen #login-card .login-link-btn {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #f4d692 !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  text-decoration: underline;
+  padding: 2px 4px !important;
+  min-height: 25px !important;
+  cursor: pointer;
+}
+#phone-shell #title-screen #login-card .login-actions.mklv-only-auth {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 7px !important;
+  width: 100% !important;
+}
+#phone-shell #title-screen #login-card #btn-open-login {
+  width: 100% !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 10px !important;
+  font-size: 14.5px !important;
+  color: #fff8de !important;
+  filter: brightness(1.06);
+}
+#phone-shell #title-screen #login-card .login-sub-actions {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+#phone-shell #title-screen #login-card .login-sub-actions button {
+  grid-column: auto !important;
+  width: 100% !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 4px !important;
+  font-size: 12.5px !important;
+  white-space: nowrap !important;
+}
+#phone-shell #title-screen #login-card :is(#btn-local-resume, #btn-local-test, #btn-login-local) {
+  width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 8px !important;
+  font-size: 12.5px !important;
+  filter: brightness(0.92);
+}
+
 #phone-shell #title-screen #auth-card .auth-tabs {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 6px !important;
+  gap: 5px !important;
 }
 #phone-shell #title-screen #auth-card .auth-tabs button {
-  --jade-end: 18px;
-  padding: 4px 10px !important;
-  font-size: 12.5px !important;
-  min-height: 36px !important;
-  white-space: nowrap;
-}
-
-/* Stack the entry actions so the painted ends retain their proportions.
-   The surrounding card, logo and background remain unchanged. */
-#phone-shell #title-screen #login-card .login-actions.mklv-only-auth {
-  grid-template-columns: minmax(0, 1fr) !important;
-  gap: 4px !important;
-}
-#phone-shell #title-screen #login-card .login-actions button {
-  --jade-end: clamp(40px, 13vw, 60px);
-  grid-column: 1 / -1 !important;
-  width: 100% !important;
-  height: 44px !important;
-  min-height: 44px !important;
-  font-size: clamp(15px, 4vw, 19px) !important;
-}
-#phone-shell #title-screen #login-card .login-actions button::before {
-  border: 0 !important;
-  border-image: none !important;
-  background: url('../assets/ui/auth-jade-tablet.png') center / 100% 100% no-repeat !important;
-}
-#phone-shell #title-screen #login-card #btn-quick-guest {
-  padding-inline: 28px !important;
-  font-size: clamp(13px, 3.8vw, 16px) !important;
+  border-width: 6px 8px !important;
+  padding: 2px 4px !important;
+  font-size: 11.5px !important;
+  min-height: 34px !important;
   white-space: nowrap !important;
+  filter: brightness(0.84) saturate(0.85);
 }
-#phone-shell #title-screen #login-card :is(#btn-local-resume,#btn-local-test) {
-  padding-inline: 26px !important;
-  font-size: 14px !important;
+#phone-shell #title-screen #auth-card .auth-tabs button.active {
+  border-image-source: url('../assets/ui/btn-xianxia-gold.png?v=20261228btn1') !important;
+  border-image-slice: 26 28 fill !important;
+  color: #fff8dc !important;
+  filter: brightness(1);
 }
-#phone-shell #title-screen .auth-tabs button {
-  --jade-end: 23px;
-  font-size: 13px !important;
-  min-height: 38px !important;
-  padding-inline: 14px !important;
-  white-space: nowrap !important;
-}
-#phone-shell #title-screen :is(#btn-auth-back,#btn-auth-submit,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login) {
-  --jade-end: clamp(18px, 5vw, 26px);
+#phone-shell #title-screen #auth-card :is(#btn-auth-back, #btn-auth-submit) {
   flex: 1 1 0;
+  min-height: 38px !important;
+  padding: 0 8px !important;
   font-size: 13px !important;
-  padding-inline: 18px !important;
-  letter-spacing: 0 !important;
+}
+#phone-shell #title-screen #auth-card #btn-auth-submit {
+  color: #fff8de !important;
+  filter: brightness(1.06);
 }
 #phone-shell #title-screen :is(#btn-open-login,#btn-open-register,#btn-quick-guest,#btn-local-resume,#btn-local-test,#btn-continue-game,#btn-open-create,#btn-auth-local,#btn-auth-submit,#btn-auth-back,#btn-char-select-new,#btn-char-select-back,#btn-confirm-create,#btn-back-login,#studio-local-start,#auth-tab-login,#auth-tab-register):focus-visible {
   outline: 2px solid #f8d992;
   outline-offset: 2px;
-}
-@media(max-height: 660px) {
-  #phone-shell #title-screen #login-card .login-actions button {
-    height: 38px !important;
-    min-height: 38px !important;
-  }
 }

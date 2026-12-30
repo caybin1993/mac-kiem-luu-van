@@ -1,3 +1,4 @@
+import {WEATHER_ICON} from './mapWeather.js';
 import {RELEASE35} from './release35Data.js';
 import {activateRelease,hasReleaseCombat} from './releaseRuntime.js';
 import {getCombat} from './studioCombatModel.js';
@@ -237,6 +238,12 @@ function initOnboarding() {
   const authSubmit = $('#btn-auth-submit');
   const authMsg = $('#auth-status-msg');
   const authRememberChk = $('#auth-remember-chk');
+  const loginEmailEl = $('#login-email');
+  const loginPassEl = $('#login-password');
+  const loginMsg = $('#login-status-msg');
+  const loginLocal = $('#btn-login-local');
+  const loginRememberChk = $('#login-remember-chk');
+  const loginBtnDirect = $('#btn-open-login');
   const SAVED_ACC_KEY = 'mklv_saved_account_v1';
 
   // Hiệu ứng cánh hoa đào rơi trên màn hình đăng nhập
@@ -262,18 +269,26 @@ function initOnboarding() {
     if (saved?.email) {
       const emEl = $('#auth-email');
       if (emEl && !emEl.value) emEl.value = saved.email;
+      if (loginEmailEl && !loginEmailEl.value) loginEmailEl.value = saved.email;
       if (authRememberChk) authRememberChk.checked = true;
+      if (loginRememberChk) loginRememberChk.checked = true;
     }
   } catch {}
-  const persistRememberedAccount = (email) => {
+  const persistRememberedAccount = (email, rememberOn = authRememberChk?.checked) => {
     try {
-      if (authRememberChk?.checked && email) {
+      if (rememberOn && email) {
         localStorage.setItem(SAVED_ACC_KEY, JSON.stringify({ email }));
       } else {
         localStorage.removeItem(SAVED_ACC_KEY);
       }
     } catch {}
   };
+  loginRememberChk?.addEventListener('change', () => {
+    if (authRememberChk) authRememberChk.checked = loginRememberChk.checked;
+  });
+  authRememberChk?.addEventListener('change', () => {
+    if (loginRememberChk) loginRememberChk.checked = authRememberChk.checked;
+  });
   let authMode = 'login';
   const setAuthMode = (mode) => {
     authMode = mode;
@@ -290,12 +305,14 @@ function initOnboarding() {
     }
     if (authMsg) { authMsg.textContent = ''; authMsg.classList.add('hidden'); }
   };
-  const showAuthMsg = (txt, isErr = false) => {
-    if (!authMsg) return;
-    authMsg.textContent = txt;
-    authMsg.classList.toggle('is-err', isErr);
-    authMsg.classList.remove('hidden');
+  const showStatusOn = (el, txt, isErr = false) => {
+    if (!el) return;
+    el.textContent = txt;
+    el.classList.toggle('is-err', isErr);
+    el.classList.remove('hidden');
   };
+  const showAuthMsg = (txt, isErr = false) => showStatusOn(authMsg, txt, isErr);
+  const showLoginMsg = (txt, isErr = false) => showStatusOn(loginMsg, txt, isErr);
   const localResume=$('#btn-local-resume'),authLocal=$('#btn-auth-local');
   const renderCharSelect = (uid = _activeAccountUid) => {
     const grid = $('#char-slot-grid');
@@ -408,10 +425,10 @@ function initOnboarding() {
     _activeAccountUid = p.cloudOwnerUid || null;
     openCharSelect(_activeAccountUid);
   };
-  const offerOffline=async(msg)=>{
+  const offerOffline=async(msg, statusEl=authMsg, localBtn=authLocal)=>{
     const p=await getAuthenticatedLocalProfile();
-    authLocal?.classList.toggle('hidden',!p);
-    showAuthMsg(p?`${msg} Có bản lưu đúng tài khoản trên máy; bạn có thể chơi ngoại tuyến.`:msg,true);
+    localBtn?.classList.toggle('hidden',!p);
+    showStatusOn(statusEl,p?`${msg} Có bản lưu đúng tài khoản trên máy; bạn có thể chơi ngoại tuyến.`:msg,true);
   };
   if(localResume&&!isAdminTestMode()){
     localResume.onclick=resumeOffline;
@@ -424,6 +441,7 @@ function initOnboarding() {
     }).catch(()=>{});
   }
   if(authLocal)authLocal.onclick=resumeOffline;
+  if(loginLocal)loginLocal.onclick=resumeOffline;
   const localTest=$('#btn-local-test');
   if(localTest&&isAdminTestMode()){
     const testRoster = listCharacterSlots(null);
@@ -446,19 +464,98 @@ function initOnboarding() {
   const openAuthWithMode = (mode) => {
     _createMode='account';
     _activeAccountUid=null;
+    const typedEmail = (loginEmailEl?.value || '').trim();
+    if (typedEmail && $('#auth-email')) $('#auth-email').value = typedEmail;
     loginCard.classList.add('hidden');
     authCard?.classList.remove('hidden');
     titleScreen.classList.add('creating-mode');
     setAuthMode(mode);
     authLocal?.classList.add('hidden');
+    loginLocal?.classList.add('hidden');
   };
-  $('#btn-open-login')?.addEventListener('click', () => openAuthWithMode('login'));
+  const performFirebaseLogin = async (email, pass, rememberOn, statusEl, localBtn, submitBtn) => {
+    if (!email || !pass) return showStatusOn(statusEl, 'Vui lòng nhập đầy đủ Email/Tài khoản và Mật khẩu.', true);
+    if (pass.length < 6) return showStatusOn(statusEl, 'Mật khẩu cần tối thiểu 6 ký tự.', true);
+    if (submitBtn) submitBtn.disabled = true;
+    localBtn?.classList.add('hidden');
+    showStatusOn(statusEl, 'Đang kết nối máy chủ Tiên Giới...');
+    try {
+      const res = await loginAccount(email, pass);
+      if (!res.ok) return showStatusOn(statusEl, res.msg, true);
+      persistRememberedAccount(email, rememberOn);
+      try { sessionStorage.removeItem('mklv_is_admin'); } catch {}
+      showStatusOn(statusEl, 'Đã xác thực tài khoản. Đang kiểm tra quyền và tải nhân vật...');
+      const admStatus = await checkFirebaseAdminStatus(res.user?.uid);
+      if (admStatus.ok) {
+        try { sessionStorage.setItem('mklv_is_admin', '1'); } catch {}
+        const testProfile = loadProfile() || createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });
+        saveProfile(testProfile);
+        showStatusOn(statusEl, 'Xác thực Admin Firebase thành công! Đang mở bảng kiểm thử...');
+        setTimeout(() => {
+          authCard?.classList.add('hidden');
+          loginCard.classList.add('hidden');
+          titleScreen.classList.remove('creating-mode');
+          startGame(testProfile);
+        }, 350);
+        return;
+      }
+      if (email.trim().toLowerCase() === 'admin' || email.trim().toLowerCase() === 'admin@mklv.game') {
+        const hint = admStatus.reason === 'unavailable'?'Máy chủ không phản hồi kiểm tra quyền Admin. Hãy thử lại.':admStatus.reason === 'permission-denied'
+          ? `Firestore Rules đang chặn đọc admins/${res.user?.uid}. Hãy Publish tab Rules theo firestore.rules!`
+          : `Tài khoản admin đã đăng nhập nhưng chưa có document admins/${res.user?.uid} (enabled: true) trong Firestore.`;
+        return showStatusOn(statusEl, hint, true);
+      }
+      showStatusOn(statusEl, 'Đang tải nhân vật từ Cloud...');
+      const cloud = await loadCloudProfile();
+      if (cloud.ok && cloud.profile) {
+        showStatusOn(statusEl, 'Đang xác nhận phiên đăng nhập...');
+        const sid=await claimActiveSession();
+        if(!sid)return await offerOffline(getSessionClaimFailure(), statusEl, localBtn);
+        _activeAccountUid = res.user?.uid || cloud.profile.cloudOwnerUid || null;
+        showStatusOn(statusEl, cloud.msg || 'Đã đăng nhập & tải danh sách nhân vật!');
+        setTimeout(() => {
+          openCharSelect(_activeAccountUid);
+        }, 420);
+      } else {
+        if (!cloud.missing) return await offerOffline(cloud.msg || 'Không thể tải bản lưu.', statusEl, localBtn);
+        _activeAccountUid=res.user?.uid||null;
+        showStatusOn(statusEl, 'Tài khoản chưa có nhân vật — mời tạo mới!');
+        setTimeout(() => {
+          authCard?.classList.add('hidden');
+          loginCard.classList.add('hidden');
+          createCard.classList.remove('hidden');
+          titleScreen.classList.add('creating-mode');
+          $('.title-logo-wrap').classList.add('compact-logo');
+          createCard.scrollTop = 0;
+        }, 500);
+      }
+    } catch (err) {
+      await offerOffline(err?.message || 'Không thể kết nối máy chủ.', statusEl, localBtn);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  };
+  loginBtnDirect?.addEventListener('click', () => {
+    const email = (loginEmailEl?.value || '').trim();
+    const pass = loginPassEl?.value || '';
+    performFirebaseLogin(email, pass, loginRememberChk?.checked, loginMsg, loginLocal, loginBtnDirect);
+  });
+  [loginEmailEl, loginPassEl].forEach((inp) => {
+    inp?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        loginBtnDirect?.click();
+      }
+    });
+  });
+  $('#btn-login-changepw')?.addEventListener('click', () => openAuthWithMode('changepw'));
   $('#btn-open-register')?.addEventListener('click', () => openAuthWithMode('register'));
   $('#btn-open-auth')?.addEventListener('click', () => openAuthWithMode('register'));
   $('#btn-auth-back')?.addEventListener('click', () => {
     authCard?.classList.add('hidden');
     loginCard.classList.remove('hidden');
     titleScreen.classList.remove('creating-mode');
+    if (loginMsg) { loginMsg.textContent = ''; loginMsg.classList.add('hidden'); }
   });
   authTabLogin?.addEventListener('click', () => setAuthMode('login'));
   authTabReg?.addEventListener('click', () => setAuthMode('register'));
@@ -469,6 +566,10 @@ function initOnboarding() {
     const pass2 = $('#auth-password2')?.value || '';
     const newPass = $('#auth-new-password')?.value || '';
     const newPass2 = $('#auth-new-password2')?.value || '';
+    if (authMode === 'login') {
+      await performFirebaseLogin(email, pass, authRememberChk?.checked, authMsg, authLocal, authSubmit);
+      return;
+    }
     if (!email || !pass) return showAuthMsg('Vui lòng nhập đầy đủ Email/Tài khoản và Mật khẩu.', true);
     if (pass.length < 6) return showAuthMsg('Mật khẩu cần tối thiểu 6 ký tự.', true);
     if (authMode === 'register' && pass !== pass2) return showAuthMsg('Mật khẩu nhập lại không khớp.', true);
@@ -486,6 +587,7 @@ function initOnboarding() {
         const res = await changeAccountPassword(email, pass, newPass);
         if (!res.ok) return showAuthMsg(res.msg, true);
         persistRememberedAccount(email);
+        if (loginEmailEl) loginEmailEl.value = email;
         if ($('#auth-password')) $('#auth-password').value = '';
         if ($('#auth-new-password')) $('#auth-new-password').value = '';
         if ($('#auth-new-password2')) $('#auth-new-password2').value = '';
@@ -498,6 +600,7 @@ function initOnboarding() {
         if (!res.ok) return showAuthMsg(res.msg, true);
         _activeAccountUid=res.user?.uid||null;
         persistRememberedAccount(email);
+        if (loginEmailEl) loginEmailEl.value = email;
         showAuthMsg('Đăng ký thành công! Mời tạo nhân vật mới...');
         setTimeout(() => {
           authCard?.classList.add('hidden');
@@ -508,55 +611,6 @@ function initOnboarding() {
           if (nameInput && !nameInput.value.trim()) nameInput.value = 'Lăng Nhược Khê';
           createCard.scrollTop = 0;
         }, 550);
-      } else {
-        // Chỉ xác thực qua Firebase Auth — không lưu mật khẩu Admin trong mã nguồn
-        const res = await loginAccount(email, pass);
-        if (!res.ok) return showAuthMsg(res.msg, true);
-        persistRememberedAccount(email);
-        try { sessionStorage.removeItem('mklv_is_admin'); } catch {}
-        showAuthMsg('Đã xác thực tài khoản. Đang kiểm tra quyền và tải nhân vật...');
-        const admStatus = await checkFirebaseAdminStatus(res.user?.uid);
-        if (admStatus.ok) {
-          try { sessionStorage.setItem('mklv_is_admin', '1'); } catch {}
-          const testProfile = loadProfile() || createDefaultProfile({ name: 'Admin Test', weapon: 'sword' });
-          saveProfile(testProfile);
-          showAuthMsg('Xác thực Admin Firebase thành công! Đang mở bảng kiểm thử...');
-          setTimeout(() => {
-            authCard?.classList.add('hidden');
-            titleScreen.classList.remove('creating-mode');
-            startGame(testProfile);
-          }, 350);
-          return;
-        }
-        if (email.trim().toLowerCase() === 'admin' || email.trim().toLowerCase() === 'admin@mklv.game') {
-          const hint = admStatus.reason === 'unavailable'?'Máy chủ không phản hồi kiểm tra quyền Admin. Hãy thử lại.':admStatus.reason === 'permission-denied'
-            ? `Firestore Rules đang chặn đọc admins/${res.user?.uid}. Hãy Publish tab Rules theo firestore.rules!`
-            : `Tài khoản admin đã đăng nhập nhưng chưa có document admins/${res.user?.uid} (enabled: true) trong Firestore.`;
-          return showAuthMsg(hint, true);
-        }
-        showAuthMsg('Đang tải nhân vật từ Cloud...');
-        const cloud = await loadCloudProfile();
-        if (cloud.ok && cloud.profile) {
-          showAuthMsg('Đang xác nhận phiên đăng nhập...');
-          const sid=await claimActiveSession();
-          if(!sid)return await offerOffline(getSessionClaimFailure());
-          _activeAccountUid = res.user?.uid || cloud.profile.cloudOwnerUid || null;
-          showAuthMsg(cloud.msg || 'Đã đăng nhập & tải danh sách nhân vật!');
-          setTimeout(() => {
-            openCharSelect(_activeAccountUid);
-          }, 420);
-        } else {
-          if (!cloud.missing) return await offerOffline(cloud.msg || 'Không thể tải bản lưu.');
-          _activeAccountUid=res.user?.uid||null;
-          showAuthMsg('Tài khoản chưa có nhân vật — mời tạo mới!');
-          setTimeout(() => {
-            authCard?.classList.add('hidden');
-            createCard.classList.remove('hidden');
-            titleScreen.classList.add('creating-mode');
-            $('.title-logo-wrap').classList.add('compact-logo');
-            createCard.scrollTop = 0;
-          }, 500);
-        }
       }
     } catch (err) {
       await offerOffline(err?.message || 'Không thể kết nối máy chủ.');
@@ -828,11 +882,12 @@ function syncHud() {
   if (nbVal) nbVal.textContent = formatCompactNumber(p.nguyenBao || 0);
   if (nbPill) nbPill.title = `Nguyên Bảo: ${Number(p.nguyenBao || 0).toLocaleString('vi-VN')}`;
   const wNow = world.getCurrentWeather();
-  const isNight = world.isNight || wNow.night;
-  const wText = `${isNight ? 'Ban Đêm' : 'Ban Ngày'} · ${wNow.name}`;
+  const daylight=world.daylightState(),visualWeather=world.visualWeatherState();
+  const isNight=daylight.night>=.5;
+  const wText = `${daylight.label} · ${visualWeather.label} · Thiên tượng: ${wNow.name}`;
   const wIcon = $('#hud-weather-icon');
   if (wIcon) {
-    wIcon.textContent = weatherEmoji(wNow.name, isNight);
+    wIcon.textContent = visualWeather.kind==='clear'?weatherEmoji(visualWeather.label,isNight):(WEATHER_ICON[visualWeather.kind]||weatherEmoji(visualWeather.label,isNight));
     wIcon.title = wText;
     wIcon.setAttribute('aria-label', wText);
   }
@@ -843,7 +898,7 @@ function syncHud() {
     : world.zone.name;
   if(world.trial?.mode==='thunder') $('#hud-zone-badge').textContent='Lôi Đình · '+Math.ceil(world.trial.timer)+'s';
   if (world.trial?.mode === 'dungeon') $('#hud-zone-badge').textContent = 'Cổ Mộ Tàng Kiếm';
-  $('#hud-zone-badge').title=$('#hud-zone-badge').textContent;
+  const atmosphere=world.dungeonAtmosphereFrame?.();if(atmosphere&&world.trial){$('#hud-zone-badge').title=atmosphere.preset.label+' · '+atmosphere.stageLabel;}else $('#hud-zone-badge').title=$('#hud-zone-badge').textContent;
 
   const hudWImg = $('#hud-weapon-img');
   const dual = Array.isArray(p.dualWeapons) && p.dualWeapons.length === 2 ? p.dualWeapons : [p.weaponId, p.weaponId === 'blade' ? 'sword' : 'blade'];
@@ -1324,7 +1379,7 @@ function stSyncCooldowns() {
   bs.classList.toggle('hidden',!boss);
   if(boss){
     $('#boss-name').textContent=boss.name+' · Lv.'+boss.lv;
-    $('#boss-phase').textContent=boss.cast?(boss.thunderBoss||boss.tombArt?boss.cast.name||'ĐANG TỤ LỰC':'ĐANG TỤ LỰC'):boss.phase===2?'CUỒNG NỘ':'YÊU VƯƠNG';
+    const encounter=world.bossEncounterReport?.();$('#boss-phase').textContent=encounter?(encounter.cast||('P'+encounter.phase+' · '+(encounter.guard>0?'Giáp '+encounter.guard+'%':encounter.broken>0?'Phá giáp '+Math.ceil(encounter.broken)+'s':encounter.phaseLabel))):boss.cast?(boss.thunderBoss||boss.tombArt?boss.cast.name||'ĐANG TỤ LỰC':'ĐANG TỤ LỰC'):boss.phase===2?'CUỒNG NỘ':'YÊU VƯƠNG';$('#boss-phase').title=encounter?'Giai đoạn '+encounter.phase+'/3 · Giáp '+encounter.guard+'% · Quái phụ '+encounter.adds:'';
     $('#boss-hp-fill').style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%';
     $('#boss-hp-text').textContent=Math.ceil(boss.hp).toLocaleString('vi-VN')+' / '+boss.maxHp.toLocaleString('vi-VN');
     bs.classList.toggle('danger',!!boss.cast);
@@ -1334,7 +1389,8 @@ function stSyncCooldowns() {
   const dungeon=trial?.mode==='dungeon';
   $('#dungeon-status').classList.toggle('hidden',!dungeon);
   if(dungeon){
-    $('#dungeon-wave').textContent='CỔ MỘ · Đợt '+(trial.wave+1)+'/3';
+    const phase=world.dungeonAtmosphereFrame?.();const tag={arrival:'Vào trận',rest:'Tạm lắng',boss:'Boss',rage:'Cuồng nộ',failure:'Thất bại'}[phase?.stage];
+    $('#dungeon-wave').textContent='CỔ MỘ · '+(trial.wave+1)+'/3'+(tag?' · '+tag:'');
     $('#dungeon-timer').textContent=Math.ceil(trial.timer)+'s';
     $('#dungeon-progress-fill').style.width=Math.max(0,trial.timer/(trial.duration||150)*100)+'%';
   }

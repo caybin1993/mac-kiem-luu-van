@@ -17,8 +17,11 @@ export const GEMINI_SKILL_ICON_WEAPONS = new Set([
   'fist',
   'fan',
   'zither',
+  'banner',
   'claw'
 ]);
+
+const STUDY_DIRECT_SLOTS = new Set(['1', '8']);
 
 export function getSkillIconUrl(skill, weaponId = null) {
   if (!skill) return getUiIconUrl('sword');
@@ -51,6 +54,15 @@ export function getSkillIconUrl(skill, weaponId = null) {
   }
   if (wid && slotIdx >= 0 && GEMINI_SKILL_ICON_WEAPONS.has(wid)) {
     return `assets/skills/${wid}/${slotIdx + 1}.png`;
+  }
+  const studyMatch = typeof skill.id === 'string' && skill.id.match(/^([a-z]+)-study-(\d+)$/);
+  if (studyMatch && GEMINI_SKILL_ICON_WEAPONS.has(studyMatch[1])) {
+    const [, sw, sn] = studyMatch;
+    if (STUDY_DIRECT_SLOTS.has(sn)) {
+      return `assets/skills/${sw}/study-${sn}.png`;
+    }
+    const fallbackSlot = Math.max(1, Math.min(10, Number(skill.vfxSlot ?? 4) + 1));
+    return `assets/skills/${sw}/${fallbackSlot}.png`;
   }
   if (gameAssets?.ready && skill.pxIcon && gameAssets.icons?.[skill.pxIcon]) {
     return gameAssets.icons[skill.pxIcon];
