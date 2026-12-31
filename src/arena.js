@@ -3,9 +3,9 @@ import { WEAPONS, REALMS, GEAR_SLOTS, rollGear } from './data.js';
 import { computeStats, saveProfile } from './state.js';
 import { formatNumber } from './progressionFeedback.js';
 import { getWeaponArtUrl } from './itemArt.js';
-import { drawCharacterSprite } from './sprites.js';
 import { renderRealtimePvpPanel } from './arenaPvp.js';
 import {cityNpcIdentity,cityNpcImage} from './cityNpcArt.js';
+import {drawGuildNpcMotion} from './guildNpcMotion.js';
 
 export const VILLAGE_SIZE = 1800;
 export const ARENA_W = 960;
@@ -305,9 +305,10 @@ function drawBespokeNpc(ctx, id, x, y, bob, time) {
   ctx.restore();
 }
 
-export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '', zoneId = 'village') {
-  const regional=cityNpcIdentity(zoneId,npc.id);
-  const meta = regional?{...regional,role:'['+regional.role+']',title:regional.name}:VILLAGE_NPCS_META[npc.id] || { role: '', roleColor: '#ffe3a0', title: npc.name };
+export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '', zoneId = 'village', talkSince = null) {
+  const regional=cityNpcIdentity(zoneId,npc.id,npc.name);
+  const villageMeta=zoneId==='village'?VILLAGE_NPCS_META[npc.id]:null;
+  const meta = regional?{...regional,role:'['+regional.role+']',title:regional.name}:villageMeta || { role: '', roleColor: '#ffe3a0', title: npc.name };
   const x = Math.round(npc.x);
   const y = Math.round(npc.y);
   const bob = Math.sin(time * 2.6 + x * 0.03) * 1.8;
@@ -319,20 +320,22 @@ export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '
   ctx.ellipse(x, y + 18, 17, 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const cell = regional?cityNpcImage(zoneId,npc.id):getVillageNpcCell(npc.id);
+  const cell = regional?cityNpcImage(zoneId,npc.id,npc.name):villageMeta&&getVillageNpcCell(npc.id);
   if (cell) {
     const drawH = 62;
     const drawW = Math.round(((cell.naturalWidth||cell.width) / (cell.naturalHeight||cell.height)) * drawH);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(cell, Math.round(x - drawW / 2), Math.round(y + 18 - drawH + bob), drawW, drawH);
+    const left=Math.round(x-drawW/2),top=y+18-drawH;
+    if(regional?.motion){
+      drawGuildNpcMotion(ctx,cell,regional.motion,talkSince!==null,talkSince===null?time:time-talkSince,left,top,drawW,drawH);
+    }else ctx.drawImage(cell,left,Math.round(top+bob),drawW,drawH);
   } else {
-    if(regional)drawCharacterSprite(ctx,x,y,{hat:'topknot',robe:zoneId==='demonCity'||zoneId==='ma_mon_quan'?'crimson':'jade',weapon:'sword',showWeapon:false,dirMode:'down',facing:1,scale:1.8});
-    else drawBespokeNpc(ctx, npc.id, x, y, bob, time);
+    drawBespokeNpc(ctx, npc.id, x, y, bob, time);
   }
 
   // Compact two-line ornate nameplate
   const roleTxt = meta.role || '';
-  const nameTxt = regional?.name || overrideTitle || npc.title || meta.title || npc.name;
+  const nameTxt = regional?(regional.name||npc.name):(overrideTitle||npc.title||meta.title||npc.name);
   ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
   const rw = roleTxt ? ctx.measureText(roleTxt).width : 0;
   ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
@@ -340,7 +343,7 @@ export function drawVillageNpc(ctx, npc, time, badgeType = '', overrideTitle = '
   const boxW = Math.ceil(Math.max(rw, nw) + 16);
   const boxH = roleTxt ? 28 : 18;
   const bx = Math.round(x - boxW / 2);
-  const by = Math.round(y - 52 - (roleTxt ? 10 : 0));
+  const by = Math.round(y - 52 - (roleTxt ? 10 : 0) - (regional?.nameplateLift||0));
 
   ctx.fillStyle = 'rgba(10, 18, 26, 0.78)';
   ctx.strokeStyle = 'rgba(226, 190, 114, 0.72)';

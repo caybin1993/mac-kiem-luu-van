@@ -1,5 +1,6 @@
 import {questState,acceptStudioQuest,claimStudioQuest,itemLabel} from './studioContentRuntime.js';
 import {REALMS,ZONES} from './data.js';
+import {cityNpcIdentity} from './cityNpcArt.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const status={available:'Chưa nhận',active:'Đang làm',ready:'Chờ nhận thưởng',claimed:'Đã nhận thưởng'};
 const count=n=>Number(n||0).toLocaleString('vi-VN');
@@ -18,7 +19,9 @@ export function renderRegionPanel({world:w,bodyEl:b,titleEl:t,onRefreshHud,close
  const tracked=Object.values(qs).filter(q=>q.mapId!==w.zone.id&&['active','ready'].includes(questState(w,q.id).state));
  if(node){
   t.textContent=dlg.npcName;
-  b.innerHTML='<div class="ui-card"><p>'+esc(node.text)+'</p>'+node.choices.map((c,i)=>{const q=qs[c.questId],s=q?questState(w,q.id):null,blocked=c.action==='acceptQuest'&&(!q||s.state!=='available'||!canAccept(w,q))||c.action==='claimQuest'&&(!q||s.state!=='ready');return '<p><button class="ui-btn-sm" data-region-choice="'+i+'" '+(blocked?'disabled':'')+'>'+esc(c.label)+(s?' · '+status[s.state]:'')+'</button></p>';}).join('')+'<button class="ui-btn-sm" data-region-board>Danh sách nhiệm vụ</button></div>';
+  const art=cityNpcIdentity(w.zone.id,npc.id,npc.name);
+  const portrait=art?'<img src="'+esc(art.src)+'" alt="" width="64" height="76">':'';
+  b.innerHTML='<div class="ui-card"><div class="region-npc-intro">'+portrait+'<p>'+esc(node.text)+'</p></div>'+node.choices.map((c,i)=>{const q=qs[c.questId],s=q?questState(w,q.id):null,blocked=c.action==='acceptQuest'&&(!q||s.state!=='available'||!canAccept(w,q))||c.action==='claimQuest'&&(!q||s.state!=='ready');return '<p><button class="ui-btn-sm" data-region-choice="'+i+'" '+(blocked?'disabled':'')+'>'+esc(c.label)+(s?' · '+status[s.state]:'')+'</button></p>';}).join('')+'<button class="ui-btn-sm" data-region-board>Danh sách nhiệm vụ</button></div>';
   b.querySelectorAll('[data-region-choice]').forEach(el=>el.onclick=()=>{const c=node.choices[Number(el.dataset.regionChoice)];let ok=true;if(c.action==='acceptQuest')ok=acceptStudioQuest(w,c.questId);if(c.action==='claimQuest')ok=claimStudioQuest(w,c.questId);if(c.action==='openShop'){w.onOpenModal(npc.modal==='region'?'bag':npc.modal);return;}if(!ok){w.onAlert('Chưa đủ điều kiện hoặc túi đồ đầy.');return;}w._regionDialogueNode=c.next||dlg.startNodeId;onRefreshHud();render();});
   b.querySelector('[data-region-board]').onclick=()=>{w._regionDialogueId='';render();};return;
  }

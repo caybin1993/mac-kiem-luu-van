@@ -1,7 +1,10 @@
+import {drawFlowerFanVisual,drawFlowerFanProjectile,hasFlowerFanVisual,taperPreviousFanVisual} from './flowerFanVfx.js?v=20261230-fan-petals';
+import {drawSteelSkillArtwork,drawSteelProjectile} from './steelSkillVfx.js?v=20261230-steel-art';
+import {drawSchoolAftermath,drawSchoolProjectileTrace,hasSchoolAftermath} from './schoolAftermathVfx.js?v=20261230-vfx-clarity';
 /* Original effects for the 13 weapon schools. Rendering only: the existing combat rules remain authoritative. */
 import { drawGrandSkillVfx } from './grandSkillVfx.js';
-import { drawMythicVfx, drawMythicImpacts } from './mythicVfx.js';
-import { drawCelestialVfx } from './celestialVfx.js';
+import { drawMythicVfx, drawMythicImpacts } from './mythicVfx.js?v=20261230-clear-matte';
+import { drawCelestialVfx } from './celestialVfx.js?v=20261230-clear-matte';
 import { drawRealisticFlame, drawRealisticIceCrystal, drawRealisticFlameBurst, drawRealisticIceBurst, drawRealisticLightning, drawRealisticSwordQi, drawRealisticBloodSlash, drawRealisticWindVortex, drawRealisticSpiritBurst, drawRealisticInkSeal } from './elementalVfxArt.js';
 const TAU=Math.PI*2;
 const STYLE={
@@ -95,6 +98,7 @@ export function makeSkillVfx({weapon,skill,slot=0,sourceX,sourceY,x,y,angle=0,fa
     radius:skill.radius||110,width:skill.width||42,style,points,seed,facing,life:duration,maxLife:duration};
 }
 export function enqueueSkillVfx(world,fx){
+  if(fx.weapon==='fan'&&hasFlowerFanVisual(fx.skillId)&&!fx.suppressedByCustom)taperPreviousFanVisual(world);
   // At most ten simultaneous full effects. This preserves auto-hunt frame rate on low-end devices.
   const kinds=new Set(['advancedSkill','signatureSkill']);
   const active=world.effects.filter(e=>kinds.has(e.type));
@@ -119,7 +123,9 @@ export function skillVfxForCast(world,weapon,skill,slot,target,angle,aimed=null)
   const useSelf=skill.type==='heal'||(skill.type==='aoe'&&slot!==3&&!aimed);
   // A manually placed legacy slash strikes at the point shown by the reticle.
   const remoteSlash=aimed&&skill.type==='cone';
-  return makeSkillVfx({weapon:weapon.id,skill,slot,sourceX:remoteSlash?tx-Math.cos(angle)*Math.min(45,skill.radius*.45):sx,sourceY:remoteSlash?ty-Math.sin(angle)*Math.min(45,skill.radius*.45):sy,x:useSelf?sx:tx,y:useSelf?sy:ty,angle,facing:world.player.facing,seed:Math.floor(world.time*911)+slot*83+17});
+  const fx=makeSkillVfx({weapon:weapon.id,skill,slot,sourceX:remoteSlash?tx-Math.cos(angle)*Math.min(45,skill.radius*.45):sx,sourceY:remoteSlash?ty-Math.sin(angle)*Math.min(45,skill.radius*.45):sy,x:useSelf?sx:tx,y:useSelf?sy:ty,angle,facing:world.player.facing,seed:Math.floor(world.time*911)+slot*83+17});
+  if(world.profile?._studioSandbox&&skill.timeline?.length)fx.skipSchoolAccent=true;
+  return fx;
 }
 function sigil(g,fx,t){
   const {style:s,form,slot}=fx;
@@ -272,6 +278,15 @@ function guard(g,fx,t){
   sparkField(g,fx,x,y-16,rr,t,14);
 }
 export function drawSkillVfx(g,fx,layer='front'){
+  const split=!fx.skipSchoolAccent&&hasSchoolAftermath(fx.weapon);
+  if(split&&layer!=='behind')drawSchoolAftermath(g,fx,layer==='accent'?'front':layer);
+  if(layer==='accent'||fx.suppressedByCustom)return;
+  if(layer==='behind'){
+    if(!split)return;
+    layer='front';
+  }
+  if(drawSteelSkillArtwork(g,fx,layer))return;
+  if(drawFlowerFanVisual(g,fx,layer))return;
   if(!fx.style)return;const t=clamp(1-fx.life/fx.maxLife),f=fade(t);if(f<.01)return;
   g.save();g.lineCap='round';g.lineJoin='round';
   if(layer==='ground'){drawGrandSkillVfx(g,fx,t,'ground');if(fx.legend)legendGround(g,fx,t);else sigil(g,fx,t);drawCelestialVfx(g,fx,t,'ground');g.restore();return;}
@@ -300,7 +315,15 @@ export function drawSkillVfx(g,fx,layer='front'){
   drawCelestialVfx(g,fx,t,'front',spiritHandled);
   g.restore();
 }
+export function drawSkillBehindActors(fx){
+  return !fx.skipSchoolAccent&&hasSchoolAftermath(fx.weapon??fx.weaponId);
+}
+export function drawSkillProjectileTrace(g,pr){
+  drawSchoolProjectileTrace(g,pr,STYLE[pr.weaponId]);
+}
 export function drawStyledProjectile(g,pr){
+  if(drawSteelProjectile(g,pr))return;
+  if(pr.weaponId==='fan'&&pr.skillId==='fa1'){drawFlowerFanProjectile(g,pr);return;}
   const s=STYLE[pr.weaponId]||STYLE.sword,sz=pr.isSkill?28:19;
   g.save();g.translate(pr.x,pr.y);g.rotate(pr.angle||0);g.globalCompositeOperation='lighter';
   radial(g,0,0,pr.isSkill?25:15,s.color,.38);
@@ -308,6 +331,14 @@ export function drawStyledProjectile(g,pr){
   polygon(g,[[-sz*1.8,0],[-5,-sz*.15],[8,0],[-5,sz*.15]],gr,.8);
   symbol(g,s.symbol,2,0,sz,0,s,1);
   g.restore();
+}
+export function emitSteelProjectileImpact(world,pr,x,y,angle){
+  if(pr.weaponId!=='blade'||pr.skillId!=='b2'||!hasSteelSkillArtwork('blade','b2'))return false;
+  const fx=makeSkillVfx({weapon:'blade',skill:{id:'b2',type:'proj',radius:78},sourceX:x,sourceY:y,x,y,angle,seed:world.time});
+  fx.projectileImpact=true;
+  fx.life=fx.maxLife=.54;
+  enqueueSkillVfx(world,fx);
+  return true;
 }
 /* Late-game choreography: gather → manifestation → impact → falling embers.
    Symbols and colors are school-specific; no screen-filling white flash. */

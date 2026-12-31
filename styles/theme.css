@@ -989,6 +989,101 @@ html, body {
   flex-shrink: 0;
 }
 
+.starter-quest-guide {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #b19563;
+  background: linear-gradient(145deg, #183a36, #11262e);
+  color: #e6eee4;
+}
+.starter-quest-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  color: #ffe1a3;
+}
+.starter-quest-heading h3 { font-size: 15px; }
+.starter-quest-heading span { flex: none; font-variant-numeric: tabular-nums; }
+.starter-quest-guide p { line-height: 1.45; }
+.starter-quest-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.starter-quest-actions button { min-height: 40px; }
+.starter-quest-reward { color: #c8e4cb; }
+#m-starter-message { color: #ffd39a; }
+#m-starter-message:empty { display: none; }
+
+#phone-shell {
+  --loading-art: url("../assets/ui/loading/son-mon-van-hai.webp");
+  --loading-shade: linear-gradient(0deg, #081719ec, #091b2280 22%, transparent 48%);
+  --loading-art-position: center;
+}
+#phone-shell[data-display="landscape"] {
+  --loading-art: url("../assets/ui/loading/hai-kinh-nguyet-canh.webp");
+  --loading-shade: linear-gradient(90deg, #07171be8, #091b2266 41%, transparent 68%);
+  --loading-art-position: center 28%;
+}
+:is(#game-loading-overlay, #scene-art-loading) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  padding: 16px 14px max(24px, 6dvh, env(safe-area-inset-bottom, 0px));
+  background: var(--loading-shade), var(--loading-selected-art, none) var(--loading-selected-position, center) / cover no-repeat, #10232a;
+  color: #f2d7a1;
+}
+[data-loading-art="u-truc-tieu-canh"],
+[data-loading-art="lac-anh-gian"],
+[data-loading-art="thien-khuyet-tien-thanh"] { --loading-selected-position: 73% center; }
+[data-loading-art="han-nguyet-coc"] { --loading-selected-position: 75% center; }
+[data-loading-art="xich-viem-son"] { --loading-selected-position: 71% center; }
+[data-loading-art="hai-kinh-nguyet-canh"] { --loading-selected-position: 76% center; }
+#phone-shell[data-display="landscape"] [data-loading-art] { --loading-selected-position: center 40%; }
+#phone-shell[data-display="landscape"] [data-loading-art="hai-kinh-nguyet-canh"] { --loading-selected-position: center 28%; }
+#phone-shell[data-display="landscape"] [data-loading-art="han-nguyet-coc"] { --loading-selected-position: center 10%; }
+#phone-shell[data-display="landscape"] [data-loading-art="thien-khuyet-tien-thanh"] { --loading-selected-position: center top; }
+[data-loading-art="default"]:is(#game-loading-overlay, #scene-art-loading) {
+  background-image: var(--loading-shade), var(--loading-art);
+  background-position: center, var(--loading-art-position);
+}
+#phone-shell[data-display="landscape"] :is(#game-loading-overlay, #scene-art-loading) {
+  align-content: center;
+  justify-items: start;
+  padding: 14px 14px 14px max(18px, 6%, env(safe-area-inset-left, 0px));
+}
+#game-loading-overlay {
+  z-index: 1250;
+  transition: opacity .32s ease;
+}
+#game-loading-overlay.is-hidden { opacity: 0; pointer-events: none; }
+:is(.loading-bottom-panel, #scene-art-loading > div) {
+  width: min(100%, 380px);
+  padding: 13px 16px;
+  border: 1px solid #b89b61;
+  background: #101e22ed;
+  box-shadow: inset 0 0 0 3px #c1a46b2b, 0 5px 20px #0610157a;
+}
+#phone-shell[data-display="landscape"] :is(.loading-bottom-panel, #scene-art-loading > div) {
+  width: min(48%, 360px);
+}
+.loading-title-text { font: 700 clamp(19px, 5vw, 30px) Georgia, serif; margin-bottom: 9px; }
+.loading-meta-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #eef4e7; }
+.loading-pct { color: #f4d88f; font-variant-numeric: tabular-nums; }
+.loading-bar-track { height: 7px; margin: 8px 0; background: #07151a; border: 1px solid #6c6748; }
+.loading-bar-fill { width: 0; height: 100%; background: linear-gradient(90deg, #558e77, #d7bc78); }
+.loading-tip { color: #bad6c8; font-size: 11px; }
+#scene-art-loading {
+  z-index: 1200;
+  color: #c9e1db;
+}
+#scene-art-loading.hidden { display: none; }
+#scene-art-loading > div {
+  width: min(100%, 300px);
+}
+#scene-art-name { display: block; margin-top: 4px; color: #f2d7a1; font: 700 19px Georgia, serif; }
+#btn-retry-assets { margin-top: 10px; min-height: 40px; }
+
 /* Modal UI Helpers */
 .ui-card {
   background: rgba(14, 37, 55, 0.9);

@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // 4x2 Animated Sprite Sheet Loader for Thính Tùng Nguyên (`pine`)
 // 3 sheets:
 //   - pine_wolf_4x2.png   (Sương Lang / Bạch Lang Vương)
@@ -22,6 +23,7 @@ function chibiImage(key,index){
     chibiFrames.set(id,im);
   }
   const im=chibiFrames.get(id);
+  trackSceneImage(im);
   return im.complete&&im.naturalWidth>0?im:null;
 }
 export function preloadPineChibi(){
@@ -47,12 +49,13 @@ function ensureSheet(key) {
   if (!SHEETS[key]) return null;
   let st = state[key];
   if (!st) {
-    st = { img: null, ready: false, loading: false, frames: new Map() };
+    st = { img: null, pending: null, ready: false, loading: false, frames: new Map() };
     state[key] = st;
   }
   if (!st.ready && !st.loading && typeof Image === 'function') {
     st.loading = true;
     const img = new Image();
+    st.pending=img;
     img.onload = () => {
       st.img = img;
       st.ready = true;
@@ -64,6 +67,7 @@ function ensureSheet(key) {
     };
     img.src = SHEETS[key];
   }
+  if(!st.ready)trackSceneImage(st.pending);
   return st.ready ? st : null;
 }
 

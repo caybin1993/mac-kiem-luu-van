@@ -1,6 +1,6 @@
 /* Landscape phone layout: preserve the existing jade/bronze frames and every control. */
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] {
-  width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;
+  width:var(--phone-visible-width,100vw)!important;height:var(--phone-visible-height,100dvh)!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;
   aspect-ratio:auto!important;top:auto!important;transform:none!important;position:relative!important;margin:0!important;border:0!important;border-radius:0!important;
 }
 #phone-shell[data-mobile-landscape="true"] #game-screen {
@@ -35,8 +35,8 @@
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen :is(.quest-banner-row,.travel-status-pill,.arena-hud,.boss-status,.dungeon-status,.center-alert){width:var(--ls-center)!important;max-width:500px!important;margin:0 auto!important;}
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .quest-banner-row{display:flex!important;flex-wrap:wrap;justify-content:center;gap:2px!important;min-height:0!important;}
 #phone-shell[data-mobile-landscape="true"] #game-screen .quest-wrap{flex:1 1 130px;min-width:0!important;}
-#phone-shell[data-mobile-landscape="true"] #game-screen .hud-action-group{flex:0 0 auto;max-width:100%;gap:2px!important;justify-content:center;}
-#phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .quest-banner-row button{min-height:23px!important;height:23px!important;padding:1px 4px!important;font-size:10px!important;line-height:14px!important;pointer-events:auto;}
+#phone-shell[data-mobile-landscape="true"] #game-screen .hud-action-group{flex:0 0 auto;max-width:100%;gap:4px!important;justify-content:center;}
+#phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen .quest-banner-row button{min-height:36px!important;height:36px!important;padding:1px 5px!important;font-size:10px!important;line-height:14px!important;pointer-events:auto;}
 #phone-shell[data-mobile-landscape="true"] #game-screen .quest-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen #hud-bottom{bottom:var(--ls-b)!important;top:auto!important;display:flex!important;flex-direction:column!important;align-items:center!important;}
 #phone-shell[data-mobile-landscape="true"][data-display="landscape"] #game-screen #hud-bottom .bottom-action-strip{position:absolute!important;bottom:0;left:0;right:0;height:0!important;min-height:0!important;display:block!important;pointer-events:none;}

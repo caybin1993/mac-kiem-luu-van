@@ -1,6 +1,6 @@
 /* Original illustrated spirit atlas with procedural fallback, at world scale. */
 import { drawMythicSprite, drawMacTienSkill } from './mythicSprites.js';
-import {castFacing,celestialPlan,drawCelestialCreature,isCelestialCreature} from './celestialVfx.js';
+import {castFacing,celestialPlan,drawCelestialCreature,isCelestialCreature} from './celestialVfx.js?v=20261230-clear-matte';
 const PI=Math.PI, TAU=PI*2;
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,t)=>a+(b-a)*t;

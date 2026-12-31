@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // Original pixel-art material library. Terrain images are cached independently of gameplay.
 export const MATERIAL_ASSETS={ground:'assets/terrain/realm-ground-atlas.png',prop:'assets/props/realm-prop-atlas.png'};
 export const MATERIAL_NAMES=['meadow','bamboo','petals','marsh','cave','obsidian','sand','frost','lava','jade','ruins','cloud','astral','sea','blood','abyss'];
@@ -7,7 +8,7 @@ const images={}, started=new Set(), patterns=new Map();
 const ready=i=>i?.complete&&i.naturalWidth>0&&i.naturalHeight>0;
 export function primeLandscapeMaterials(ground,prop){if(ground)images.ground=ground;if(prop)images.prop=prop;patterns.clear();}
 function request(){if(typeof Image==='undefined')return;for(const [k,url] of Object.entries(MATERIAL_ASSETS)){if(images[k]||started.has(k))continue;started.add(k);const img=new Image();img.src=(typeof location!=='undefined'&&location.pathname?.includes('/studio/')?'../':'')+url+'?v=1';images[k]=img;}}
-export function landscapeMaterialRevision(){request();return (ready(images.ground)?1:0)+(ready(images.prop)?2:0);}
+export function landscapeMaterialRevision(){request();Object.values(images).forEach(trackSceneImage);return (ready(images.ground)?1:0)+(ready(images.prop)?2:0);}
 export function landscapeMaterialSpec(spec){const [theme,motif]=spec;return {ground:motif==='bamboo'?1:THEME_CELLS[theme]??0,road:['temple','ruins','crystal','ravine'].includes(motif)?(theme==='jade'?11:theme==='cloud'?9:theme==='star'?11:theme==='sea'?9:theme==='ink'||theme==='abyss'?12:theme==='fire'?10:theme==='ruin'?9:10):theme==='frost'?7:theme==='fire'?8:6,prop:motif==='bamboo'?1:ART_PROP[theme]??0};}
 function cellRect(img,index){const w=img.naturalWidth/4,h=img.naturalHeight/4;return [index%4*w,Math.floor(index/4)*h,w,h];}
 function materialCanvas(index){if(!ready(images.ground)||typeof document==='undefined')return null;if(patterns.has(index))return patterns.get(index);const c=document.createElement('canvas');c.width=c.height=384;const g=c.getContext('2d'),r=cellRect(images.ground,index);g.imageSmoothingEnabled=false;

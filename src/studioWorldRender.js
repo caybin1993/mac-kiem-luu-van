@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // Shared renderer: the editor and actual sandbox GameWorld draw identical placements.
 import {withMapSway,signatureMotionKind,reducedMapMotion,drawDecorationGlint} from './mapMotion.js';
 import {drawGuildHQBackground} from './guildHeadquartersArt.js';
@@ -5,7 +6,7 @@ const cache=new Map(),tinted=new Map();
 export function studioImage(id){
  if(!id||typeof Image==='undefined')return null;
  if(!cache.has(id)){const i=new Image();i.src=new URL('../'+id,import.meta.url).href;cache.set(id,i);}
- const i=cache.get(id);return i.complete&&i.naturalWidth>0?i:null;
+ const i=cache.get(id);trackSceneImage(i);return i.complete&&i.naturalWidth>0?i:null;
 }
 export async function loadStudioImage(id){
  if(!id)return null;if(cache.has(id)){const v=cache.get(id);if(v.complete&&v.naturalWidth)return v;}

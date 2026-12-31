@@ -1,9 +1,11 @@
 import {studyVfxSlot} from './skillProgression.js';
-import { makeSkillVfx, enqueueSkillVfx } from './skillVfx.js';
+import { makeSkillVfx, enqueueSkillVfx } from './skillVfx.js?v=20261230-clear-matte';
+import {hasSteelSkillArtwork} from './steelSkillVfx.js?v=20261230-steel-art';
 import { createFistSkillVfx, createBowSkillVfx, createBrushSkillVfx, isCustomBrushSkill } from './weaponVfx.js';
 import { shouldSpawnWideSkillVfx, createWideSkillVfx } from './wideSkillVfx.js';
 import { emitEditedVfx } from './studioVfxRuntime.js';
 import { editedCastGeometry } from './studioVfxModel.js';
+import {hasFlowerFanVisual} from './flowerFanVfx.js?v=20261230-fan-petals';
 const TAU=Math.PI*2;
 
 // New techniques are original gameplay patterns. Damage uses the existing combat pipeline.
@@ -63,7 +65,7 @@ export function castAdvanced(world, st, skill, target, angle, aimed=null) {
     if(st.weapon.id==='fist'){world.effects.push(createFistSkillVfx(world,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r}));}
     else if(st.weapon.id==='bow'){world.effects.push(createBowSkillVfx(world,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r,points,bowFlight:world.weaponFlight}));}
     else if(useCustomBrush){world.effects.push(createBrushSkillVfx(world,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r,points}));}
-    else if(shouldSpawnWideSkillVfx(st.weapon.id,skill,slot)){world.effects.push(createWideSkillVfx(world,st.weapon.id,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r,points}));}
+    else if(!(st.weapon.id==='fan'&&hasFlowerFanVisual(skill.id))&&!hasSteelSkillArtwork(st.weapon.id,skill.id)&&shouldSpawnWideSkillVfx(st.weapon.id,skill,slot)){world.effects.push(createWideSkillVfx(world,st.weapon.id,skill,{x:tx,y:ty,sx:cx,sy:cy,angle,radius:r,points}));}
     const advFx=makeSkillVfx({weapon:st.weapon.id,skill,slot,sourceX:cx,sourceY:cy,x:tx,y:ty,angle,facing:p.facing,points,seed:Math.floor(world.time*911)+53,advanced:true});
     if((st.weapon.id==='fist'||st.weapon.id==='bow'||useCustomBrush)&&advFx)advFx.suppressedByCustom=true;
     enqueueSkillVfx(world,advFx);

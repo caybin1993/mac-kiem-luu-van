@@ -15,6 +15,14 @@ function pixels(b){const w=b.readUInt32BE(16),h=b.readUInt32BE(20);assert.equal(
 let uniqueFrames=0,sheetBytes=0;
 for(const [id,def] of Object.entries(CELESTIAL_ANIMATIONS)){
  const b=fs.readFileSync(new URL('../assets/vfx/celestial-v5/'+def.file,import.meta.url));sheetBytes+=b.length;const {w,h,out}=pixels(b),n=CELESTIAL_FRAME_SIZE;assert.equal(w,n*4);assert.equal(h,n);
+ for(let frame=0;frame<4;frame++){
+  // Sample inside the padding. Checking only the first pixel misses a matte on the entire frame.
+  for(const originX of [6,n-14])for(const originY of [6,n-14]){
+   for(let y=originY;y<originY+8;y++)for(let x=originX;x<originX+8;x++){
+    assert.equal(out[(y*w+frame*n+x)*4+3],0,id+' frame '+frame+' leaked matte into a corner');
+   }
+  }
+ }
  const hashes=new Set();for(let f=0;f<4;f++){const cell=Buffer.alloc(n*n*4);let alpha=0,transparent=0;for(let y=0;y<n;y++){out.copy(cell,y*n*4,(y*w+f*n)*4,(y*w+(f+1)*n)*4);}for(let k=3;k<cell.length;k+=4){if(cell[k]>100)alpha++;if(cell[k]===0)transparent++;if(cell[k]===0){cell[k-1]=0;cell[k-2]=0;cell[k-3]=0;}}assert(alpha>1000,id);assert(transparent>500,id);assert.equal(cell[3],0);assert.equal(cell.at(-1),0);hashes.add(createHash('sha256').update(cell).digest('hex'));}assert.equal(hashes.size,4,id);uniqueFrames+=hashes.size;
  assert.equal(celestialFrame(id,{q:0,age:0}),0);assert(celestialFrame(id,{q:.95,age:.28})>0);
 }

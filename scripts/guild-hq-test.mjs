@@ -10,6 +10,30 @@ const ns=f=>cache.get(path.resolve('src/'+f+'.js')).namespace,S=ns('state'),E=ns
 const H=ns('guildHeadquarters'),M=ns('studioWorldModel'),D=ns('data'),A=ns('guildHeadquartersArt'),N=ns('navigation');
 const originalCount=Object.keys(D.ZONES).length,m=H.buildGuildHQMap('Tong Dan');const assets=new Set(m.decorations.map(d=>d.asset).filter(f=>fs.existsSync(f)));const project={schemaVersion:1,maps:{[m.id]:m}};const v=M.validateProject(project,assets);assert.equal(v.errors.length,0,v.errors.join('; '));assert(!v.warnings.some(x=>/NPC/.test(x)));assert.equal(m.npcs.length,6);assert.equal(m.spawnRules.length,0);M.applyProject(project);assert.equal(Object.keys(D.ZONES).length,originalCount+1);
 const p=S.createDefaultProfile({name:'Lab'});p.realmIdx=5;p.zoneId=m.id;Object.defineProperty(p,'_studioSandbox',{value:true});let modal=null;const w=new entry.namespace.GameWorld({canvas:canvas(),miniCanvas:canvas(),profile:p,onHudSync(){},onLootLog(){},onOpenModal:id=>modal=id,onAlert(){}});assert.equal(w.zone.id,m.id);assert(w.zone.safe);assert.equal(w.enemies.length,0);const field=w.terrainField('walk'),nav=new N.Navigator(w.zone,w.obstacles,'walk',field);assert(field.free(w.player,15));
+const {cityNpcIdentity}=ns('cityNpcArt');
+const npcSprites=new Set(w.zone.npcs.map(n=>cityNpcIdentity(w.zone.id,n.id,n.name)?.src));
+assert.equal(npcSprites.size,6);
+for(const src of npcSprites){
+ assert.match(src,/^\/assets\/npcs-guild\//);
+ const png=fs.readFileSync(src.slice(1));
+ assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20),png[25]],[80,96,6]);
+}
+const drawnNpcSprites=new Set();
+const drawnBuildings=new Set();
+ctx.drawImage=img=>{
+ if(npcSprites.has(img?.src))drawnNpcSprites.add(img.src);
+ if(img?.src?.startsWith('/assets/guild-hq/buildings/'))drawnBuildings.add(img.src);
+};
+w.render();
+assert.deepEqual(drawnNpcSprites,npcSprites,'cả sáu NPC phải được vẽ bằng ảnh riêng trên bản đồ');
+const buildings=H.HQ_FACILITIES.filter(f=>f.building);
+assert.equal(buildings.length,4);
+for(const {id,building:b} of buildings){
+ const src='/assets/guild-hq/buildings/'+id+'.png';
+ assert.ok(drawnBuildings.has(src),src);
+ const png=fs.readFileSync(src.slice(1));
+ assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20),png[25]],[b.w+14,Math.round(b.h*1.37),6]);
+}
 const points=[w.player,...w.zone.npcs.map(n=>({x:n.x,y:n.y+24}))];let routes=0;for(const a of points)for(const b of points)if(a!==b){assert(field.free(b,15),JSON.stringify(b));const route=nav.plan(a,b);assert(route.length,'route '+JSON.stringify([a,b]));let pos=a;for(const pt of route){assert(field.clear(pos,pt,15));pos=pt;}routes++;}
 for(const f of H.HQ_FACILITIES){const npc=w.zone.npcs.find(n=>n.id==='guild_'+f.id);Object.assign(w.player,{x:npc.x,y:npc.y+24});assert(H.hqNearby(w,f.id));assert.equal(H.hqFacilityByModal(npc.modal).id,f.id);}
 assert(!H.hqNearby(w,'hall'));w.guildHQVisual={ward:2,plots:[{ready:date},null,null,null],now:date};w.render();assert.equal(A.guildHQFloor().width,720);assert.equal(A.guildHQFloor().height,840);assert(![...storage.keys()].some(k=>/save/i.test(k)));

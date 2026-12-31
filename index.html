@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#071826" />
   <title>Mặc Kiếm Lưu Vân · Tiên Hiệp Màn Dọc</title>
-  <link rel="stylesheet" href="styles/theme.css?v=20261229bossbar1" />
+  <link rel="stylesheet" href="styles/theme.css?v=20261230-starter-quest" />
+  <script type="module" src="src/loadingArtwork.js?v=20261230-zone-loading-art"></script>
   <link rel="stylesheet" href="styles/hud-classic.css" />
   <link rel="stylesheet" href="styles/hud-ornate.css?v=20261226l" />
   <link rel="stylesheet" href="styles/arsenal-library.css?v=20261229skilldesc1" />
@@ -19,22 +20,22 @@
   <link rel="stylesheet" href="styles/hud-bottom-polish.css?v=20261227bottom2" />
   <link rel="stylesheet" href="styles/game-scrollbars.css?v=20261227scroll1" />
   <link rel="stylesheet" href="styles/ling-gen.css" />
-  <link rel="stylesheet" href="styles/mobile-landscape.css?v=20261230chat" />
-  <link rel="stylesheet" href="styles/wardrobe-compact.css?v=20261228compact2" />
+  <link rel="stylesheet" href="styles/mobile-landscape.css?v=20261230-mobile-panels" />
+  <link rel="stylesheet" href="styles/wardrobe-compact.css?v=20261230-mobile-panels" />
   <link rel="stylesheet" href="styles/gear-elements.css?v=20261229elem1" />
-  <link rel="stylesheet" href="styles/field-hud-compact.css?v=20261230chat" />
+  <link rel="stylesheet" href="styles/field-hud-compact.css?v=20261230-mobile-panels" />
   <link rel="stylesheet" href="styles/landscape-hud-compact.css?v=20261228wide3" />
   <link rel="stylesheet" href="styles/pet-art.css?v=20261228pets4" />
 <link rel="stylesheet" href="styles/bloodline.css?v=20261229" />
   <link rel="stylesheet" href="styles/combat-feedback.css?v=20261228feedback2" />
   <link rel="stylesheet" href="styles/gear-prompt.css?v=20261228gearcard2" />
-  <link rel="stylesheet" href="styles/onboarding-landscape.css?v=20261229loginform2" />
+  <link rel="stylesheet" href="styles/onboarding-landscape.css?v=20261230-loading-art" />
   <link rel="stylesheet" href="styles/hud-tablets.css?v=20261229tablet1" />
   <link rel="stylesheet" href="styles/event-board.css?v=20261229tomb1" />
-  <link rel="stylesheet" href="styles/bao-cac.css?v=20261229bao2" />
+  <link rel="stylesheet" href="styles/bao-cac.css?v=20261230-mobile-panels" />
   <link rel="stylesheet" href="styles/feature-icons.css?v=20261230icons1" />
-  <link rel="stylesheet" href="styles/city-npcs.css?v=20261230npc1" />
-  <link rel="stylesheet" href="styles/modal-action-polish.css?v=20261230ui1" />
+  <link rel="stylesheet" href="styles/city-npcs.css?v=20261230-traveling-guide" />
+  <link rel="stylesheet" href="styles/modal-action-polish.css?v=20261230workshop" />
   <link rel="stylesheet" href="styles/hud-chat.css?v=20261230panels" />
   <link rel="stylesheet" href="styles/game-panels.css?v=20261230panels" />
 </head>
@@ -44,12 +45,6 @@
   <div id="phone-shell">
     <!-- Full-screen Asset Loading Overlay -->
     <div id="game-loading-overlay" class="game-loading-overlay" role="status" aria-live="polite" aria-label="Đang tải tài nguyên game">
-      <div class="loading-bg-layer"></div>
-      <div class="loading-vignette"></div>
-      <div class="loading-top-mark">
-        <span class="loading-seal">墨</span>
-        <span class="loading-realm-tag">THỦY MẶC TIÊN ĐỒ · MẶC KIẾM LƯU VÂN</span>
-      </div>
       <div class="loading-bottom-panel">
         <div class="loading-title-text">Mặc Kiếm Lưu Vân</div>
         <div class="loading-meta-row">
@@ -60,11 +55,15 @@
           <div id="loading-fill" class="loading-bar-fill"></div>
         </div>
         <div class="loading-tip">Mẹo: Chọn khu vực khác giới trong Bản Đồ sẽ tự đi qua thành dừng chân trước.</div>
+        <button type="button" id="btn-retry-assets" class="btn-primary-cinnabar hidden">Thử tải lại</button>
       </div>
+    </div>
+    <div id="scene-art-loading" class="hidden" role="status" aria-live="polite">
+      <div><span>Đang tải hình ảnh</span><strong id="scene-art-name"></strong></div>
     </div>
 
     <!-- Title & Character Creation Overlay -->
-    <section id="title-screen" class="overlay-screen active">
+    <section id="title-screen" class="overlay-screen active" inert>
       <div class="title-art-backdrop"></div>
       <div class="title-vignette"></div>
       <div id="peach-petal-layer" class="peach-petal-layer" aria-hidden="true"></div>
@@ -170,7 +169,7 @@
           <div>
             <div class="parchment-name-bar">
               <input id="input-dao-name" type="text" maxlength="14" value="Lăng Nhược Khê" placeholder="Tên nhân vật" />
-              <button id="btn-reroll-name" type="button" class="btn-mini-jade" title="Đổi tên ngẫu nhiên">🎲</button>
+              <button id="btn-reroll-name" type="button" class="btn-mini-jade" title="Đổi tên ngẫu nhiên" aria-label="Đổi tên ngẫu nhiên"><img class="px-icon xs" data-ui-icon="dice" alt="" /></button>
             </div>
             <div class="parchment-gender-row" id="gender-group">
               <button type="button" class="seg-btn" data-gender="male">Nam</button>
@@ -269,8 +268,9 @@
           <div class="quest-wrap">
             <button id="btn-quest-collapse" type="button" class="quest-collapse-btn" title="Thu gọn / mở rộng nhiệm vụ" aria-label="Thu gọn nhiệm vụ" aria-expanded="true">▾</button>
             <button id="btn-quest-detail" type="button" class="quest-pill ornate-pill">
-              <span class="quest-dot">◆</span>
-              <span id="hud-quest-text" class="quest-text">Chính Tuyến: Xua Đuổi Sương Lang (0/5)</span>
+              <span class="quest-dot" aria-hidden="true">◆</span>
+              <span id="hud-quest-text" class="quest-text">Xua Đuổi Sương Lang</span>
+              <span id="hud-quest-progress" class="quest-progress" aria-hidden="true">0/5</span>
             </button>
           </div>
           <div class="hud-action-group">
@@ -285,7 +285,8 @@
         <div id="field-nav-anchor"></div>
         <div id="party-hud" class="party-hud hidden" aria-label="Tổ đội"></div>
         <div id="travel-status-pill" class="travel-status-pill hidden" role="status" aria-live="polite">
-          <span id="travel-status-text">🧭 Đang di chuyển...</span>
+          <img class="px-icon xs" src="assets/ui/feature-icons/quest.png" alt="" />
+          <span id="travel-status-text">Đang di chuyển...</span>
           <button id="travel-cancel-btn" type="button" class="travel-cancel-btn" title="Dừng tự di chuyển">× Hủy</button>
         </div>
         <div id="arena-hud" class="arena-hud hidden" role="status">
@@ -486,7 +487,7 @@
 
   <link rel="stylesheet" href="styles/interrealm.css">
   <link rel="stylesheet" href="styles/pixel-frames.css?v=20261230skinslot">
-  <link rel="stylesheet" href="styles/palace.css?v=20261230allpanels">
-  <script type="module" src="src/main.js?v=20261230vtb4-local-difficulty-02"></script>
+  <link rel="stylesheet" href="styles/palace.css?v=20261230workshop">
+  <script type="module" src="src/main.js?v=20261230-clear-matte"></script>
 </body>
 </html>

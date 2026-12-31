@@ -1,4 +1,32 @@
 /* Compact character inventory – scoped to the bag only. */
+.wardrobe-body .wardrobe-views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.wardrobe-views button {
+  min-height: 38px;
+  border: 1px solid #547a71;
+  border-radius: 4px;
+  background: #142d35;
+  color: #d6e8db;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wardrobe-views button[aria-pressed=true] {
+  border-color: #c9ab71;
+  background: #2b5248;
+  color: #ffebaf;
+}
+#phone-shell .wardrobe-body .wardrobe-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+#phone-shell .wardrobe-body .wardrobe-character {
+  width: min(100%, 480px);
+  justify-self: center;
+}
 .wardrobe-sheet .wardrobe-body {
   padding: 7px !important;
   gap: 6px !important;

@@ -2,3 +2,109 @@
 
 body.guild-hq-mode .play-controls > label.field:has(#zone),body.guild-hq-mode .play-controls > .button-row:has(#travel),body.guild-hq-mode #studio-skills,body.guild-hq-mode h3:has(+ #studio-skills){display:none}
 .daily-section{margin-top:12px;padding-top:10px;border-top:1px solid #64765b}.daily-section h3{margin:0 0 8px;color:#e9c987}.daily-card{display:flex;flex-direction:column;gap:6px;margin:7px 0;padding:9px;background:#162b24;border:1px solid #51654e;border-radius:3px;color:#e9d7aa}.daily-card small,.daily-section>small{color:#b1c9b6;line-height:1.4}.daily-card progress{width:100%;height:7px;accent-color:#8caf87}.daily-card button{min-height:36px}.daily-card select{width:100%;min-height:36px}.guild-hq-frame.guild-hq-defense .attack-grid{display:grid}.guild-hq-frame.guild-hq-defense .attack-grid #attack,.guild-hq-frame.guild-hq-defense .attack-grid [data-skill]{display:block;min-height:40px}.guild-hq-defense .attack-grid button{border-color:#ba8854}.daily-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:760px){.daily-summary{grid-template-columns:1fr}.daily-card button{min-height:42px}}
+
+.hq-npc-intro {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.hq-npc-intro canvas {
+  width: 54px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.hq-npc-intro h3, .hq-npc-intro p { margin: 0; }
+.hq-npc-intro b { color: #f4d998; }
+
+.hq-stage {
+  position: relative;
+  isolation: isolate;
+  flex: 0 1 450px;
+  width: min(450px, 100%);
+  min-width: 0;
+}
+body.guild-hq-mode { height: auto; }
+.guild-hq-mode .preview-main { flex: 1 0 auto; }
+.hq-stage .play-frame { width: 100%; }
+.guild-hq-frame .play-hud .hud-copy {
+  width: max-content;
+  max-width: 70%;
+  flex: initial;
+  padding: 4px 7px;
+  background: #142724eb;
+}
+.guild-hq-frame .play-hud { justify-content: space-between; }
+.guild-hq-frame #vitals,
+.guild-hq-frame #vitals + br { display: none; }
+.guild-hq-frame #mode { font-size: 10px; }
+.guild-hq-frame #hq-hud { padding-top: 1px; }
+.hq-drawer {
+  position: absolute;
+  z-index: 4;
+  bottom: 1px;
+  inset-inline: 1px;
+  max-height: 57%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ad9560;
+  border-radius: 8px 8px 3px 3px;
+  background: #152922;
+  color: #e9d9b5;
+  box-shadow: 0 -4px 18px #0b1714a8;
+}
+.hq-drawer header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 5px 2px 11px;
+  background: #263b30;
+  border-bottom: 1px solid #756643;
+  color: #f3d89d;
+}
+.hq-drawer header button { min-width: 38px; min-height: 36px; padding: 0; font-size: 21px; }
+.hq-drawer-status { margin: 5px 10px 0; color: #a8d9b9; font-size: 12px; }
+.hq-drawer #hq-service { min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0; border: 0; padding: 8px 10px; }
+.hq-npc-intro h3 { display: none; }
+@media (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  .hq-drawer:not([hidden]) { animation: hq-drawer-open 160ms ease-out; }
+  @keyframes hq-drawer-open {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+@media (max-width: 700px) {
+  .hq-stage { flex: none; align-self: center; }
+}
+@media (orientation: landscape) {
+  .guild-hq-mode .preview-main { align-items: flex-start; }
+  .hq-stage:has(.hq-drawer:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(148px, 40%);
+    gap: 6px;
+    flex-basis: 650px;
+    width: min(650px, 100%);
+  }
+  .hq-drawer {
+    position: relative;
+    inset: auto;
+    height: min(790px, 76vh);
+    max-height: none;
+    border-radius: 5px;
+    box-shadow: none;
+  }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .hq-stage:has(.hq-drawer:not([hidden])) { flex-basis: auto; }
+  .hq-drawer { height: 72vh; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .guild-hq-mode .preview-main { flex-direction: column; align-items: center; padding: 5px; }
+  .guild-hq-mode .top { position: static; min-height: 48px; padding-block: 4px; }
+  .guild-hq-mode .play-controls { width: min(650px, 100%); }
+  .guild-hq-mode .hq-stage,
+  .guild-hq-mode .hq-stage:has(.hq-drawer:not([hidden])) { flex: none; width: min(650px, 100%); }
+}

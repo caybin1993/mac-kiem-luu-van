@@ -18,3 +18,23 @@ HUD hiện Chưa lưu khi bộ ghi phát hiện xung đột thẻ hoặc lỗi b
 Chơi bằng trình duyệt local có render, mỗi lượt 45 giây thời gian game, kiếm và thuần thục 1. Vụ Trà Bình bản gốc đạt 950/1500 Tu Vi và 10 quái, kết thúc về làng. Linh Lộ Cốc bản nháp đạt 456/1700 và 19 quái. Thanh Đồng Bí Cung bản nháp dùng nhân vật Kim Đan 12.910 lực chiến và đạt 0 Tu Vi, bị hạ và về Vân Khê Thành. Những lượt này dùng cấu hình nhân vật do phòng thử cấp.
 
 Lặp lại qua GameWorld bước 50 mili giây để xác nhận lý do dừng và thời gian tới trần. Vụ Trà Bình bị trọng thương sau 9 quái, 855/1500 trước mốc 30 giây. Thanh Đồng Bí Cung trọng thương và rời map trước mốc 30 giây. Linh Lộ Cốc có lượt đạt 1.584/1.700 sau 180 giây với 66 quái và lượt khác chạm trần sau 179,25 giây với 71 quái. Đây là thời gian tới đủ Tu Vi, chưa gồm đột phá. Không ngoại suy từ các lượt ngắn thành thời gian lên tối đa.
+
+## Hàng nút dưới khi vào toàn màn hình
+Khung điện thoại và vùng gameplay dùng kích thước khả dụng từ visualViewport, giới hạn bởi innerWidth và innerHeight. HUD dưới neo theo vùng gameplay ở cả hai hướng. Cập nhật thêm sau khi xoay hoặc đổi toàn màn hình để bắt kích thước công bố trễ. Giữ chiều cao CSS dự phòng và khoảng an toàn hệ thống.
+
+Trong Chromium mô phỏng Pixel 7, kiểm tra toàn màn hình dọc 390 × 914 với vùng nhìn cao 844, ngang 914 × 390 với vùng nhìn cao 374, rồi quay lại dọc. Nút Công và Đạp Vân luôn nằm trọn trong vùng nhìn. Có giả lập độ chênh giữa viewport bố cục và viewport nhìn thấy. Kiểm thử bố cục, HUD và smoke-test đạt. Chưa thử trên điện thoại thật.
+
+## Khởi động máy chủ local
+start.bat và start-studio.bat dùng chung scripts/start-local.mjs. Trình khởi động xác nhận endpoint /api/local-health rồi mới mở trang. Dùng lại máy chủ 5.0 đang trả lời. Nếu cổng thuộc ứng dụng khác hoặc không phản hồi, báo lỗi và không tự dừng tiến trình. Máy chủ vẫn chỉ nhận kết nối loopback.
+
+Kiểm tra trên cổng tạm 5282 trong ba trường hợp: cổng bị chiếm, khởi động từ đầu, và mở Studio với máy chủ có sẵn. Sau đó khởi động lại tiến trình local do phiên này quản lý ở 5280. Kiểm tra cú pháp và smoke-test đạt.
+
+## Bách Công Phường
+
+Bảng Đan Phòng dùng lưới ba cột cho ô hình, nội dung và nút Luyện. Khung danh sách cuộn dọc với lề hai bên cân nhau. Vật liệu và tỷ lệ thành công được tách thành các mục tự xuống hàng. Tên vật liệu trong phần tồn kho lấy cùng nguồn với công thức.
+
+Bộ hình Bách Công vẽ lại bằng ImageGen, cắt từ một tấm 20 hình và xuất PNG 48 × 48 nền trong suốt vào `assets/ui/workshop/`. Bảng dùng hình mới cho cả mười công thức, bảy nguyên liệu, Linh Ngọc, lò luyện và Lễ Bao. Túi Đồ dùng chung hình đan, phù và nguyên liệu qua `getUiIconUrl`. Công thức, tỷ lệ thành công và ID vật phẩm giữ nguyên.
+
+Khung gameplay bám vào khung ngoài để phần tử tải tài nguyên đang hiển thị không đẩy giao diện xuống dưới mép cửa sổ.
+
+Kiểm tra trong phòng thử Studio bằng Chromium ở 320 × 568, 390 × 844, 844 × 390 và 1280 × 800. Cả bốn lượt mở từ Menu, tải đủ mười icon công thức, kiểm tra căn giữa hình, kích thước nút, cuộn tới Mã Lễ Bao và đóng bảng.

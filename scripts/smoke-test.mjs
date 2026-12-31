@@ -323,6 +323,13 @@ for(const weapon of Object.values(data.WEAPONS)){
  for(let i=0;i<weapon.skills.length;i++){
   w.effects=[];w.player.castLock=0;w.clearSkillCooldowns();w.player.mp=99999;w.player.defeatTimer=0;
   w.useSkill(i);
+  if(weapon.skills[i].id==='fa4'){
+   const fan=w.effects.find(e=>e.type==='flowerFanCast');
+   assert(fan&&fan.radius===weapon.skills[i].radius);
+   for(const t of [.12,.35,.58,.82]){fan.life=fan.maxLife*(1-t);w.render();}
+   tested++;
+   continue;
+  }
   const fx=w.effects.find(e=>e.type==='signatureSkill'||e.type==='advancedSkill');
   assert(fx,'missing VFX '+weapon.id+' '+i);assert.equal(fx.weapon,weapon.id);assert(fx.maxLife>0);
   for(const t of [.12,.35,.58,.82]){fx.life=fx.maxLife*(1-t);vfx.drawSkillVfx(ctx,fx,'ground');vfx.drawSkillVfx(ctx,fx,'front');}

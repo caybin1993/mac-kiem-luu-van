@@ -22,6 +22,11 @@ const MIME = {
 
 const server = http.createServer(async (req, res) => {
   let urlPath; try{urlPath=decodeURIComponent((req.url || '/').split('?')[0]);}catch{res.writeHead(400);res.end('Bad request');return;}
+  if (req.method === 'GET' && urlPath === '/api/local-health') {
+    res.writeHead(200, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+    res.end(JSON.stringify({app:'mac-kiem-luu-van-5',ready:true}));
+    return;
+  }
   if(await studioApi(req,res,urlPath))return;
   if(urlPath.includes('\\')||urlPath.split('/').some(p=>p.startsWith('.'))){res.writeHead(403);res.end('Forbidden');return;}
   const relPath = urlPath === '/' ? 'index.html' : urlPath === '/studio/' || urlPath === '/studio' ? 'studio/dashboard.html' : urlPath.replace(/^\/+/, '');
@@ -43,6 +48,13 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
     res.end(data);
   });
+});
+
+server.on('error',error=>{
+  console.error(error.code==='EADDRINUSE'
+    ? `Cổng ${PORT} đã được sử dụng. Hãy kiểm tra cửa sổ máy chủ local đang mở.`
+    : `Không thể mở máy chủ local. ${error.message}`);
+  process.exitCode=1;
 });
 
 server.listen(PORT, '127.0.0.1', () => {

@@ -167,27 +167,24 @@ export function getWingIconUrl(wingId) {
 }
 
 export function getOrbIconUrl(orbId) {
-  const key = `orb_${orbId}`;
-  if (iconUrlCache.has(key)) return iconUrlCache.get(key);
-  const map = {
-    kim: { th: RARITY_THEMES[4], core: '#ffe675', mid: '#d69c24' },
-    moc: { th: RARITY_THEMES[1], core: '#7cffad', mid: '#2fa35c' },
-    thuy: { th: RARITY_THEMES[2], core: '#7ad8ff', mid: '#267bc9' },
-    hoa: { th: RARITY_THEMES[3], core: '#ff7b59', mid: '#bd2b22' },
-    tho: { th: RARITY_THEMES[0], core: '#e3b87d', mid: '#8c6132' }
-  };
-  const pal = map[orbId] || map.kim;
-  const { c, ctx: g } = makeCanvas(24, 24);
-  p(g, 5, 5, 14, 14, '#10151c');
-  p(g, 6, 6, 12, 12, pal.mid);
-  p(g, 7, 7, 9, 9, pal.core);
-  p(g, 9, 8, 3, 3, '#ffffff');
-  const url = c.toDataURL('image/png');
-  iconUrlCache.set(key, url);
-  return url;
+  const element = ['kim','moc','thuy','hoa','tho'].includes(orbId) ? orbId : 'kim';
+  return `assets/ui/refined-icons/orb-${element}.png`;
+}
+
+const workshopItemIcons = new Set([
+  'hpPot', 'mpPot', 'cultivatePill', 'breakthroughPill', 'hpPotBig',
+  'mpPotBig', 'celestialPill', 'guardTalisman', 'strikeTalisman', 'mendTalisman',
+  'herb1', 'herb2', 'herb3', 'herb4', 'herb5', 'herb6', 'sand'
+]);
+const refinedItemIcons = new Set(['frontierSeal','heavenEssence','spiritCore','ascensionShard','hpPotMid']);
+
+export function getWorkshopIconUrl(kind) {
+  return `assets/ui/workshop/${kind}.png?v=20261230painted`;
 }
 
 export function getUiIconUrl(kind) {
+  if (workshopItemIcons.has(kind)) return getWorkshopIconUrl(kind);
+  if (refinedItemIcons.has(kind)) return `assets/ui/refined-icons/${kind}.png`;
   if (kind === 'nguyenBao') return 'assets/ui/nguyen-bao.png?v=20261227a';
   if (kind === 'jade') return 'assets/ui/linh-ngoc.png?v=20261227a';
   if (gameAssets.ready) {
@@ -200,12 +197,7 @@ export function getUiIconUrl(kind) {
   if (iconUrlCache.has(key)) return iconUrlCache.get(key);
 
   const { c, ctx: g } = makeCanvas(24, 24);
-  if (['frontierSeal','heavenEssence','spiritCore','ascensionShard'].includes(kind)) {
-    const col={frontierSeal:'#71dca5',heavenEssence:'#ffd077',spiritCore:'#a4a8ff',ascensionShard:'#ff8ec9'}[kind];
-    p(g,9,2,6,3,'#172b42');p(g,6,5,12,3,'#172b42');p(g,3,8,18,8,'#172b42');p(g,6,16,12,3,'#172b42');p(g,9,19,6,3,'#172b42');
-    p(g,9,4,6,3,col);p(g,6,7,12,3,col);p(g,5,10,14,5,col);p(g,7,15,10,3,col);p(g,10,18,4,2,col);
-    p(g,10,7,4,10,'#fff8de');p(g,8,10,8,3,'#fff8de');p(g,4,4,2,2,col);p(g,19,17,2,2,col);
-  } else if (kind === 'herb1' || kind === 'herb2' || kind === 'herb3') {
+  if (kind === 'herb1' || kind === 'herb2' || kind === 'herb3') {
     const col = kind === 'herb1' ? '#6effa6' : kind === 'herb2' ? '#4de8d5' : '#cf8bff';
     p(g, 11, 10, 2, 11, '#2c7d4b');
     p(g, 6, 8, 6, 4, col);

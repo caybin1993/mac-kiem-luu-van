@@ -22,6 +22,36 @@ try {
         try {$g.DrawImage($part,[Drawing.Rectangle]::new($col*192+4,4,184,184))} finally {$part.Dispose()}
       }
     } finally {$g.Dispose()}
+    # Atlas có một lớp nền xám bán trong suốt phủ từng ô. Chỉ giữ alpha yếu
+    # sát nét vẽ đậm để mép linh ảnh vẫn mềm mà nền giữa các nét biến mất.
+    for($col=0;$col -lt 4;$col++){
+      $left=$col*192
+      $alpha=[byte[]]::new(192*192)
+      for($y=4;$y -lt 188;$y++){
+        for($x=4;$x -lt 188;$x++){$alpha[$y*192+$x]=$out.GetPixel($left+$x,$y).A}
+      }
+      for($y=4;$y -lt 188;$y++){
+        for($x=4;$x -lt 188;$x++){
+          $a=$alpha[$y*192+$x]
+          if($a -ge 190){continue}
+          $newAlpha=0
+          if($a -gt 120){
+            $nearArt=$false
+            for($dy=-2;$dy -le 2 -and -not $nearArt;$dy++){
+              for($dx=-2;$dx -le 2;$dx++){
+                if($alpha[($y+$dy)*192+$x+$dx] -ge 175){$nearArt=$true;break}
+              }
+            }
+            if($nearArt){$newAlpha=[int][Math]::Round($a*($a-120)/70)}
+          }
+          if($newAlpha -eq 0){$out.SetPixel($left+$x,$y,[Drawing.Color]::FromArgb(0))}
+          else {
+            $p=$out.GetPixel($left+$x,$y)
+            $out.SetPixel($left+$x,$y,[Drawing.Color]::FromArgb($newAlpha,$p.R,$p.G,$p.B))
+          }
+        }
+      }
+    }
     try {$out.Save((Join-Path $dest ($names[$row]+'-sheet.png')),[Drawing.Imaging.ImageFormat]::Png)} finally {$out.Dispose()}
   }
 } finally {$src.Dispose()}

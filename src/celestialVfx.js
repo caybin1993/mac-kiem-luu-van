@@ -1,5 +1,7 @@
 /* Original illustrated VFX sprites. Rendering only: no hit or save mutation. */
 const BASE='assets/vfx/celestial-v5/';
+const ANIMATION_VERSION='?v=20261230-clear-matte';
+export const celestialAnimationUrl=file=>BASE+file+ANIMATION_VERSION;
 export const CELESTIAL_SPRITES=Object.freeze({
  dragon:{name:'Thanh Long',file:'dragon.png'},phoenix:{name:'Thần Phượng',file:'phoenix.png'},
  lightning:{name:'Tử Lôi Thiên Kiếp',file:'lightning.png'},sword:{name:'Cự Kiếm',file:'sword.png'},
@@ -29,7 +31,7 @@ export function preloadCelestialSprites(){
  for(const [id,def] of Object.entries(CELESTIAL_ANIMATIONS))if(!images.has(id)){
   const image=new Image(),entry={image,ready:false,animated:false};images.set(id,entry);
   image.onload=()=>{if(image.naturalWidth===CELESTIAL_FRAME_SIZE*def.cols&&image.naturalHeight===CELESTIAL_FRAME_SIZE*def.rows){entry.ready=true;entry.animated=true;}else loadStill(id,entry);};
-  image.onerror=()=>loadStill(id,entry);image.src=BASE+def.file;
+  image.onerror=()=>loadStill(id,entry);image.src=celestialAnimationUrl(def.file);
  }
 }
 preloadCelestialSprites();

@@ -1,6 +1,5 @@
 // Starter character roster: 6 selectable characters (3 female, 3 male).
-// nam, thanh_nu, and loi_tu use the upgraded 3-direction (front/side/back) sheets;
-// nu, bang_nu, and hoa_tu retain their original sheets.
+// Every starter has front, side and back sprite sheets.
 export const STARTER_CHARACTERS = [
   {
     id: 'nu',
@@ -13,6 +12,7 @@ export const STARTER_CHARACTERS = [
     side: 'assets/player_nu_side_4x3.png',
     back: 'assets/player_nu_back_4x3.png',
     accent: '#c8a2e8',
+    robeWidth: 0.86,
     suggestedWeapons: ['sword', 'umbrella']
   },
   {
@@ -26,6 +26,7 @@ export const STARTER_CHARACTERS = [
     side: 'assets/player_thanh_van_side_4x3.png',
     back: 'assets/player_thanh_van_back_4x3.png',
     accent: '#58b4d1',
+    robeWidth: 0.92,
     suggestedWeapons: ['sword', 'blade']
   },
   {
@@ -39,6 +40,7 @@ export const STARTER_CHARACTERS = [
     side: 'assets/player_bich_lac_side_4x3.png',
     back: 'assets/player_bich_lac_back_4x3.png',
     accent: '#6cc98d',
+    robeWidth: 0.92,
     suggestedWeapons: ['umbrella', 'fan']
   },
   {
@@ -48,9 +50,11 @@ export const STARTER_CHARACTERS = [
     gender: 'female',
     tag: 'Băng Sương',
     portrait: 'assets/ui/chibi-bang-nu.png',
-    front: 'assets/player_bang_nu_front_4x3.png',
-    side: 'assets/player_bang_nu_side_4x3.png',
+    front: 'assets/player_bang_nu_reference_front_4x3.png',
+    side: 'assets/player_bang_nu_reference_side_4x3.png',
+    back: 'assets/player_bang_nu_reference_back_4x3.png',
     accent: '#8cd6ff',
+    robeWidth: 1,
     suggestedWeapons: ['staff', 'zither']
   },
   {
@@ -64,6 +68,7 @@ export const STARTER_CHARACTERS = [
     side: 'assets/player_hoa_tu_side_4x3.png',
     back: 'assets/player_hoa_tu_back_4x3.png',
     accent: '#ff8a70',
+    robeWidth: 0.89,
     suggestedWeapons: ['blade', 'spear']
   },
   {
@@ -77,6 +82,7 @@ export const STARTER_CHARACTERS = [
     side: 'assets/player_huyen_mac_side_4x3.png',
     back: 'assets/player_huyen_mac_back_4x3.png',
     accent: '#9ca8c4',
+    robeWidth: 0.89,
     suggestedWeapons: ['spear', 'fist']
   }
 ];

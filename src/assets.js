@@ -1,5 +1,6 @@
 import {resolveStarterCharacter} from './starterCharacters.js';
-import { PLAYER_ACTION_ATLASES, playerActionPack } from './playerActions.js';
+import { PLAYER_ACTION_ATLASES, PLAYER_TRANSITION_ATLAS, PLAYER_FLIGHT_ATLAS, PLAYER_FLIGHT_TRANSFER_ATLAS,
+  playerActionPack, playerTransitionPack, playerFlightPack, playerFlightTransferPack } from './playerActions.js';
 import { FRONTIER_IMAGE_MAPS, FRONTIER_IMAGE_BEASTS } from './frontierAssetManifest.js';
 // Asset Loader + Chroma-Key / Sprite Sheet Slicer for Gemini-generated Pixel Art
 
@@ -277,7 +278,7 @@ export async function preloadGameAssets(onProgress) {
   const terrainIds = ['village', 'pine', 'peak'];
   const gearSlots = ['head', 'body', 'boots', 'back', 'weapon', 'treasure'];
 
-  const coreCount = 20 + wingIds.length + propIds.length + terrainIds.length + 16 + PLAYER_ACTION_ATLASES.length;
+  const coreCount = 20 + wingIds.length + propIds.length + terrainIds.length + 19 + PLAYER_ACTION_ATLASES.length;
   const totalLoads = coreCount + FRONTIER_IMAGE_MAPS.length + FRONTIER_IMAGE_BEASTS.length;
   let loadedCount = 0;
   let maxPct = 0;
@@ -337,15 +338,19 @@ export async function preloadGameAssets(onProgress) {
     track(loadImage('assets/player_bich_lac_side_4x3.png?v=20261227chars3'), 'Đang tải Thanh Liên Tiên Tử...'),
     track(loadImage('assets/player_bich_lac_front_4x3.png?v=20261227chars3'), 'Đang tải Thanh Liên Tiên Tử...'),
     track(loadImage('assets/player_bich_lac_back_4x3.png?v=20261227chars3'), 'Đang tải Thanh Liên Tiên Tử...'),
-    trackSoft(loadImage('assets/player_bang_nu_side_4x3.png'), 'Đang tải Hàn Sương Nguyệt Cơ...'),
-    trackSoft(loadImage('assets/player_bang_nu_front_4x3.png'), 'Đang tải Hàn Sương Nguyệt Cơ...'),
+    trackSoft(loadImage(resolveStarterCharacter('bang_nu').side), 'Đang tải góc nghiêng Hàn Sương Nguyệt Cơ...'),
+    trackSoft(loadImage(resolveStarterCharacter('bang_nu').front), 'Đang tải mặt trước Hàn Sương Nguyệt Cơ...'),
+    trackSoft(loadImage(resolveStarterCharacter('bang_nu').back), 'Đang tải góc quay lưng Hàn Sương Nguyệt Cơ...'),
     track(loadImage('assets/player_hoa_tu_side_4x3.png?v=20261227hoatu1'), 'Đang tải Xích Diễm Kiếm Hiệp...'),
     track(loadImage('assets/player_hoa_tu_front_4x3.png?v=20261227hoatu1'), 'Đang tải Xích Diễm Kiếm Hiệp...'),
     track(loadImage('assets/player_hoa_tu_back_4x3.png?v=20261227hoatu1'), 'Đang tải Xích Diễm Kiếm Hiệp...'),
     track(loadImage('assets/player_huyen_mac_side_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...'),
     track(loadImage('assets/player_huyen_mac_front_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...'),
     track(loadImage('assets/player_huyen_mac_back_4x3.png?v=20261227chars3'), 'Đang tải Tử Tiêu Lôi Tu...'),
-    ...PLAYER_ACTION_ATLASES.map(a=>trackSoft(loadImage(a.file+'?v=20261228actions1'),'Đang tải hoạt ảnh tu luyện...'))
+    ...PLAYER_ACTION_ATLASES.map(a=>trackSoft(loadImage(a.file+'?v=20261228actions1'),'Đang tải hoạt ảnh tu luyện...')),
+    trackSoft(loadImage(PLAYER_TRANSITION_ATLAS, 0),'Đang tải khung chuyển tư thế...'),
+    trackSoft(loadImage(PLAYER_FLIGHT_ATLAS, 0),'Đang tải hoạt ảnh ngự kiếm...'),
+    trackSoft(loadImage(PLAYER_FLIGHT_TRANSFER_ATLAS, 0),'Đang tải hoạt ảnh bước lên và hạ cánh...')
   ]);
   emit(92, 'Đang giải mã trang bị & binh khí...');
 
@@ -363,7 +368,7 @@ export async function preloadGameAssets(onProgress) {
   for (const [cid, defeatRow, hasBack] of [
     ['nam', 1, true],
     ['thanh_nu', 0, true],
-    ['bang_nu', 0, false],
+    ['bang_nu', 0, true],
     ['hoa_tu', 1, true],
     ['loi_tu', 1, true]
   ]) {
@@ -461,7 +466,14 @@ export async function preloadGameAssets(onProgress) {
     const img=restImgs[idx+i];
     atlas.ids.forEach((id,row)=>{
       const action=playerActionPack(img,row,sliceGridCell);
-      if(action && gameAssets.playerSide[id]) gameAssets.playerSide[id].actions=action;
+      if(action && gameAssets.playerSide[id]){
+        gameAssets.playerSide[id].actions=action;
+        gameAssets.playerSide[id].transitions=playerTransitionPack(restImgs[idx+PLAYER_ACTION_ATLASES.length],id,sliceGridCell);
+      }
+      if(gameAssets.playerSide[id]){
+        gameAssets.playerSide[id].flight=playerFlightPack(restImgs[idx+PLAYER_ACTION_ATLASES.length+1],id,sliceGridCell);
+        gameAssets.playerSide[id].flightTransfer=playerFlightTransferPack(restImgs[idx+PLAYER_ACTION_ATLASES.length+2],id,sliceGridCell);
+      }
     });
   });
   gameAssets.playerSide.male = gameAssets.playerSide.nam;
@@ -551,9 +563,18 @@ export function loadStarterPreviewPack(id){
  if(previewPacks.has(char.id))return previewPacks.get(char.id);
  const pending=(async()=>{
   const atlas=PLAYER_ACTION_ATLASES.find(a=>a.ids.includes(char.id));
-  const [side,front,back,defeat,actions]=await Promise.all([loadImage(char.side),loadImage(char.front),char.back?loadImage(char.back):null,loadImage('assets/player_defeat_both_6x2.png'),loadImage(atlas.file)]);
+  const [side,front,back,defeat,actions,transitions,flight,flightTransfer]=await Promise.all([
+    loadImage(char.side),loadImage(char.front),char.back?loadImage(char.back).catch(()=>null):null,
+    loadImage('assets/player_defeat_both_6x2.png'),loadImage(atlas.file),loadImage(PLAYER_TRANSITION_ATLAS,0).catch(()=>null),
+    loadImage(PLAYER_FLIGHT_ATLAS,0).catch(()=>null),
+    loadImage(PLAYER_FLIGHT_TRANSFER_ATLAS,0).catch(()=>null)
+  ]);
   const pack=buildSidePack(side,front,char.gender==='male'?1:0,back,defeat);
-  pack.actions=playerActionPack(actions,atlas.ids.indexOf(char.id),sliceGridCell);return pack;
+  pack.actions=playerActionPack(actions,atlas.ids.indexOf(char.id),sliceGridCell);
+  pack.transitions=playerTransitionPack(transitions,char.id,sliceGridCell);
+  pack.flight=playerFlightPack(flight,char.id,sliceGridCell);
+  pack.flightTransfer=playerFlightTransferPack(flightTransfer,char.id,sliceGridCell);
+  return pack;
  })().catch(e=>{previewPacks.delete(char.id);throw e;});
  // Keep at most two preview characters resident; runtime packs are managed independently.
  if(previewPacks.size>=2)previewPacks.delete(previewPacks.keys().next().value);

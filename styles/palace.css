@@ -1,12 +1,26 @@
+/* Khung gameplay luôn bám sát khung ngoài trong lúc tải tài nguyên. */
+#phone-shell > #game-screen {
+  position: absolute;
+  inset: 0;
+}
+
 /* Dùng toàn bộ vùng web khả dụng, kể cả khi trình duyệt giữ thanh địa chỉ. */
 @media (pointer: coarse) and (max-width:600px), (pointer: coarse) and (max-height:600px) {
-  html body #phone-shell {
-    width: 100%;
+  html body #phone-shell:is([data-display],[data-mobile-landscape]) {
+    width: var(--phone-visible-width,100%) !important;
     max-width: none;
-    height: 100dvh;
+    height: var(--phone-visible-height,100dvh) !important;
     max-height: none;
     border: 0;
     border-radius: 0;
+    align-self: flex-start;
+  }
+  html body #phone-shell #game-screen {
+    position: absolute !important;
+    inset: 0 !important;
+    height: var(--phone-visible-height,100%) !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
   }
   #game-screen #modal-backdrop {
     padding: max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right))
@@ -151,6 +165,85 @@
   #modal-sheet[data-panel] .modal-body { padding-inline:12px; gap:7px; }
   #modal-sheet[data-panel] .qm-section .qm-tile { min-height:52px; }
 }
+#phone-shell #modal-sheet[data-panel="workshop"] {
+  width: min(100%, 760px);
+  --action-min-height: 44px;
+}
+#phone-shell #modal-sheet[data-panel="workshop"] .modal-header {
+  min-height: 54px;
+}
+#phone-shell #modal-sheet[data-panel="workshop"] .modal-close-btn {
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+}
+#phone-shell #modal-sheet[data-panel="workshop"] > .modal-body {
+  padding: 12px clamp(9px, 2vw, 18px) 20px;
+  scrollbar-gutter: stable both-edges;
+}
+#modal-sheet[data-panel="workshop"] h3 { font-size: 14px; color: #ffe0a1; }
+.workshop-forge,
+.workshop-recipe {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.workshop-forge p, .workshop-gift p, .workshop-recipe-info p { color: #ccbfbc; }
+.workshop-stock ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 4px 8px;
+  margin-top: 8px;
+  list-style: none;
+}
+.workshop-stock li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: #18141a77;
+}
+.workshop-stock li b { color: #ffe0a1; }
+.workshop-recipes { display: grid; gap: 6px; }
+.workshop-item-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  aspect-ratio: 1;
+  border: 3px double #a77b59;
+  border-radius: 4px;
+  background: radial-gradient(#423340, #1a1721);
+}
+.workshop-item-icon img.px-icon { width: 36px; height: 36px; }
+.workshop-recipe-info > b { color: #b8efe1; font-size: 13px; }
+.workshop-cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  margin-top: 4px;
+  list-style: none;
+  color: #f0d29d;
+  font-size: 11px;
+}
+.workshop-cost li { display: inline-flex; align-items: center; gap: 3px; }
+.workshop-cost img { flex: none; }
+.workshop-gift-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-block: 6px;
+}
+.workshop-gift-row input {
+  background: #1a141b;
+  border: 1px solid #9a735c;
+  border-radius: 3px;
+  color: #fff1d3;
+  font: inherit;
+  padding: 6px 8px;
+}
+
 #phone-shell .bao-cac-body {
   background:linear-gradient(150deg,#164842,#092d32 60%,#0d2228);
   container-type:inline-size;

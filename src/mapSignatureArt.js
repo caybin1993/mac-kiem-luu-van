@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // One original, named landmark per existing map. Source sprite files can also be placed manually in Studio.
 // Tall landmarks occupy an existing obstacle; authored maps get low-profile floor ornaments only.
 import {CollisionField} from './collision.js';
@@ -20,7 +21,7 @@ export const MAP_SIGNATURES=Object.freeze(Object.fromEntries(entries.map(([id,na
 export const mapSignature=z=>z&&(!z.instance||['swordTomb','loi_dai','trang_vien'].includes(z.id))&&!z.studio?.background&&!z.studio?.blank&&z.studio?.collisionMode!=='replace'?MAP_SIGNATURES[z.id]||null:null;
 const images=new Map();const ready=img=>Boolean(img?.complete&&img.naturalWidth>0&&img.naturalHeight>0);
 export function primeMapSignature(id,img){if(MAP_SIGNATURES[id]&&img){images.delete(id);images.set(id,img);while(images.size>8)images.delete(images.keys().next().value);}}
-function picture(z){const s=mapSignature(z);if(!s)return null;let img=images.get(s.id);if(!img&&typeof Image!=='undefined'){img=new Image();img.src=(typeof location!=='undefined'&&location.pathname?.includes('/studio/')?'../':'')+s.asset+'?v=1';primeMapSignature(s.id,img);}return ready(img)?img:null;}
+function picture(z){const s=mapSignature(z);if(!s)return null;let img=images.get(s.id);if(!img&&typeof Image!=='undefined'){img=new Image();img.src=(typeof location!=='undefined'&&location.pathname?.includes('/studio/')?'../':'')+s.asset+'?v=1';primeMapSignature(s.id,img);}trackSceneImage(img);return ready(img)?img:null;}
 export const mapSignatureRevision=z=>picture(z)?1:0;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function signatureLandmarks(z,l){

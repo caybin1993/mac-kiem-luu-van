@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 import { EXTRA_MONSTER_PORTRAITS } from './monsterPortraitManifest.js';
 
 // Bộ vẽ pixel art dự phòng cho 14 chủng loại quái khác nhau (Đạo Tặc, Yêu Tinh,
@@ -94,6 +95,7 @@ export function tryGetCustomMonsterImage(key) {
     img.src = `${typeof location!=="undefined"&&location.pathname?.includes("/studio/")?"../":""}assets/monsters/${key}.png`;
     _customImgCache.set(key, img);
   }
+  trackSceneImage(img);
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
 

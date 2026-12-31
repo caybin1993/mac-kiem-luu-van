@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // Reusable Seamless Tile + Modular Y-Sorted Props engine for large hunting maps.
 // First adopted by Vụ Trà Bình (`tea`), ready for any future hunting map.
 
@@ -24,6 +25,7 @@ function getImg(src) {
     img.src = src;
     _imgCache.set(src, img);
   }
+  trackSceneImage(img);
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
 

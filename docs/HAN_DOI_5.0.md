@@ -1,5 +1,31 @@
 # Hồ sơ bàn giao — Mặc Kiếm Lưu Vân 5.0 / Mặc Kiếm Studio
 
+## Vạn Hoa Tụ Phong
+
+- Làm mới chiêu `fa4` của Đào Hoa Phiến từ nhịp mở quạt và bạo phát trong clip tham khảo. Vòng vàng đánh dấu vùng tác động. Quạt mở theo hướng ngắm, tiếp theo là hai vòng cánh hoa lan ở 0,32 và 0,65 giây.
+- Chia hệ số sát thương hiện có theo tỷ lệ 42% và 58%, kiểm tra mục tiêu trong vùng tại từng nhịp. Giữ ID, Linh Lực, hồi chiêu và bán kính. Phiên bản chiêu có hiệu ứng hoặc dòng thời gian tùy chỉnh trong Studio vẫn đi theo cấu hình đã lưu.
+- Thử tại Hải Kính Lưu Ly bằng hồ sơ riêng trên Chrome local 390 × 844 và 844 × 390. Dùng Đào Hoa Phiến, mở kỹ năng trong bảng Test rồi tung chiêu ở ô 4. Xác nhận cả hai nhịp gây sát thương.
+- Bổ sung hiệu ứng phóng cánh hoa, quét hình quạt, xoáy hoa, hộ thể và bão hoa cho chín chiêu gốc còn lại cùng hai bí tịch của hệ Quạt. Đuôi hiệu ứng chiêu thường dịu trong 0,22 giây khi nối chiêu, kể cả vào Vạn Hoa Tụ Phong. Các nhịp Truyền Thuyết vẫn bám thời điểm đánh cũ. Bản này thay phần hiển thị, giữ điều kiện học, sát thương, hồi phục, Linh Lực và hồi chiêu.
+- Kiểm tra 12 chiêu và chuỗi Đào Hoa Toàn Phong → Vạn Hoa Tụ Phong tại Hải Kính Lưu Ly trên Chrome local ở 390 × 844 và 844 × 390. Hai bí tịch dùng bộ quy tắc kỹ năng hiện hành gắn vào hồ sơ thử trong bộ nhớ. Smoke test đạt.
+- Tăng kích thước cánh hoa, độ tương phản viền và thời gian thấy hiệu ứng. Vạn Hoa Tụ Phong có thêm hoa sáu cánh tại tâm mỗi nhịp. Liên kết chơi thử có `demo=dao-hoa` mở sẵn kỹ năng trong hồ sơ Studio bản gốc dùng Đào Hoa Phiến. Xác nhận chạm ô 1, 2 và 4 ở hai hướng màn hình trên Chrome local.
+- Nâng hiệu ứng Đào Hoa Phiến với dải gió có thân màu và mép phát sáng, quầng sáng cục bộ và tia theo hướng cánh hoa bay. Vạn Hoa Tụ Phong tách nhịp tím và hồng kim, giữ mốc sát thương 0,32 và 0,65 giây. Xác nhận chạm ô 2 rồi ô 4, hai nhịp và thu hiệu ứng tại Hải Kính Lưu Ly trên Chrome local ở 390 × 844 và 844 × 390. Smoke test đạt.
+- Vạn Hoa Tụ Phong nay mở nan quạt trong 0,30 giây, giữ quạt mở đến lúc phóng ở 0,38 giây và gây sát thương ở 0,54 và 0,90 giây. Bão hoa xoáy mở ra rồi hạ sáng đến khi tan. Bán kính và công thức sát thương giữ theo phiên bản trước. Số sát thương của mỗi nhịp được cộng thành một nhãn nhỏ ở rìa vùng xoáy. Chrome local 390 × 844 và 844 × 390 đã kiểm tra thao tác chạm, đủ hai nhịp, hai nhãn ra khỏi tâm và bão tan hoàn toàn. Smoke test đạt.
+- Vẽ bộ sáu sprite pixel RGBA riêng ở `assets/vfx/dao-hoa-phien-atlas.png`. Cán quạt dùng cùng điểm neo giữa hai tư thế mở. Cánh hoa bay dùng cho đòn phóng và đường gió, lốc ngọc dùng cho chiêu hộ thân, lốc hồng và hoa nở dùng cho chiêu diện rộng. Ảnh ghép vào nhịp hiện có, phần vẽ cũ dự phòng lúc ảnh chưa sẵn sàng. Chrome local ở 390 × 844 và 844 × 390 đã xác nhận cả sáu ô ảnh được vẽ khi chạm chiêu 1, 2 và 4, vẫn hiện hai số sát thương và bão tan hết. Smoke test đạt.
+- Thêm cánh đào tụ về cán quạt, vệt phóng bám theo đường bay, đốm sáng trên các vòng gió và tàn hoa rơi sau khi bão tan. Hiệu ứng kết thúc ở 2,30 giây, hai nhịp sát thương giữ ở 0,54 và 0,90 giây. Đã thử chạm ô 4 tại Hải Kính Lưu Ly ở 390 × 844 và 844 × 390 bằng hồ sơ Studio riêng.
+
+## Hiệu ứng binh khí
+
+- Thanh Từ Kiếm và Xích Sa Đao dùng hai bộ ảnh pixel riêng, mỗi bộ sáu hình. Kiếm có kiếm khí lam, kiếm vũ và tử điện. Đao có đao khí lửa, hỏa trụ và Viêm Long. Phần vẽ cũ được dùng nếu ảnh chưa tải. Đao Ba có vệt bay bám đạn và hiệu ứng nổ tại điểm trúng.
+- Bổ sung vệt, dấu pixel và nhịp tan theo kiểu chiêu cho 90 kỹ năng gốc của 9 hệ Trượng, Cung, Thương, Tán, Liêm, Quyền, Cầm, Hồn Phiên và Trảo. Các kỹ năng nhiều nhịp giữ mốc đánh hiện có. Bộ VFX của Lưu Vân Bút được giữ nguyên. Bản này sửa lớp hiển thị, giữ dữ liệu save và quy tắc giao tranh.
+- Mở phòng thử riêng bằng `/?admin=1&studio=base&map=glassTideBasin&weapon=spear&mastery=12&demo=vfx`. Thay `weapon` để thử binh khí khác. Phiên này mở sẵn kỹ năng và dùng hồ sơ trong bộ nhớ.
+- Thử bốn ô chiêu của cả 9 hệ tại Hải Kính Lưu Ly, 72 lượt mỗi vòng, bằng GameWorld trên Edge với khung 390 × 844 và 844 × 390. Bộ đo giữ cùng cảnh và so hai lớp ảnh có/không VFX ở cùng thời điểm. Chuyển quầng, đợt chấn động và hình lớn xuống sau hàng sprite, giữ đầu đạn và nét pixel ở phía trước. Thêm viền tối mảnh để vệt nhỏ nổi trên nền đá. Hiệu ứng do Studio tùy chỉnh và bộ Lưu Vân Bút giữ đường vẽ riêng. Bảng đo dùng hồ sơ mới trong bộ nhớ tại `/scripts/school-vfx-review.html?admin=1`.
+
+## Hướng dẫn ba nhiệm vụ đầu
+
+- Nhân vật vừa tạo mở bảng Chính Tuyến sau khi vào bản đồ. Ba bước lấy tiến độ trực tiếp từ nhiệm vụ Sương Lang, Linh Thảo và Bạch Lang Vương. Chạm mục tiêu chính tuyến trên HUD để mở lại hướng dẫn.
+- Dẫn đường sử dụng lộ trình qua cổng hiện có. Trong khu nhiệm vụ, nút hướng dẫn chọn quái hoặc cụm thảo còn sẵn gần nhất. Người chơi có thể tự đánh, tự di chuyển hoặc chọn chế độ Tự Động Làm. Phần thưởng do hệ thống chính tuyến cấp tự động.
+- Không thêm trường vào hồ sơ. Có thể mở hướng dẫn bằng phiên Studio riêng tại `/?admin=1&studio=base&map=village&huongdan=1`.
+
 ## 1. Mục tiêu và trạng thái
 
 Người dùng muốn xây dựng bản game thế hệ mới từ chính Mặc Kiếm Lưu Vân, giữ nguyên tài nguyên, nội dung và trải nghiệm cũ, nhưng chuyển sang kiến trúc dữ liệu và bộ công cụ chỉnh sửa trực quan bằng tiếng Việt. Không làm tổn hại bản 4.2.1 đang hoạt động. Không sao chép game khác hoặc tài nguyên có bản quyền của bên khác.

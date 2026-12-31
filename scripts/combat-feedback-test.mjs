@@ -1,7 +1,45 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {comboFeedback,syncComboFeedback,powerFeedback,createPowerGainPresenter,positionPowerGain} from '../src/combatFeedbackUI.js';
-import {drawPowerGainAura} from '../src/combatFeedbackVfx.js';
+import {drawPowerGainAura,drawLandingMark,landingInThreat,LANDING_MARK_SECONDS,
+ drawLandingGuide,nearestLandingOutsideThreats} from '../src/combatFeedbackVfx.js';
+import {CollisionField} from '../src/collision.js';
+const mark={x:37,y:12,time:2},ellipse={x:0,y:0,radius:25,radiusX:50};
+assert.equal(landingInThreat(mark,[ellipse]),true);
+assert.equal(landingInThreat({...mark,y:20},[ellipse]),false);
+assert.equal(landingInThreat({x:5,y:4},[{x:0,y:0,angle:0,skill:{shape:'line',width:10,length:20}}]),true);
+assert.equal(landingInThreat({x:5,y:4},[{x:0,y:0,angle:0,skill:{shape:'ring',innerRadius:10,radius:20}}]),false);
+const landingCalls=[];
+const landingCtx={globalAlpha:1,save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},fillRect(){},
+ translate(...point){landingCalls.push(point);},scale(){},stroke(){landingCalls.push(this.strokeStyle);},
+ setLineDash(pattern){landingCalls.push(pattern);}};
+drawLandingMark(landingCtx,mark,2.2,1,true);
+assert.deepEqual(landingCalls,[[37,12],'#10252a','#ffd078']);
+drawLandingMark(landingCtx,mark,2+LANDING_MARK_SECONDS+.01,1,false);
+assert.equal(landingCalls.length,3);
+landingCalls.length=0;
+drawLandingMark(landingCtx,{x:37,y:12},42,1,false,true);
+assert.deepEqual(landingCalls,[[37,12],[4,4],'#10252a','#b4ffed']);
+landingCalls.length=0;
+drawLandingMark(landingCtx,{x:37,y:12},42,1,true,true);
+assert.deepEqual(landingCalls,[[37,12],[4,4],'#10252a','#ffd078']);
+const origin={x:300,y:300},zone={w:640,h:640};
+const hazards=[{...origin,radius:62},{x:300,y:240,radius:41},{x:360,y:300,radius:35}];
+const clearField=new CollisionField(zone,[]);
+const nearest=nearestLandingOutsideThreats(origin,hazards,clearField,clearField);
+assert.ok(nearest&&!landingInThreat(nearest,hazards));
+assert.equal(Math.hypot(nearest.x-origin.x,nearest.y-origin.y),Math.hypot(60,18));
+const water={x:nearest.x,y:nearest.y,r:13,flyPassable:true};
+const wall={x1:240,x2:248,y1:252,y2:330};
+const walkField=new CollisionField(zone,[water,wall],'walk');
+const flyField=new CollisionField(zone,[water,wall],'fly');
+const reachable=nearestLandingOutsideThreats(origin,hazards,walkField,flyField);
+assert.ok(reachable&&walkField.free(reachable)&&flyField.clear(origin,reachable)&&!landingInThreat(reachable,hazards));
+assert.notDeepEqual(nearest,reachable);
+assert.equal(nearestLandingOutsideThreats(origin,[{...origin,radius:500}],clearField,clearField),null);
+landingCalls.length=0;
+drawLandingGuide({...landingCtx,rotate(){},closePath(){}},origin,nearest,1);
+assert.deepEqual(landingCalls,[[300,300],'#10252a','#79ffdd']);
 const makeElement=()=>{
  const children=new Map(),classes=new Set(['hidden']),attrs={};
  return {dataset:{},style:{},textContent:'',attrs,classes,hidden:false,

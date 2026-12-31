@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // 5x12 Sprite Sheet Animation Loader for Linh Lộ Cốc (dewGrove)
 // Layout (1344x756, 5 rows x 12 cols = 60 RGBA frames):
 //   Row 0: dewHare    (Linh Thỏ Tai Lá)     | 0-3 Idle, 4-7 Move, 8-11 Attack
@@ -22,6 +23,7 @@ export const LINH_LO_COC_KINDS = Object.keys(KIND_ROW);
 let sheetImg = null;
 let ready = false;
 let loading = false;
+let pendingImage=null;
 const frameCache = new Map();
 
 function sliceCell(col, row) {
@@ -64,9 +66,11 @@ function sliceCell(col, row) {
 }
 
 export function preloadLinhLoCocSheet() {
-  if (ready || loading || typeof Image !== 'function') return;
+  if(loading){trackSceneImage(pendingImage);return;}
+  if (ready || typeof Image !== 'function') return;
   loading = true;
   const img = new Image();
+  pendingImage=trackSceneImage(img);
   img.onload = () => {
     sheetImg = img;
     ready = true;

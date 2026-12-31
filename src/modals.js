@@ -11,13 +11,13 @@ import { describeSkillDetail } from './skillDescriptions.js';
 import { getChronicleTitle } from './chronicle.js';
 import { renderForgeModal, tribulationMarkup } from './forgeTribulationUI.js';
 import { OPS_DEFAULT, activeEvents, eventRates, EVENT_TYPES, formatVnDate } from './gameOps.js';
-import {renderBaoCac} from './baoCacUI.js';
+import {renderBaoCac} from './baoCacUI.js?v=20261230-mobile-panels';
 import {renderEventBoard} from './eventBoardUI.js';
 import { ADVANCED_RECIPES, ADVANCED_ITEM_NAMES, DUNGEON_MODES } from './cultivationDepth.js';
 import { renderDepthPanel } from './cultivationDepthUI.js';
 import { spiritAtlasMarkup } from './spiritAtlas.js';
 import { sectMarkup, joinSect, donateSect, equipFormation, fightSectBoss, fightSectWar } from './sect.js';
-import { wardrobeMarkup, drawWardrobeAvatar, bindWardrobeSkins } from './wardrobe.js?v=20261230skins';
+import { wardrobeMarkup, drawWardrobeAvatar, bindWardrobeSkins } from './wardrobe.js?v=20261230-mobile-panels';
 import { skillPreviewMarkup, bindSkillPreview } from './skillPreview.js?v=20261226q';
 import { skillLoadoutMarkup, bindSkillLoadout, dualLoadoutMarkup, bindDualLoadout, replaceDualWeapon, normalizeDualSkillConfig, swapDualWeaponsConfig } from './skillLoadout.js';
 import { hasWeaponLevels, getUnlockedWeaponLevel, getActiveWeaponLevel, setActiveWeaponLevel, getWeaponLevelIconUrl, getWeaponLevelInfo, MAX_WEAPON_VISUAL_LEVEL, FORGE_MATERIALS, getForgeStatus, forgeWeaponLevel } from './weaponLevels.js';
@@ -43,6 +43,7 @@ import {
 import { getWorldBossState, getSortedDamageBoard, attackWorldBoss } from './worldBoss.js';
 import { GEAR_STAT_DEFS, STAT_SCALE, isScaledFlatStat, formatGearStats, calcGearItemScore } from './gearStats.js';
 import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20261226p';
+import { starterQuestStep, guideStarterQuest } from './starterQuestGuide.js';
 import { mortalAtlasMarkup, atlasDetail, atlasNeighbors } from './atlas.js';
 import {worldGroup} from './worldHierarchy.js';
 import {hierarchyDiagram,hierarchyDistrict,hierarchyDetail} from './worldHierarchyUI.js';
@@ -108,7 +109,7 @@ import {
   MAX_CHARACTER_SLOTS,
   saveProfile
 } from './state.js?v=20261229batch1';
-import { getGearIconUrl, getMountIconUrl, getWingIconUrl, getWeaponArtUrl, getOrbIconUrl, getUiIconUrl } from './itemArt.js';
+import { getGearIconUrl, getMountIconUrl, getWingIconUrl, getWeaponArtUrl, getOrbIconUrl, getUiIconUrl, getWorkshopIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
 import { sound, audioSettingsMarkup, bindAudioSettings } from './audio.js';
 import { MAX_ENHANCE_LEVEL, getEnhanceConfig, getEffectiveEnhanceRate, getEnhanceVisualTier } from './enhanceSystem.js';
@@ -120,7 +121,7 @@ const MODAL_TITLES = {
   cultivation: 'Tu Hành · Cảnh Giới & Ngũ Hành',
   bag: 'Trang Bị & Hành Trang',
   mounts: 'Ngự Kiếm & Vũ Dực',
-  workshop: 'Bách Công Phường · Đan Phòng & Lễ Bao',
+  workshop: 'Bách Công Phường',
   quests: 'Nhiệm Vụ Chính Tuyến',
   map: 'DƯ ĐỒ',
   settings: 'Cài Đặt Hệ Thống',
@@ -137,6 +138,7 @@ const MODAL_TITLES = {
 function pxImg(url, cls = 'xs') {
   return `<img class="px-icon ${cls}" src="${url}" alt="" />`;
 }
+const featureImg = name => pxImg(`assets/ui/feature-icons/${name}.png`);
 
 function fmtStats(stats) {
   return formatGearStats(stats);
@@ -194,7 +196,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       { id: 'cultivation', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/cultivation.png" alt="" aria-hidden="true">', label: 'Tu Hành', dot: canBreak || offlineReady },
       { id: 'mounts', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/flying-sword.png" alt="" aria-hidden="true">', label: 'Phi Kiếm', dot: false },
       { id: 'quests', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/quest.png" alt="" aria-hidden="true">', label: 'Nhiệm Vụ', dot: questReady || dailyReady || sideQuestReady || hubAlerts.any },
-      { id: 'workshop', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/alchemy.png" alt="" aria-hidden="true">', label: 'Bách Công', dot: false },
+      { id: 'workshop', icon: pxImg(getWorkshopIconUrl('alchemy')), label: 'Bách Công', dot: false },
       { id: 'character', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/character.png" alt="" aria-hidden="true">', label: 'Nhân Vật', dot: false },
       { id: 'friends', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/friends.png" alt="" aria-hidden="true">', label: 'Đồng Đạo', dot: false },
       { id: 'welfare', icon: '<img class="qm-event-icon feature-icon" src="assets/ui/feature-icons/festival.png" alt="" aria-hidden="true">', label: 'Hoạt Động', dot: welfareDot },
@@ -337,34 +339,34 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     bodyEl.innerHTML=`
       <div class="settings-modal-stack">
         <section class="settings-card">
-          <div class="settings-card-head">🎥 Chế Độ Camera</div>
+          <div class="settings-card-head">${pxImg('assets/ui/hud-v392/view.png')} Chế Độ Camera</div>
           <p class="settings-note">Điện thoại tự đổi bố cục khi xoay ngang; khi xoay dọc sẽ trở lại góc nhìn đã chọn.</p>
           <div class="settings-cam-grid">
             ${modes.map(m=>`<button type="button" class="settings-cam-btn ${curMode===m.id?'active':''}" data-set-cam="${m.id}"><b>${m.label}</b><small>${m.desc}</small></button>`).join('')}
           </div>
         </section>
         <section class="settings-card">
-          <div class="settings-card-head">🎵 Âm Thanh &amp; Nhạc Nền</div>
+          <div class="settings-card-head">${featureImg('sound')} Âm Thanh &amp; Nhạc Nền</div>
           ${audioSettingsMarkup()}
         </section>
         <section class="settings-card">
-          <div class="settings-card-head">⚙️ Tùy Chọn Hệ Thống</div>
+          <div class="settings-card-head">${featureImg('settings')} Tùy Chọn Hệ Thống</div>
           <label class="settings-toggle-row">
             <span>Tự đóng gợi ý mặc trang bị sau 5 giây</span>
             <input type="checkbox" id="settings-auto-prompt" ${autoPrompt?'checked':''} />
           </label>
           <div class="settings-sys-actions">
-            <button type="button" class="settings-action-btn" id="settings-open-autoheal">💊 Cài đặt Tự Hồi</button>
-            <button type="button" class="settings-action-btn is-gold" id="settings-open-autofarm">⚔️ Auto Farm Quái</button>
-            <button type="button" class="settings-action-btn is-gold" id="settings-open-giftcode">🎟 Nhập Giftcode</button>
-            <button type="button" class="settings-action-btn" id="settings-open-feedback">🐞 Báo lỗi / Góp ý</button>
-            <button type="button" class="settings-action-btn is-gold" id="settings-open-friends">👥 Tài Khoản &amp; Bạn Bè</button>
-            ${p._guestLocal ? `<button type="button" class="settings-action-btn is-gold" id="settings-guest-register">📜 Tạo Tài Khoản (Lưu Khách)</button>` : ''}
+            <button type="button" class="settings-action-btn" id="settings-open-autoheal">${pxImg('assets/ui/hud-v392/auto-heal.png')} Cài đặt Tự Hồi</button>
+            <button type="button" class="settings-action-btn is-gold" id="settings-open-autofarm">${featureImg('weapons')} Auto Farm Quái</button>
+            <button type="button" class="settings-action-btn is-gold" id="settings-open-giftcode">${pxImg('assets/ui/refined-icons/gift-ticket.png')} Nhập Giftcode</button>
+            <button type="button" class="settings-action-btn" id="settings-open-feedback">${pxImg('assets/ui/refined-icons/feedback.png')} Báo lỗi / Góp ý</button>
+            <button type="button" class="settings-action-btn is-gold" id="settings-open-friends">${featureImg('friends')} Tài Khoản &amp; Bạn Bè</button>
+            ${p._guestLocal ? `<button type="button" class="settings-action-btn is-gold" id="settings-guest-register">${featureImg('quest')} Tạo Tài Khoản (Lưu Khách)</button>` : ''}
             <button type="button" class="settings-action-btn is-gold" id="settings-open-online">Tiên Hội · Trực tuyến</button>
             <button type="button" class="settings-action-btn is-gold" id="settings-server-events">Sự kiện máy chủ</button>
             ${(canUseAdminTest() || isAdminPanelAllowed())?'<a class="settings-action-btn is-gold" href="game-ops.html" target="_blank" rel="noopener">Điều hành sự kiện & danh mục ↗</a>':''}
             ${(canUseAdminTest() || isAdminPanelAllowed())?'<a class="settings-action-btn is-gold" href="admin.html" target="_blank" rel="noopener">Trang quản trị game ↗</a>':''}
-            ${isAdminPanelAllowed()?`<button type="button" class="settings-action-btn is-gold" id="settings-open-admin">🛠 Bảng Test Admin</button>`:''}
+            ${isAdminPanelAllowed()?`<button type="button" class="settings-action-btn is-gold" id="settings-open-admin">${pxImg('assets/ui/hud-v392/admin.png')} Bảng Test Admin</button>`:''}
           </div>
         </section>
       </div>
@@ -1152,6 +1154,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   }
 
   if (type === 'bag') {
+    const view=world._bagOpenCharacter?'equipment':world._bagView||'inventory';
+    world._bagView=view;
     const cap = p.bagCapacity || 60;
     const cat = world._bagCat || 'all';
     const sortBy = world._bagSort || 'rarity';
@@ -1546,15 +1550,28 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
 
     const craftList=Object.values(equipmentRules(p)?.items||{}).filter(t=>t.craftIron>0&&p.realmIdx>=t.minRealm);
     const craftHtml=craftList.length?`<details class="wardrobe-craft"><summary>Luyện Khí · Chế tạo trang bị</summary><select id="b-craft-gear" aria-label="Mẫu chế tạo">${craftList.map(t=>`<option value="${t.id}">${t.name} · ${t.craftIron} Thiết / ${t.craftCost||0} NB</option>`).join('')}</select><button class="ui-btn-sm" id="b-craft-do">Chế tạo</button></details>`:'';
-    bodyEl.innerHTML = wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded:!!world._bagStatsExpanded,pickupExpanded:!!world._bagPickupExpanded,inlineDetail:!popupHtml})+craftHtml+popupHtml;
+    bodyEl.innerHTML = wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter,filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded:!!world._bagStatsExpanded,pickupExpanded:!!world._bagPickupExpanded,inlineDetail:!popupHtml,view})+(view==='inventory'?craftHtml:'')+popupHtml;
+    bodyEl.querySelectorAll('[data-bag-view]').forEach(button=>button.addEventListener('click',()=>{
+      const next=button.dataset.bagView;
+      if(next===view)return;
+      world._bagView=next;
+      world._bagSelectedKey=null;
+      world._bagSlotFilter=null;
+      rerender(false);
+      bodyEl.scrollTop=0;
+      bodyEl.querySelector(`[data-bag-view="${next}"]`)?.focus({preventScroll:true});
+    }));
     bodyEl.querySelector('.wardrobe-stats-more')?.addEventListener('toggle',ev=>{world._bagStatsExpanded=ev.currentTarget.open;});
     bodyEl.querySelector('.wardrobe-pickup-more')?.addEventListener('toggle',ev=>{world._bagPickupExpanded=ev.currentTarget.open;});
     bodyEl.querySelector('#b-craft-do')?.addEventListener('click',()=>{const t=equipmentRules(p)?.items[bodyEl.querySelector('#b-craft-gear').value];if(!t||!confirm('Chế tạo '+t.name+' với '+t.craftIron+' Huyền Thiết và '+(t.craftCost||0)+' Nguyên Bảo?'))return;const r=craftEquipment(p,t.id);world.onLootLog(r.msg);if(r.ok){saveProfile(p);onRefreshHud?.();world._bagSelectedKey='bag:'+r.gear.uid;}rerender();});
-    drawWardrobeAvatar(bodyEl.querySelector('.wardrobe-avatar'),p);
+    if(view==='equipment')drawWardrobeAvatar(bodyEl.querySelector('.wardrobe-avatar'),p);
+    const focusSkin=world._bagFocusSkin;
     bindWardrobeSkins(bodyEl,p,saveProfile,()=>{
       world._baoOpenCharacter=true;
+      world._baoReturnItem=focusSkin||null;
       world.onOpenModal?.('baoCac');
-    },world._bagOpenCharacter===true);
+    },world._bagOpenCharacter===true,focusSkin);
+    world._bagFocusSkin=null;
     world._bagOpenCharacter=false;
     bodyEl.querySelector('#gear-cmp-backdrop')?.addEventListener('click', (ev) => {
       if (ev.target.id === 'gear-cmp-backdrop') {
@@ -1567,7 +1584,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       rerender();
     };
     bodyEl.querySelectorAll('[data-empty-slot]').forEach(b=>b.addEventListener('click',()=>{
-      world._bagSlotFilter=b.dataset.emptySlot;world._bagCat='equip';world._bagElement='*';world._bagSelectedKey=null;rerender();
+      world._bagView='inventory';world._bagSlotFilter=b.dataset.emptySlot;world._bagCat='equip';world._bagElement='*';world._bagSelectedKey=null;rerender(false);bodyEl.scrollTop=0;
     }));
     bodyEl.querySelector('#b-clear-slot')?.addEventListener('click',()=>{world._bagSlotFilter=null;rerender();});
     bodyEl.querySelectorAll('#b-close-detail').forEach(btn=>btn.addEventListener('click',()=>{world._bagSelectedKey=null;rerender();bodyEl.scrollTop=0;}));
@@ -2039,54 +2056,52 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
   }
 
   if (type === 'workshop') {
+    const recipes = [...ALCHEMY_RECIPES, ...ADVANCED_RECIPES];
+    const stock = [
+      ...new Set(recipes.flatMap(recipe => Object.keys(recipe.costHerb))),
+      ...ALCHEMY_RECIPES.map(recipe => recipe.id),
+      'jade'
+    ];
     bodyEl.innerHTML = `
-      <div class="ui-card chronicle-quest-entry"><div><b>Luyện Khí Các</b><small>Tinh luyện đồ thừa · Khảm linh văn</small></div><button class="ui-btn-sm red" id="m-forge-open">Mở lò</button></div>
-      <div class="ui-card">
-        <div style="font-weight:700;color:#f4d382;margin-bottom:5px">Nguyên Liệu & Đan Dược Hiện Có</div>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;color:#d0ecf0">
-          <span class="item-visual-row">${pxImg(getUiIconUrl('herb1'), 'sm')} Thanh Lộ Thảo: <b>${p.items.herb1 || 0}</b></span>
-          <span class="item-visual-row">${pxImg(getUiIconUrl('herb2'), 'sm')} Bách Niên Thảo: <b>${p.items.herb2 || 0}</b></span>
-          <span class="item-visual-row">${pxImg(getUiIconUrl('herb3'), 'sm')} Tử Vân Chi: <b>${p.items.herb3 || 0}</b></span>
-          <span class="item-visual-row">${pxImg(getUiIconUrl('jade'), 'sm')} Linh Ngọc: <b>${p.jade}</b></span>
-          <span class="item-visual-row">${pxImg(getUiIconUrl('hpPot'), 'sm')} Hồi Xuân Đan: <b>${p.items.hpPot || 0}</b></span>
-          <span class="item-visual-row">${pxImg(getUiIconUrl('mpPot'), 'sm')} Hồi Linh Đan: <b>${p.items.mpPot || 0}</b></span>
-          <span class="item-visual-row">${pxImg(getUiIconUrl('cultivatePill'), 'sm')} Tụ Khí Đan: <b>${p.items.cultivatePill || 0}</b></span>
-          <span class="item-visual-row">${pxImg(getUiIconUrl('breakthroughPill'), 'sm')} Trúc Cơ Đan: <b>${p.items.breakthroughPill || 0}</b></span>
-        </div>
-      </div>
-
-      <div class="ui-card">
-        <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Đan Phòng Luyện Chế</div>
-        ${[...ALCHEMY_RECIPES,...ADVANCED_RECIPES].map((r) => {
-          const herbStr = Object.entries(r.costHerb)
-            .map(([k,v])=>`${ADVANCED_ITEM_NAMES[k]||k} x${v}`)
-            .join(', ');
-          return `
-            <div class="ui-card" style="margin-bottom:6px">
-              <div class="ui-row">
-                <div class="item-visual-row" style="min-width:0;flex:1">
-                  <div class="item-icon-frame rar-border-1">${pxImg(getUiIconUrl(r.id), 'lg')}</div>
-                  <div>
-                    <b style="color:#8cf7ea">${r.name}</b>
-                    <div style="font-size:11px;color:#b8d2e0">${r.desc}</div>
-                    <div style="font-size:10px;color:#e8cb84">Cần: ${herbStr} + ${pxImg(getUiIconUrl('jade'), 'xs')} ${r.costJade} (${Math.round(r.successRate * 100)}%)</div>
-                  </div>
-                </div>
-                <button class="ui-btn-sm red" data-brew="${r.id}" ${(p.realmIdx||0)<(r.realm||0)?'disabled':''}>Luyện</button>
-              </div>
+      <section class="workshop-forge ui-card">
+        ${pxImg(getWorkshopIconUrl('alchemy'), 'lg')}
+        <div><h3>Luyện Khí Các</h3><p>Tinh luyện đồ thừa · Khảm linh văn</p></div>
+        <button type="button" class="ui-btn-sm red" id="m-forge-open">Mở lò</button>
+      </section>
+      <section class="ui-card workshop-stock">
+        <h3>Nguyên liệu & đan dược hiện có</h3>
+        <ul>${stock.map(id => {
+          const name = id === 'jade' ? 'Linh Ngọc' : ADVANCED_ITEM_NAMES[id] || recipes.find(recipe => recipe.id === id)?.name || id;
+          return `<li>${pxImg(getWorkshopIconUrl(id), 'sm')}<span>${name}</span><b>${formatNumber((id === 'jade' ? p.jade : p.items[id]) || 0)}</b></li>`;
+        }).join('')}</ul>
+      </section>
+      <section class="workshop-recipes">
+        <h3>Đan Phòng Luyện Chế</h3>
+        ${recipes.map(r => `
+          <article class="ui-card workshop-recipe">
+            <div class="workshop-item-icon">${pxImg(getWorkshopIconUrl(r.id), 'lg')}</div>
+            <div class="workshop-recipe-info">
+              <b>${r.name}</b>
+              <p>${r.desc}</p>
+              <ul class="workshop-cost" aria-label="Nguyên liệu và tỷ lệ thành công">
+                ${Object.entries(r.costHerb).map(([id, count]) => `<li>${pxImg(getWorkshopIconUrl(id))} ${ADVANCED_ITEM_NAMES[id] || id} ×${count}</li>`).join('')}
+                <li>${pxImg(getWorkshopIconUrl('jade'))} ${formatNumber(r.costJade)} Linh Ngọc</li>
+                <li>${Math.round(r.successRate * 100)}% thành công</li>
+              </ul>
             </div>
-          `;
-        }).join('')}
-      </div>
+            <button type="button" class="ui-btn-sm red" data-brew="${r.id}" aria-label="Luyện ${r.name}" ${(p.realmIdx || 0) < (r.realm || 0) ? 'disabled' : ''}>Luyện</button>
+          </article>
+        `).join('')}
+      </section>
 
-      <div class="ui-card">
-        <div style="font-weight:700;color:#f4d382;margin-bottom:5px">${pxImg(getUiIconUrl('gift'), 'sm')} Đổi Mã Lễ Bao</div>
-        <div class="ui-row">
-          <input id="m-code-input" type="text" placeholder="Nhập mã (VD: VBVD-SKILL-2026)" style="flex:1;background:#06131d;border:1px solid #7f5d29;color:#fff;padding:6px 8px;border-radius:4px;font-size:12px" />
-          <button id="m-code-btn" class="ui-btn-sm red">Nhận</button>
+      <section class="ui-card workshop-gift">
+        <h3>${pxImg(getWorkshopIconUrl('gift'), 'sm')} Đổi Mã Lễ Bao</h3>
+        <div class="workshop-gift-row">
+          <input id="m-code-input" type="text" aria-label="Mã lễ bao" placeholder="Nhập mã lễ bao" />
+          <button type="button" id="m-code-btn" class="ui-btn-sm red">Nhận</button>
         </div>
-        <div style="font-size:10px;color:#98b2c4;margin-top:4px">Gợi ý mã tân thủ: <b>VBVD-SKILL-2026</b> · <b>TAN-THU-MAN-DOC</b></div>
-      </div>
+        <p>Gợi ý mã tân thủ: <b>VBVD-SKILL-2026</b> · <b>TAN-THU-MAN-DOC</b></p>
+      </section>
     `;
 
     bodyEl.querySelectorAll('[data-brew]').forEach((b) => {
@@ -2120,6 +2135,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     const mainReady = Boolean(active && p.questProgress >= active.goal);
     const sideReady = hasClaimableSideQuest(p);
     const qTab = bodyEl._questTab || 'main';
+    const starter = starterQuestStep(active,world.zone.id);
 
     const tabsHtml = `
       <div class="qh-tabs" role="tablist" aria-label="Phân loại nhiệm vụ">
@@ -2134,7 +2150,20 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
     let paneHtml = '';
     if (qTab === 'main') {
       paneHtml = `
-        <div class="ui-card equipped">
+        ${starter?`<section class="starter-quest-guide" aria-labelledby="starter-quest-title">
+          <div class="starter-quest-heading"><h3 id="starter-quest-title">Bước ${starter.number}/3 · ${active.title}</h3>
+            <span aria-label="Tiến độ nhiệm vụ">${p.questProgress}/${active.goal}</span></div>
+          <p>${active.desc}.</p>
+          <p>${starter.travel?'Bấm Dẫn đường để đi qua cổng tới khu nhiệm vụ. ':''}${starter.tip}</p>
+          <div class="starter-quest-actions">
+            <button type="button" class="ui-btn-sm red" id="m-starter-guide">${starter.action}</button>
+            <button type="button" class="ui-btn-sm" id="m-starter-manual">Tự làm</button>
+            <button type="button" class="ui-btn-sm" id="m-auto-quest">Tự Động Làm</button>
+          </div>
+          <p class="starter-quest-reward">Hoàn thành là nhận tự động ${formatNumber(active.rewardXp)} Tu Vi và ${formatNumber(active.rewardJade)} Linh Ngọc.</p>
+          <p id="m-starter-message" role="status"></p>
+        </section>`:''}
+        ${starter?'':`<div class="ui-card equipped">
           <div class="ui-row">
             <b style="color:#ffe58f">${active ? `◆ Chính Tuyến: ${active.title}` : 'Đã Hoàn Thành Thiên Lộ Phi Thăng!'}</b>
             ${active ? `<button id="m-auto-quest" class="ui-btn-sm red">Tự Động Làm</button>` : ''}
@@ -2148,7 +2177,7 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
                  ${Object.entries(active.rewardItems||{}).map(([id,n])=>`<div class="forge-ok">${pxImg(getUiIconUrl(id),'xs')} +${n} ${FORGE_MATERIALS[id]?.name||id}</div>`).join('')}`
               : '<div style="margin-top:4px;color:#98b2c4">Hãy chuyển sang tab Ma Giới, Nhật Khóa hoặc Thử Thách để tiếp tục nhận thưởng!</div>'
           }
-        </div>
+        </div>`}
         <div class="ui-card chronicle-quest-entry"><div><b>Sổ Thiên Đạo</b><small>Yêu phổ · Truy nã · Tuần lịch · Danh hiệu</small></div><button type="button" class="ui-btn-sm red" id="m-chronicle">Mở sổ</button></div>
         <div class="ui-card">
           <div style="font-weight:700;color:#f4d382;margin-bottom:6px">Lộ Trình Chính Tuyến · ${Math.min(p.questIdx,QUEST_CHAIN.length)}/${QUEST_CHAIN.length}</div>
@@ -2220,7 +2249,8 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       paneHtml = renderChallengesPanel(p);
     }
 
-    bodyEl.innerHTML = tabsHtml + (p._studioSandbox && world.studioContent ? '<div class="ui-card ui-row"><b>Nhiệm Vụ Địa Vực</b><button class="ui-btn-sm red" id="m-region-quests">Mở</button></div>' : '') + paneHtml;
+    const regionEntry=p._studioSandbox && world.studioContent ? '<div class="ui-card ui-row"><b>Nhiệm Vụ Địa Vực</b><button class="ui-btn-sm red" id="m-region-quests">Mở</button></div>' : '';
+    bodyEl.innerHTML=tabsHtml+(qTab==='main'&&starter?paneHtml+regionEntry:regionEntry+paneHtml);
     bodyEl.querySelector('#m-region-quests')?.addEventListener('click',()=>{world._regionDialogueId='';world.onOpenModal('region');});
 
     bodyEl.querySelectorAll('[data-qtab]').forEach((btn) => {
@@ -2230,6 +2260,12 @@ export function renderModalContent({ type, world, bodyEl, titleEl, closeModal, o
       });
     });
     bodyEl.querySelector('#m-chronicle')?.addEventListener('click',()=>world.onOpenModal('chronicle'));
+    bodyEl.querySelector('#m-starter-guide')?.addEventListener('click',()=>{
+      const message=guideStarterQuest(world,getActiveQuest(p));
+      if(message)bodyEl.querySelector('#m-starter-message').textContent=message;
+      else closeModal();
+    });
+    bodyEl.querySelector('#m-starter-manual')?.addEventListener('click',closeModal);
     bindCityOrders({world,bodyEl,closeModal,onRefreshHud,rerender});
     bodyEl.querySelector('#m-auto-quest')?.addEventListener('click', () => {
       if(world.startAutoQuest({ walk: true }))closeModal();
@@ -2735,7 +2771,7 @@ function renderMailModal({ world, bodyEl, titleEl, onRefreshHud }) {
 }
 
 function renderGiftcodeModal({ world, bodyEl, titleEl, onRefreshHud }) {
-  titleEl.textContent = '🎟 Nhập Giftcode';
+  titleEl.textContent = 'Nhập Giftcode';
   const draw = (msg = '') => {
     bodyEl.innerHTML = `
       <div class="ol-wrap">
@@ -2758,7 +2794,7 @@ function renderGiftcodeModal({ world, bodyEl, titleEl, onRefreshHud }) {
 }
 
 function renderFeedbackModal({ world, bodyEl, titleEl }) {
-  titleEl.textContent = '🐞 Báo Lỗi / Góp Ý';
+  titleEl.textContent = 'Báo Lỗi / Góp Ý';
   const draw = (msg = '') => {
     bodyEl.innerHTML = `
       <div class="ol-wrap">
@@ -2781,7 +2817,7 @@ function renderFeedbackModal({ world, bodyEl, titleEl }) {
 }
 
 function renderRankModal({ world, bodyEl, titleEl, closeModal, onRefreshHud }) {
-  titleEl.textContent = '🏆 Bảng Xếp Hạng Top 50';
+  titleEl.textContent = 'Bảng Xếp Hạng Top 50';
   let tab = 'cp';
   const draw = async () => {
     const { rows, myRank } = await fetchLeaderboard(world.profile, tab);
@@ -2814,7 +2850,7 @@ function renderRankModal({ world, bodyEl, titleEl, closeModal, onRefreshHud }) {
 }
 
 function renderWorldChatV2Modal({ world, bodyEl, titleEl }) {
-  titleEl.textContent = '💬 Kênh Trò Chuyện';
+  titleEl.textContent = 'Kênh Trò Chuyện';
   let activeChannel = world._activeChatChannel || 'world';
   let targetName = world._whisperTargetName || '';
   world._whisperTargetName = '';
@@ -2896,7 +2932,7 @@ function renderWorldChatV2Modal({ world, bodyEl, titleEl }) {
 }
 
 function renderWelfareModal({ world, bodyEl, titleEl, onRefreshHud }) {
-  titleEl.textContent = '🎁 Phúc Lợi';
+  titleEl.textContent = 'Phúc Lợi';
   ensureOnlineState(world.profile);
   let tab = 'checkin';
   const draw = (note = '') => {
@@ -2950,7 +2986,7 @@ function renderWelfareModal({ world, bodyEl, titleEl, onRefreshHud }) {
 }
 
 function renderWorldBossModal({ world, bodyEl, titleEl, onRefreshHud }) {
-  titleEl.textContent = '🐉 Boss Thế Giới';
+  titleEl.textContent = 'Boss Thế Giới';
   const draw = async (note = '') => {
     const boss = await getWorldBossState();
     const pct = Math.max(0, Math.min(100, ((boss.hp || 0) / Math.max(1, boss.maxHp || 1)) * 100));

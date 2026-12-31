@@ -7,3 +7,9 @@
 - Xác nhận mua, không mua trùng, thay/ẩn ngoại trang, rollback ví và sở hữu khi lưu lỗi. Nếu chưa trang bị vật phẩm gốc, lựa chọn ngoại trang chờ áp dụng.
 - Không đổi danh mục 10 phi kiếm/10 vũ dực gốc, không cộng sức mạnh. Nạp thật tương lai phải có cổng thanh toán được duyệt, webhook xác minh chữ ký, idempotency theo mã giao dịch, sổ cái và ví server-side theo tài khoản, giao dịch mua nguyên tử; không tin số dư do client gửi. Không mở giao dịch cho hồ sơ cloud; chưa nối hệ thống xác thực giao dịch server hay đồng bộ diện mạo mới nhiều client.
 - Kiểm thử: scripts/bao-cac-test.mjs và smoke-test.mjs, giữ nguyên cấu trúc local 5280.
+
+## Điều hướng ngoại trang nhân vật
+
+- Nút **Đến ô Ngoại trang** mở bộ sưu tập và cuộn tới đúng món đang xem trong Bảo Các. Người chơi chọn **Mặc vào ô** để áp dụng. Nút **Đến Bảo Các** đưa người chơi về đúng món đã mở từ cửa hàng.
+- Lựa chọn điều hướng nằm trong phiên chơi và được dùng một lần khi mở bảng đích. Dữ liệu lưu ví và ngoại trang dùng cấu trúc hiện có.
+- Kiểm tra xem trước, nạp thử, mua, mặc, tháo và quay về món đã chọn bằng hai phiên Chromium tạm ở 390 × 844 và 844 × 390. Cả hai lượt dùng phòng thử Studio local.

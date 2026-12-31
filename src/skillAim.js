@@ -43,7 +43,24 @@ export function drawSkillAim(ctx,a,zoom=1){
  }else{
   const centered=form==='self'||form==='chain';circle(centered?sx:x,centered?sy:y,radius);ctx.fill();ctx.globalAlpha=.88;ctx.stroke();
  }
- if(form!=='self'){ctx.globalAlpha=.85;ctx.setLineDash?.([4*scale,4*scale]);line(sx,sy,x,y);ctx.setLineDash?.([]);ctx.lineWidth=2*scale;circle(x,y,10*scale);ctx.stroke();line(x-15*scale,y,x+15*scale,y);line(x,y-15*scale,x,y+15*scale);}
+ if(form!=='self'){
+  ctx.globalAlpha=.94;
+  ctx.setLineDash?.([4*scale,4*scale]);
+  ctx.lineWidth=3.5*scale;ctx.strokeStyle='#142329';line(sx,sy,x,y);
+  ctx.lineWidth=1.5*scale;ctx.strokeStyle='#a7f5ee';line(sx,sy,x,y);
+  ctx.setLineDash?.([]);
+  ctx.beginPath();ctx.arc(x,y,9*scale,0,Math.PI*2);
+  ctx.moveTo(x-14*scale,y);ctx.lineTo(x+14*scale,y);
+  ctx.moveTo(x,y-14*scale);ctx.lineTo(x,y+14*scale);
+  ctx.lineWidth=4*scale;ctx.strokeStyle='#142329';ctx.stroke();
+  ctx.lineWidth=1.75*scale;ctx.strokeStyle='#d9fff7';ctx.stroke();
+ }
  if(a.target&&form!=='self'){ctx.strokeStyle='#fff0ad';ctx.globalAlpha=.95;circle(a.target.x,a.target.y,19*scale);ctx.stroke();}
- ctx.globalAlpha=1;ctx.font='bold '+(12*scale)+'px sans-serif';ctx.textAlign='center';ctx.lineWidth=3*scale;ctx.strokeStyle='#17252b';ctx.fillStyle='#e8f7dc';const txt=a.clamped?'Giới hạn tầm đánh':form==='self'?'Chiêu quanh bản thân':'Thả để thi triển';ctx.strokeText(txt,sx,sy-53*scale);ctx.fillText(txt,sx,sy-53*scale);ctx.restore();
+ const caption=a.clamped?'Giới hạn tầm đánh':form==='self'?'Chiêu quanh bản thân':'';
+ if(caption){
+  ctx.globalAlpha=1;ctx.font='bold '+(12*scale)+'px sans-serif';ctx.textAlign='center';
+  ctx.lineWidth=3*scale;ctx.strokeStyle='#17252b';ctx.fillStyle='#e8f7dc';
+  ctx.strokeText(caption,sx,sy-53*scale);ctx.fillText(caption,sx,sy-53*scale);
+ }
+ ctx.restore();
 }

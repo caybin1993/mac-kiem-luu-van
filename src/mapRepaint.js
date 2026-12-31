@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // Biệt cảnh Phàm Giới. Chỉ thay lớp hình nền của từng địa danh,
 // tuyệt đối không đổi kích thước, template va chạm hoặc tọa độ cổng.
 export const MAP_REPAINTS=Object.freeze({
@@ -19,5 +20,5 @@ export function getRepaintArt(id){
  const asset=repaintAsset(id);if(!asset||typeof Image==='undefined')return null;
  let img=cache.get(id);
  if(!img){img=new Image();img.src=`${typeof location!=='undefined'&&location.pathname?.includes('/studio/')?'../':''}${asset}`;}
- remember(id,img);return img.complete&&img.naturalWidth>0?img:null;
+ remember(id,img);trackSceneImage(img);return img.complete&&img.naturalWidth>0?img:null;
 }

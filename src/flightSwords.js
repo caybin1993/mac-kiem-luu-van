@@ -158,9 +158,21 @@ function lightning(g,x,y,length,a,p,seed,alpha=1){
   line(g,pts,p.edge,3);line(g,pts,p.core,1.1);
   line(g,[pts[3],[pts[3][0]+6,pts[3][1]-9],[pts[3][0]+14,pts[3][1]-6]],p.edge,1.2);g.restore();
 }
-function ribbon(g,len,phase,amp,p,f){
-  const pts=[];for(let i=0;i<=15;i++){let t=i/15;pts.push([-len*t,Math.sin(t*4.5+phase)*amp*t]);}
-  g.globalAlpha=f*.23;line(g,pts,p.edge,7);g.globalAlpha=f*.8;line(g,pts,p.edge,2.8);g.globalAlpha=f;line(g,pts,p.core,1);
+function windFleck(g,len,width,p,alpha){
+  g.globalAlpha=alpha*.72;
+  poly(g,[[0,0],[-len*.30,-width],[-len,-width*.32],[-len*.53,width*.62],[-len*.19,width]],p.edge);
+  g.globalAlpha=alpha;
+  poly(g,[[0,0],[-len*.33,-width*.48],[-len*.66,-width*.28],[-len*.38,width*.2]],p.core);
+}
+function windFan(g,len,phase,p,alpha){
+  const baseAlpha=g.globalAlpha;
+  for(const side of [-1,1]){
+    g.save();
+    g.translate(side<0?0:-len*.16,side*(4+Math.sin(phase)*1.7));
+    g.rotate(-side*.13);
+    windFleck(g,len*(side<0?1:.73),3.6,p,baseAlpha*alpha);
+    g.restore();
+  }
 }
 function floorAura(g,p,w,phase,tier){
   g.save();g.globalAlpha=.20+.04*tier;
@@ -181,7 +193,6 @@ function ornament(g,id,w,phase,tier,moving){
     if(tier>=2){g.globalAlpha=.65;for(let i=0;i<3;i++){const a=phase*.5+i*TAU/3,x=Math.cos(a)*w*.4,y=Math.sin(a)*23;for(let d=0;d<3;d++){const b=d*Math.PI/3;line(g,[[x-Math.cos(b)*4,y-Math.sin(b)*4],[x+Math.cos(b)*4,y+Math.sin(b)*4]],p.core,1);}}}
   }else if(id==='qilin'){
     for(let i=0;i<n;i++){const z=(phase*.14+i/n)%1,x=-w*.48+z*w*.9,y=Math.sin(z*9+phase)*10;g.globalAlpha=(1-z)*.85;g.save();g.translate(x,y);g.rotate(z*1.4-.65);poly(g,[[0,-8],[-4,2],[0,6],[5,1]],p.edge);poly(g,[[0,-3],[-1,2],[1,4]],p.core);g.restore();}
-    g.globalAlpha=.8;g.save();g.translate(-w*.37,1);ribbon(g,w*.35,phase,8,p,.75);g.restore();
   }else if(id==='dragon'){
     lightning(g,-w*.45,-7,w*.83,0,p,Math.floor(phase*1.8),.85);
     if(tier>=2)lightning(g,w*.35,9,w*.75,Math.PI,p,phase+12,.65);
@@ -220,7 +231,7 @@ export function drawFlyingSword(g,id,phase,moving,angle=0,level=1,skin=null){
   // Independent, transparent VFX layer; the blade sprite itself contains no aura.
   drawFlightAuraSprite(g,id,moving?-w*.19:0,0,w*1.18,.64+.11*Math.sin(phase*.8),Math.sin(phase*.55)*.12);
   if(moving){
-    g.save();g.translate(-w*.4,0);ribbon(g,w*.52+16,phase*.7,8,p,.85);g.restore();
+    g.save();g.translate(-w*.42,0);windFan(g,w*.32,phase,p,.86);g.restore();
     if(id==='void'&&tier>=2){g.save();g.translate(-15,2);g.globalAlpha=.23;drawBlade(g,id,0,0,w,skin);g.translate(-14,1);g.globalAlpha=.13;drawBlade(g,id,0,0,w,skin);g.restore();}
   }
   g.save();g.imageSmoothingEnabled=false;drawBlade(g,id,0,0,w,skin);g.restore();
@@ -243,13 +254,13 @@ export function drawFlightTrail(g,fx){
   const a=t*.72, age=1-t;
   if(fx.dash)drawFlightAuraSprite(g,fx.sword,-len*.28,0,len*1.25,a*.52,0);
   if(fx.sword==='fox'){
-    ribbon(g,len,phase*.8,5+tier,p,a);
+    windFan(g,len*.53,phase,p,a);
     for(let i=1;i<=3;i++){g.globalAlpha=a;leaf(g,-len*i/4,Math.sin(phase+i*2)*8+age*12,phase+i,3+i%2,p);}
   }else if(fx.sword==='wolf'){
     g.globalAlpha=a*.35;line(g,[[0,0],[-len*.4,-3],[-len,0]],p.edge,8);
     for(let i=1;i<=4;i++){g.globalAlpha=a;ice(g,-len*i/5,(i%2?1:-1)*(3+age*11),phase+i,3+i%3,p);}
   }else if(fx.sword==='qilin'){
-    ribbon(g,len,phase,8+tier*2,p,a);
+    windFan(g,len*.55,phase,p,a);
     for(let i=0;i<4;i++){g.globalAlpha=a;star(g,-len*(i+1)/5,Math.sin(phase+i*2)*9-age*4,2.1,p.core);}
   }else if(fx.sword==='dragon'){
     lightning(g,0,0,-len,0,p,phase,a);if(tier>=2)lightning(g,-8,5,-len*.75,0,p,phase+10,a*.65);
@@ -263,13 +274,101 @@ export function drawFlightTrail(g,fx){
   }else if(fx.sword==='huyetsat'){
     for(let i=0;i<3;i++){g.globalAlpha=a;line(g,[[0,i*6-6],[-len*.52,i*6-8],[-len,i*5+3]],i===1?p.core:p.edge,2+i%2);}
   }else if(fx.sword==='langvan'){
-    ribbon(g,len,phase,5,p,a);g.globalAlpha=a;for(let i=0;i<4;i++)star(g,-len*(i+1)/5,Math.sin(phase+i*2)*12,3+i%2,i%2?p.gold:p.core);
+    windFan(g,len*.53,phase,p,a);g.globalAlpha=a;for(let i=0;i<4;i++)star(g,-len*(i+1)/5,Math.sin(phase+i*2)*12,3+i%2,i%2?p.gold:p.core);
   }else if(fx.sword==='quynguyen'){
     g.globalAlpha=a;for(let i=0;i<4;i++){const x=-len*(i+1)/5;spiritMini(g,x,Math.sin(phase+i*1.7)*10,0,{...p,edge:PRISM[i]},10);}
     for(let i=0;i<3;i++)arcPixels(g,-len*(i+1)/4,0,6+age*4,5+age*3,phase+i,2.6,PRISM[i],2);
   }
   g.restore();
 }
+
+const MAX_WAKE_POINTS = 32;
+const WAKE_LIFETIME = .22;
+const DASH_WAKE_LIFETIME = .30;
+
+export function makeMountedCastWave(sword,x,y,angle,reach) {
+  const life = .34;
+  return {type:'mountedCastWave',sword,x,y,angle,length:clamp(reach,20,115),life,maxLife:life};
+}
+
+export function drawMountedCastWave(g,effect) {
+  const t = clamp(1-effect.life/effect.maxLife,0,1);
+  const opacity = Math.min(1,t*9)*(1-t)*(1-t);
+  const travel = 1-(1-t)*(1-t);
+  const {edge,core} = flightSpec(effect.sword);
+  g.save();
+  const alpha = g.globalAlpha;
+  g.translate(effect.x,effect.y);
+  g.rotate(effect.angle);
+  g.lineCap = 'round';
+  for (let i=0;i<3;i++) {
+    const head = effect.length*travel*(1-i*.17);
+    const tail = head*(.23+i*.12);
+    const spread = (i-1)*(3+19*travel);
+    g.beginPath();
+    g.moveTo(tail,spread*.2);
+    g.quadraticCurveTo((tail+head)*.52,spread*1.35,head,spread);
+    g.strokeStyle = edge;
+    g.lineWidth = (i===0||i===2?5:8)*(1-.58*t);
+    g.globalAlpha = alpha*opacity*.42;
+    g.stroke();
+    g.strokeStyle = core;
+    g.lineWidth *= .28;
+    g.globalAlpha = alpha*opacity*.92;
+    g.stroke();
+  }
+  g.restore();
+}
+
+export function sampleFlightWake(points,sample,now) {
+  // Retain at most one lifetime of samples, including a dash's narrower tail.
+  while (points.length && now-points[0].time>=DASH_WAKE_LIFETIME) points.shift();
+  if (!sample) return;
+  const last = points.at(-1);
+  const distance = last ? Math.hypot(sample.x-last.x,sample.y-last.y) : Infinity;
+  const joinWindow = sample.castGlow ? .22 : .10;
+  const start = !last || last.sword!==sample.sword || now-last.time>joinWindow || distance>48 || Boolean(sample.start);
+  if (!start && distance<3 && last.dash===sample.dash) return;
+  points.push({...sample,time:now,start});
+  if (points.length>MAX_WAKE_POINTS) points.shift();
+}
+
+export function drawFlightWake(g,points,now) {
+  if (points.length<2) return;
+  const alpha = g.globalAlpha;
+  let drawn=null;
+  for (let i=points.length-1;i>=0;i--) {
+    const point = points[i], prev = point.start ? null : points[i-1];
+    const next = points[i+1]?.start ? null : points[i+1];
+    if(!next)drawn=null;
+    if (!prev && !next) continue;
+    const glow = point.castGlow || 0;
+    const lifetime = point.dash ? DASH_WAKE_LIFETIME : WAKE_LIFETIME+.06*glow;
+    const fade = clamp(1-(now-point.time)/lifetime,0,1);
+    if (fade===0 || (drawn&&Math.hypot(point.x-drawn.x,point.y-drawn.y)<15)) continue;
+    drawn=point;
+    const from=prev??point,to=next??point;
+    const angle=Math.atan2(to.y-from.y,to.x-from.x);
+    const strength = clamp(point.speed/390,.15,1);
+    const palette = flightSpec(point.sword);
+    const len=(point.dash?22:11+6*strength)*(.65+.35*fade);
+    const spread=8+9*(1-fade);
+    g.save();
+    g.translate(point.x,point.y);
+    g.rotate(angle);
+    g.translate(-34,0);
+    for(const side of [-1,1]){
+      g.save();
+      g.translate(side<0?-5:2,side*spread);
+      g.rotate(-side*.18);
+      windFleck(g,len*(side<0?.8:1),(point.dash?4.6:3.6)*fade,palette,
+        alpha*fade*(point.dash?.88:.62+.14*strength+.12*glow));
+      g.restore();
+    }
+    g.restore();
+  }
+}
+
 export function makeFlightBurst(id,x,y,level=1,kind='rise'){
   return {type:'flightBurst',sword:id,x,y,kind,tier:flightTier(level),life:.85,maxLife:.85};
 }

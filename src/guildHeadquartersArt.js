@@ -1,6 +1,18 @@
 import {GUILD_HQ_ID,HQ_FACILITIES,HQ_PLOTS,HQ_POOLS} from './guildHeadquarters.js';
 import {drawSettlementBuilding,drawSettlementStone,drawSettlementPool,drawSettlementLantern} from './settlementArt.js';
 const TAU=Math.PI*2;let canvas=null;
+const buildingImages=new Map();
+function buildingImage(id){
+ if(typeof Image==='undefined')return null;
+ if(!buildingImages.has(id)){
+  const image=new Image();
+  image.onload=()=>{canvas=null;};
+  image.src=`/assets/guild-hq/buildings/${id}.png`;
+  buildingImages.set(id,image);
+ }
+ const image=buildingImages.get(id);
+ return image.complete&&image.naturalWidth>0?image:null;
+}
 const box=(g,x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};
 const rng=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
 function oval(g,x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fill();}
@@ -32,7 +44,15 @@ export function guildHQFloor(){
  for(const p of HQ_PLOTS){box(g,p.x-42,p.y-22,84,44,'#82754b');box(g,p.x-39,p.y-19,78,38,'#654938');for(let yy=p.y-16;yy<p.y+18;yy+=8){box(g,p.x-37,yy,74,2,'#946d48');box(g,p.x-37,yy+3,74,2,'#49372c');}for(let x=p.x-36;x<p.x+37;x+=12)box(g,x,p.y-18,1,36,'#98795055');}
  // Open ward circle with inscribed geometry, clear fight-free standing area.
  oval(g,360,535,67,64,'#69827a');oval(g,360,535,61,60,'#829b87');ring(g,360,535,58,'#ccb477',3);ring(g,360,535,43,'#536a62',2);const vertices=Array.from({length:6},(_,i)=>[360+Math.cos(i*TAU/6-Math.PI/2)*50,535+Math.sin(i*TAU/6-Math.PI/2)*50]);path(g,[vertices[0],vertices[2],vertices[4],vertices[0]],'#b39c61',2);path(g,[vertices[1],vertices[3],vertices[5],vertices[1]],'#b39c61',2);oval(g,360,535,15,15,'#517b73');
- for(const f of HQ_FACILITIES)if(f.building){const b=f.building;drawSettlementBuilding(g,b.type,b.x,b.y,b.w,b.h,b.theme);}
+ for(const {id,building:b} of HQ_FACILITIES){
+  if(!b)continue;
+  const image=buildingImage(id);
+  if(image){
+   // Cùng bề ngang và cao độ bậc cửa với công trình cũ để khớp nền đá.
+   const width=b.w+14,height=Math.round(b.h*1.37);
+   g.drawImage(image,b.x-width/2,Math.round(b.y+b.h*.32)-height,width,height);
+  }else drawSettlementBuilding(g,b.type,b.x,b.y,b.w,b.h,b.theme);
+ }
  // Paired ornamental gate pillars and lintel drawn behind the walkable entry.
  for(const x of [304,416]){box(g,x-10,764,20,20,'#5e6558');box(g,x-9,760,18,8,'#b9b6a1');}
  box(g,308,757,104,5,'#92734c');box(g,304,752,112,6,'#355e55');box(g,317,748,86,5,'#7b9d84');

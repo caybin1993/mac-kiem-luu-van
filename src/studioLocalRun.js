@@ -30,10 +30,10 @@ export function parseLocalRun(loc=globalThis.location){
  const hunt=q.get('hunt')||'';if(hunt&&!/^hunt_[a-z]+_[0-8]$/.test(hunt))throw Error('ID binh khí thử không hợp lệ.');
  const gearSet=q.get('gearSet')||'',starter=q.get('starter')||'';
  if(gearSet&&!/^[a-z][a-z0-9_]{1,63}$/.test(gearSet))throw Error('ID bộ trang bị thử không hợp lệ.');
- if(starter&&(!gearSet||!Object.hasOwn(STARTER_CHARACTER_MAP,starter)||q.get('character')))throw Error('Nhân vật thử không hợp lệ.');
+ if(starter&&(!Object.hasOwn(STARTER_CHARACTER_MAP,starter)||q.get('character')))throw Error('Nhân vật thử không hợp lệ.');
  const gearRank=gearSet?intParam(q.get('gearRank'),0,8,'Phẩm chất'):null,gearCount=gearSet?intParam(q.get('gearCount'),1,6,'Số món'):null;
  if(gearSet&&![1,2,4,6].includes(gearCount))throw Error('Số món không hợp lệ.');
- return {source,map,weapon,display,character:q.get('character')||'',...(hunt?{hunt}:{}),...(gearSet?{gearSet,gearRank,gearCount,starter}:{}),
+ return {source,map,weapon,display,character:q.get('character')||'',...(hunt?{hunt}:{}),...(starter?{starter}:{}),...(gearSet?{gearSet,gearRank,gearCount}:{}),
   realm:!q.has('realm')||q.get('realm')==='auto'?'auto':intParam(q.get('realm'),0,REALMS.length-1,'Cảnh giới'),
   mastery:q.has('mastery')?intParam(q.get('mastery'),1,12,'Thuần thục'):1,
   revision:q.has('rev')?intParam(q.get('rev'),0,Number.MAX_SAFE_INTEGER,'Phiên bản'):null};
@@ -54,7 +54,8 @@ export function localRunUrl(config,revision=null){
  const q=new URLSearchParams({admin:'1',studio:config.source,map:config.map,realm:String(config.realm),weapon:config.weapon,mastery:String(config.mastery),display:config.display});
  if(config.character)q.set('character',config.character);
  if(config.hunt)q.set('hunt',config.hunt);
- if(config.gearSet){q.set('gearSet',config.gearSet);q.set('gearRank',String(config.gearRank));q.set('gearCount',String(config.gearCount));if(config.starter)q.set('starter',config.starter);}
+ if(config.gearSet){q.set('gearSet',config.gearSet);q.set('gearRank',String(config.gearRank));q.set('gearCount',String(config.gearCount));}
+ if(config.starter)q.set('starter',config.starter);
  if(revision!==null)q.set('rev',String(revision));
  return '/?'+q.toString();
 }

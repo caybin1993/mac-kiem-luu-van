@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // 4x4 Sprite Sheet Animation Loader for Hải Kính Lưu Ly (glassTideBasin)
 // Layout (4 rows x 4 cols = 16 RGBA frames, facing RIGHT; engine uses flipX for left):
 //   Row 0: glassShellCrab     (Kính Xác Linh Giải)  | 0 Idle, 1-2 Scuttle, 3 Heavy Pinch
@@ -21,6 +22,7 @@ export const GLASS_TIDE_SHEET_KINDS = Object.keys(KIND_ROW);
 let sheetImg = null;
 let ready = false;
 let loading = false;
+let pendingImage=null;
 const frameCache = new Map();
 
 function sliceCell(col, row) {
@@ -48,9 +50,11 @@ function sliceCell(col, row) {
 }
 
 export function preloadGlassTideSheet() {
-  if (ready || loading || typeof Image !== 'function') return;
+  if(loading){trackSceneImage(pendingImage);return;}
+  if (ready || typeof Image !== 'function') return;
   loading = true;
   const img = new Image();
+  pendingImage=trackSceneImage(img);
   img.onload = () => {
     sheetImg = img;
     ready = true;

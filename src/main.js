@@ -6,7 +6,7 @@ import {getContent} from './studioContentModel.js';
 import {encodeAppearance} from './appearanceSync.js';
 import {openStudioPeerLab,updateStudioPeerStatus} from './studioPeerLab.js';
 import {progressionFor,studySkills,studyOwner,studyVfxSlot} from './skillProgression.js';
-import {resolveDisplayLayout} from './displayLayout.js';
+import {mobileVisibleSize,resolveDisplayLayout} from './displayLayout.js';
 import {bindSkillAimButtons} from './skillAimControls.js?v=20261228landscape1';
 import { DAO_NAME_POOL, REALMS, WEAPONS, ZONES, DAILY_TASKS, skillUnlocked, skillRequirement } from './data.js';
 import { createDefaultProfile, loadProfile, saveProfile, loadGuestProfile, saveGuestProfile, computeStats, getActiveQuest, getOfflineCultivationGain, applyLoadoutPreset, canUseAdminTest, isAdminTestMode, isAdminPanelAllowed, MAX_CHARACTER_SLOTS, listCharacterSlots, saveCharacterToSlot, selectCharacterSlot, deleteCharacterSlot } from './state.js?v=20261227guest1';
@@ -14,6 +14,7 @@ import { hasClaimableSideQuest } from './npcSideQuests.js';
 import { getQuestHubAlertFlags } from './questHub.js';
 import { drawCharacterSprite, drawHudPortrait } from './sprites.js';
 import { preloadGameAssets, gameAssets } from './assets.js';
+import { showZoneLoadingArtwork } from './loadingArtwork.js?v=20261230-zone-loading-art';
 import { getMountIconUrl, getWeaponArtUrl, getUiIconUrl } from './itemArt.js';
 import { getSkillIconUrl } from './skillIcons.js';
 import { registerAccount, loginAccount, changeAccountPassword, logoutAccount, loadCloudProfile, saveCloudProfile, syncOnlinePresence, subscribeOnlinePlayersInZone, isCharacterNameTaken, claimActiveSession, getSessionClaimFailure, watchActiveSession, checkFirebaseAdminStatus, getAuthenticatedLocalProfile, invokeOnlineGame } from './firebaseService.js?v=20261229outfit1';
@@ -26,12 +27,12 @@ import { formatNumber, formatCompactNumber } from './progressionFeedback.js?v=20
 import { quickPlantAll, quickWaterAll, quickHarvestAll } from './garden.js';
 import { tickOnlineGiftSeconds, hasWelfareDot, fetchMails, fetchWorldChatV2, sendWorldChatV2, pushPartyChatEvent, CHAT_CHANNELS, CHAT_EMOJIS } from './onlineFeatures.js?v=20261229secure1';
 import { isScheduledBossTime, isBossTestOpen } from './worldBoss.js';
-import { GameWorld } from './world.js';
+import { GameWorld } from './world.js?v=20261230-clear-matte';
 import { syncPetCombatUi } from './cultivationDepthUI.js';
 import {syncComboFeedback,createPowerGainPresenter,positionPowerGain} from './combatFeedbackUI.js';
 import {renderGearPrompt,updateGearPromptStatus,positionGearPrompt} from './gearPromptUI.js';
 import {syncHudRadar} from './minimapProjection.js';
-import { renderModalContent, styleGamePanel } from './modals.js?v=20261230allpanels';
+import { renderModalContent, styleGamePanel } from './modals.js?v=20261230-starter-quest';
 import { openPlayerContextMenu, renderPartyHud } from './social.js?v=20261229hudclean1';
 import {ensureDailyProgress} from './dailyProgress.js';
 import { sound } from './audio.js';
@@ -45,6 +46,7 @@ import { setVfxSheetOverrides } from './elementalVfxArt.js';
 import { applyScreenPresentation } from './studioScreenRuntime.js';
 import { loadStudioImage } from './studioWorldRender.js';
 import {localRunRequested,parseLocalRun,createLocalRunSession,localRunAssets} from './studioLocalRun.js';
+import {applyAdminPatch} from './adminTest.js';
 import {prepareInterrealmProfile,isInterrealmProfile,readInterrealm,commitInterrealm,observeInterrealmSave,interrealmSaveMessage} from './interrealmLocalSave.js';
 import {mountInterrealm} from './interrealmPanel.js';
 import {validateRuntimeTerrain} from './studioTerrainValidation.js';
@@ -116,7 +118,7 @@ function syncSkillButtons(refresh=false){
   const sk=slots[i],{button,slotEl,mask}=skillHudNodes[i];
   const locked=!!sk&&!skillUnlocked(p,sk),mana=!!sk&&player.mp<sk.mp,rem=sk?world.getSkillCooldown(sk.id):0;
   if(updateArt){button.classList.toggle('skill-empty',!sk);button.classList.toggle('skill-locked',locked);for(let r=1;r<=4;r++)button.classList.toggle('legend-rank-'+r,sk?.legend===r);
-   let lock=button.querySelector('.skill-lock');if(!lock){lock=document.createElement('span');lock.className='skill-lock';lock.textContent='🔒';button.appendChild(lock);}
+   let lock=button.querySelector('.skill-lock');if(!lock){lock=document.createElement('img');lock.className='skill-lock';lock.src='assets/ui/lock-closed.png';lock.alt='';lock.width=11;lock.height=11;button.appendChild(lock);}
    let mark=button.querySelector('.legend-mark');if(!mark){mark=document.createElement('span');mark.className='legend-mark';button.appendChild(mark);}mark.hidden=!sk?.legend;mark.textContent=['','天','聖','神','極'][sk?.legend||0];
    slotEl.innerHTML=sk?`<img class="px-icon lg skill-art-img" alt="" src="${getSkillIconUrl(sk,progressionFor(p)?studyOwner(p,sk,wid):wid)}">`:'<span class="slot-empty-plus">+</span>';
    button.dataset.baseLabel=sk?`${sk.name} · ${sk.mp} Linh lực · Phím ${slotKey(i)}${locked?' · Cần '+skillRequirement(sk,p):''}`:`Ô ${slotKey(i)} trống · Mở Binh Khí để gán`;
@@ -133,6 +135,17 @@ function syncDisplayLayout(){
   const layout=resolveDisplayLayout(displayMode,window.innerWidth,window.innerHeight);
   const changed=shell && (shell.dataset.display!==layout.effective || shell.dataset.mobileLandscape!==String(layout.mobileLandscape));
   if(shell){shell.dataset.display=layout.effective;shell.dataset.mobileLandscape=String(layout.mobileLandscape);shell.dataset.preferredDisplay=layout.preferred;}
+  if(shell){
+    const phone=matchMedia('(pointer: coarse)').matches&&Math.min(innerWidth,innerHeight)<=600;
+    if(phone){
+      const {width,height}=mobileVisibleSize(innerWidth,innerHeight,window.visualViewport);
+      shell.style.setProperty('--phone-visible-width',width+'px');
+      shell.style.setProperty('--phone-visible-height',height+'px');
+    }else{
+      shell.style.removeProperty('--phone-visible-width');
+      shell.style.removeProperty('--phone-visible-height');
+    }
+  }
   // Move the actual shortcut nodes, never duplicate buttons or their handlers.
   const dock=document.querySelector('.bottom-nav-dock'),dockParent=layout.effective==='landscape'?$('#hud-bottom'):$('#field-nav-anchor');
   if(dock&&dockParent&&dock.parentElement!==dockParent)dockParent.append(dock);
@@ -612,14 +625,14 @@ function initOnboarding() {
     }
   });
 
-  const enterGuestGame=(profile)=>{
+  const enterGuestGame=(profile,showStarterGuide=false)=>{
     if(!profile||profile.cloudOwnerUid)throw Error('Hồ sơ khách không hợp lệ.');
     _activeAccountUid=null;
     try{sessionStorage.removeItem('mklv_is_admin');}catch{}
     enterGuestOfflineMode();
     saveGuestProfile(profile);
     titleScreen.classList.remove('creating-mode');
-    startGame(profile);
+    startGame(profile,null,showStarterGuide);
   };
   if ($('#btn-quick-guest')) {
     $('#btn-quick-guest').onclick = () => {
@@ -752,7 +765,7 @@ function initOnboarding() {
       });
       if(_createMode==='guest'){
         if(loadGuestProfile()){alert('Đã có nhân vật khách trên máy. Hãy quay lại rồi chọn Chơi ngay để tiếp tục.');return;}
-        enterGuestGame(p);
+        enterGuestGame(p,true);
         return;
       }
       if(_createMode==='admin'){
@@ -760,7 +773,7 @@ function initOnboarding() {
         if(listCharacterSlots(null).slots[_targetCreateSlot])throw Error('Ô kiểm thử đã có nhân vật. Vui lòng quay lại.');
         saveCharacterToSlot(p,_targetCreateSlot,null);
         titleScreen.classList.remove('creating-mode');
-        startGame(p);
+        startGame(p,null,true);
         return;
       }
       if(!_activeAccountUid)throw Error('Chưa xác thực tài khoản. Vui lòng đăng nhập lại.');
@@ -777,7 +790,7 @@ function initOnboarding() {
       if(!firstSave.ok)throw Error(firstSave.msg||'Không thể lưu nhân vật vào máy chủ.');
       saveCharacterToSlot(p,targetSlot,_activeAccountUid);
       titleScreen.classList.remove('creating-mode');
-      startGame(p);
+      startGame(p,null,true);
     } catch(err) {
       alert(err?.message||'Không thể vào game. Vui lòng thử lại.');
     } finally {
@@ -963,10 +976,14 @@ function syncHud() {
 
   // Quest & Breakthrough CTA
   const q = getActiveQuest(p);
-  $('#hud-quest-text').textContent = q
-    ? `Chính Tuyến: ${q.title} (${p.questProgress}/${q.goal})`
-    : 'Chính Tuyến: Hoàn thành Thiên Lộ Phi Thăng!';
-  $('#btn-quest-detail').title=$('#hud-quest-text').textContent;
+  const questText=$('#hud-quest-text'),questProgress=$('#hud-quest-progress'),questButton=$('#btn-quest-detail');
+  const objective=q?.title||'Đã hoàn thành';
+  const progress=q?`${p.questProgress}/${q.goal}`:'';
+  questText.textContent=objective;
+  questProgress.textContent=progress;
+  questProgress.hidden=!q;
+  questButton.title=q?`${q.desc||objective} · ${progress}`:'Đã hoàn thành Thiên Lộ Phi Thăng';
+  questButton.setAttribute('aria-label',`Chính tuyến · ${questButton.title} · Xem chi tiết`);
 
   const nextRealm = REALMS[p.realmIdx + 1];
   const canBreak = Boolean(nextRealm && p.xp >= st.realm.xpCap);
@@ -990,8 +1007,8 @@ function syncHud() {
     trPill.classList.toggle('hidden', !tr);
     if (tr) {
       trText.textContent = tr.stage === 'hub-flight'
-        ? `🧭 Qua ${tr.viaHubName} → ${tr.targetName}`
-        : `🧭 Đang đi tới ${tr.targetName} (${tr.hopIndex}/${tr.totalHops})${tr.nextPortalLabel ? ` · qua ${tr.nextPortalLabel}` : ''}`;
+        ? `Qua ${tr.viaHubName} → ${tr.targetName}`
+        : `Đang đi tới ${tr.targetName} (${tr.hopIndex}/${tr.totalHops})${tr.nextPortalLabel ? ` · qua ${tr.nextPortalLabel}` : ''}`;
     }
   }
 
@@ -1010,7 +1027,7 @@ function syncHud() {
     const isRiding = Boolean(activeMountId && p.mounts.mounted);
     rideBtn.classList.toggle('active', isRiding);
     const mountLabel = $('#hud-mount-label');
-    if (mountLabel) mountLabel.textContent = isRiding ? 'Đang Bay' : 'Ngự Kiếm';
+    if (mountLabel) mountLabel.textContent = isRiding ? 'Thu Kiếm' : 'Ngự Kiếm';
   }
   const autoOn = Boolean(p.autoHeal?.hp?.enabled || p.autoHeal?.mp?.enabled || p.autoPotion);
   const autoBtn = $('#btn-hud-auto-pot');
@@ -1027,7 +1044,7 @@ function openModal(type) {
   if (type === 'interrealm' && !interrealm) return;
   if(isLocalOfflineMode()&&['online','friends','mail','welfare','rank','worldBoss','serverEvents','giftcode','feedback'].includes(type)){showAlert('Chức năng này cần kết nối máy chủ.');return;}
   if(type==='admin'&&(interrealm||!isAdminUnlocked()))return;
-  if(type==='bag') {world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';world._bagSearch='';}
+  if(type==='bag') {world._bagView='inventory';world._bagSelectedKey=null;world._bagSlotFilter=null;world._bagCat='all';world._bagSearch='';}
   activeModalType = type;
 
   const hdr = $('.modal-header');
@@ -1069,7 +1086,8 @@ function closeModal() {
   $('#modal-backdrop').classList.add('hidden');
 }
 
-function startGame(profile,studioRun=null) {
+function startGame(profile,studioRun=null,showStarterGuide=false) {
+  if(!gameAssets.ready)return;
   if(studioRun?.project?.elements)Object.defineProperty(profile,'_elementRules',{value:studioRun.project.elements,configurable:true});
   if(studioRun?.project?.weaponBalance)Object.defineProperty(profile,'_weaponBalance',{value:studioRun.project.weaponBalance,configurable:true});
   sound.ensureReady();
@@ -1101,7 +1119,15 @@ function startGame(profile,studioRun=null) {
     onLootLog: pushLootLog,
     onOpenModal: openModal,
     onAlert: showAlert,
-    onPowerGain: showPowerToast
+    onPowerGain: showPowerToast,
+    pauseForSceneArt: isLocalOfflineMode(),
+    onSceneLoading: zone=>{
+      const overlay=$('#scene-art-loading');
+      showZoneLoadingArtwork(overlay,zone.id);
+      $('#scene-art-name').textContent=zone.name;
+      overlay.classList.remove('hidden');
+      gameScreen.setAttribute('aria-busy','true');
+    }
   });
   world.onPlayerContextMenu = (target, pos) => openPlayerContextMenu({ world, target, ...pos });
 
@@ -1266,6 +1292,7 @@ function startGame(profile,studioRun=null) {
     });
   }).catch(() => {});
   let lastFrameTime = null;
+  const landingButton=$('#btn-toggle-mount');
   let nextPresenceAt = 0;
   let nextCloudAt = performance.now() + CLOUD_AUTOSAVE_MS;
   let cloudPending = false;
@@ -1389,6 +1416,21 @@ function startGame(profile,studioRun=null) {
       }
     }
     world.render();
+    if(!world.sceneArt?.pending&&!$('#scene-art-loading').classList.contains('hidden')){
+      $('#scene-art-loading').classList.add('hidden');
+      gameScreen.removeAttribute('aria-busy');
+    }
+    if(showStarterGuide&&!world.sceneArt?.pending){
+      showStarterGuide=false;
+      if(profile.questIdx===0&&!activeModalType){
+        $('#modal-body')._questTab='main';
+        openModal('quests');
+      }
+    }
+    if(landingButton&&landingButton.classList.contains('is-landing-ready')!==world.landingReady){
+      landingButton.classList.toggle('is-landing-ready',world.landingReady);
+      landingButton.title=world.landingReady?'Thu Kiếm · Điểm đáp ngoài vùng báo đòn (Phím R)':'Ngự kiếm / Thu kiếm (Phím R)';
+    }
     // Smooth cooldown text update
     stSyncCooldowns();
     requestAnimationFrame(loop);
@@ -1550,7 +1592,10 @@ function bindGameplayControls() {
     };
   }
   $('#btn-open-map').onclick = () => openModal('map');
-  $('#btn-quest-detail').onclick = () => openModal('quests');
+  $('#btn-quest-detail').onclick = () => {
+    $('#modal-body')._questTab='main';
+    openModal('quests');
+  };
   $('#hud-dual-btn-0').onclick = () => world.switchDualSlot('weapon');
   $('#hud-dual-btn-1').onclick = () => world.switchDualSlot('weapon2');
   $('#btn-auto-hunt').onclick = () => world.toggleAutoHunt();
@@ -1773,6 +1818,7 @@ function bindGameplayControls() {
   // Keyboard controls for PC testing/playing
   window.addEventListener('keydown', (e) => {
     if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+    if(world.sceneArt?.pending)return;
     world.keys.add(e.code);
     if (e.code === 'Digit1') world.useSkill(0);
     if (e.code === 'Digit2') world.useSkill(1);
@@ -1833,7 +1879,12 @@ async function initLocalStudioRun(preload){
       const r=await fetch('/api/studio/state',{cache:'no-store'});if(!r.ok)throw Error('Không đọc được phiên bản Studio.');state=await r.json();
     }
     const session=createLocalRunSession(state,config);
-    const interrealm=config.source==='base'&&new URLSearchParams(location.search).get('liengioi')==='1';
+    const params=new URLSearchParams(location.search);
+    const interrealm=config.source==='base'&&params.get('liengioi')==='1';
+    const fanDemo=!interrealm&&config.source==='base'&&config.weapon==='fan'&&params.get('demo')==='dao-hoa';
+    const steelDemo=!interrealm&&config.source==='base'&&
+      ((config.weapon==='sword'&&params.get('demo')==='kiem')||(config.weapon==='blade'&&params.get('demo')==='dao'));
+    const vfxDemo=!interrealm&&config.source==='base'&&(steelDemo||params.get('demo')==='vfx');
     if(interrealm)prepareInterrealmProfile(session.profile);
     await preload;
     const terrainErrors=validateRuntimeTerrain(session.project);if(terrainErrors.length)throw Error(terrainErrors[0]);
@@ -1845,9 +1896,15 @@ async function initLocalStudioRun(preload){
       sound.bgmVolume=p.bgm/100;sound.sfxVolume=p.sfx/100;sound.syncGains();
     }
     status.textContent=interrealm?'Phiên kiểm thử Liên giới':session.label+' · '+session.map.name;
-    detail.textContent=REALMS[session.profile.realmIdx].name+' · '+WEAPONS[session.profile.weaponId].name+(interrealm?' · Hồ sơ Liên giới lưu riêng':' · Thuần thục '+config.mastery+' · Hồ sơ mới trong bộ nhớ');
+    detail.textContent=fanDemo?'Đào Hoa Phiến · Bấm ô kỹ năng 1, 2 hoặc 4 để thử hiệu ứng.':REALMS[session.profile.realmIdx].name+' · '+WEAPONS[session.profile.weaponId].name+(interrealm?' · Hồ sơ Liên giới lưu riêng':' · Thuần thục '+config.mastery+' · Hồ sơ mới trong bộ nhớ');
+    if(vfxDemo)detail.textContent=WEAPONS[config.weapon].name+' · Bấm ô kỹ năng 1–4 để thử hiệu ứng.';
     start.disabled=false;
-    start.onclick=()=>{if(start.disabled)return;start.disabled=true;startGame(session.profile,session);};
+    start.onclick=()=>{
+      if(start.disabled)return;
+      start.disabled=true;
+      startGame(session.profile,session,params.get('huongdan')==='1');
+      if(fanDemo||vfxDemo){applyAdminPatch(world,{maxSkills:true});syncHud();}
+    };
   }catch(e){status.textContent='Không thể chạy thử: '+e.message;status.classList.add('studio-local-error');detail.textContent='Quay lại Studio để kiểm tra hoặc chọn phiên bản khác.';}
 }
 
@@ -1857,8 +1914,9 @@ const loadingPctEl = $('#loading-pct');
 const loadingStageEl = $('#loading-stage');
 let _loadingMaxPct = 0;
 let _loadingDone = false;
+let _loadingFailed = false;
 function updateLoadingProgress(pct, label) {
-  if (!loadingOverlay || _loadingDone) return;
+  if (!loadingOverlay || _loadingDone || _loadingFailed) return;
   const clamped = Math.max(_loadingMaxPct, Math.max(0, Math.min(100, Math.round(Number(pct) || 0))));
   _loadingMaxPct = clamped;
   if (loadingFillEl) loadingFillEl.style.width = `${clamped}%`;
@@ -1867,23 +1925,29 @@ function updateLoadingProgress(pct, label) {
 }
 function hideLoadingOverlay() {
   if (!loadingOverlay || _loadingDone) return;
-  _loadingDone = true;
   updateLoadingProgress(100, 'Sẵn sàng bước vào tiên đồ!');
-  if (loadingFillEl) loadingFillEl.style.width = '100%';
-  if (loadingPctEl) loadingPctEl.textContent = '100%';
+  _loadingDone = true;
+  titleScreen.inert=false;
   loadingOverlay.classList.add('is-hidden');
   setTimeout(() => { loadingOverlay.style.display = 'none'; }, 460);
 }
-const _loadingFailsafe = setTimeout(hideLoadingOverlay, 25000);
+$('#btn-retry-assets')?.addEventListener('click',()=>location.reload());
 
 // Apply orientation before loading assets or exposing account/character screens.
 let layoutFrame=0;
+let layoutSettleTimer=0;
 const queueLayout=()=>{cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(syncDisplayLayout);};
+const queueViewportTransition=()=>{
+  queueLayout();
+  clearTimeout(layoutSettleTimer);
+  // Một số trình duyệt công bố kích thước cuối sau sự kiện xoay hoặc toàn màn hình.
+  layoutSettleTimer=setTimeout(queueLayout,280);
+};
 window.addEventListener('resize',queueLayout);
-window.addEventListener('orientationchange',queueLayout);
+window.addEventListener('orientationchange',queueViewportTransition);
 window.visualViewport?.addEventListener('resize',queueLayout);
-document.addEventListener('fullscreenchange',queueLayout);
-document.addEventListener('webkitfullscreenchange',queueLayout);
+document.addEventListener('fullscreenchange',queueViewportTransition);
+document.addEventListener('webkitfullscreenchange',queueViewportTransition);
 // Gọi ngay trong lần chạm, trước các bước xác thực bất đồng bộ.
 const entryButtons = [
   '#btn-open-login','#btn-auth-submit','#btn-quick-guest','#btn-local-test',
@@ -1902,9 +1966,18 @@ document.addEventListener('click',event=>{
 },true);
 syncDisplayLayout();
 
-const initialAssets=preloadGameAssets(updateLoadingProgress)
+const showAssetProgress=(pct,label)=>updateLoadingProgress(Math.min(98,pct),label);
+let loadDeadline;
+const minimumBootArt=preloadGameAssets(showAssetProgress).catch(async ()=>{
+  await new Promise(resolve=>setTimeout(resolve,600));
+  if(!_loadingFailed)return preloadGameAssets(showAssetProgress);
+});
+const bootDeadline=new Promise((_,reject)=>{
+  loadDeadline=setTimeout(()=>reject(new Error('Tải ảnh quá thời gian.')),25000);
+});
+const initialAssets=Promise.race([minimumBootArt,bootDeadline])
   .then(() => {
-    clearTimeout(_loadingFailsafe);
+    clearTimeout(loadDeadline);
     updateLoadingProgress(100, 'Sẵn sàng bước vào tiên đồ!');
     applyPixelIcons();
     const existing = isLocalStudioRun?null:loadProfile();
@@ -1915,22 +1988,14 @@ const initialAssets=preloadGameAssets(updateLoadingProgress)
     syncHud();
     setTimeout(hideLoadingOverlay, 240);
   })
-  .catch((err) => {
-    console.error('[preloadGameAssets] failed, retrying once:', err);
-    clearTimeout(_loadingFailsafe);
-    setTimeout(() => {
-      preloadGameAssets(updateLoadingProgress)
-        .then(() => {
-          updateLoadingProgress(100, 'Sẵn sàng bước vào tiên đồ!');
-          applyPixelIcons();
-          syncHud();
-          hideLoadingOverlay();
-        })
-        .catch((err2) => {
-          console.error('[preloadGameAssets] retry failed:', err2);
-          hideLoadingOverlay();
-        });
-    }, 1200);
+  .catch(err => {
+    clearTimeout(loadDeadline);
+    _loadingFailed=true;
+    console.error('[preloadGameAssets]',err);
+    loadingStageEl.textContent='Chưa tải được hình ảnh cần thiết để vào game.';
+    loadingPctEl.textContent='';
+    $('#btn-retry-assets').classList.remove('hidden');
+    throw new Error('Chưa tải được hình ảnh cần thiết để vào game.');
   });
 
 if(isLocalStudioRun)initLocalStudioRun(initialAssets);

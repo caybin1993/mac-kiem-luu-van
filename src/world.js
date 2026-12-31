@@ -14,7 +14,9 @@ import { petExperience, tickPet, drawPet, normalizeDepth, DUNGEON_MODES } from '
 import { updatePetMotion, petPose } from './petMotion.js';
 import { damagePet, petThreatTarget } from './petCombat.js';
 import { drawPetCombatVfx } from './petCombatVfx.js';
-import { drawPowerGainAura } from './combatFeedbackVfx.js';
+import { drawPowerGainAura, visibleThreatAreas, drawThreatGround, drawThreatRims,
+  drawLandingMark, landingInThreat, LANDING_MARK_SECONDS, LANDING_GUIDE_RADIUS,
+  drawLandingGuide, nearestLandingOutsideThreats } from './combatFeedbackVfx.js';
 import { recordChronicleKill, recordChronicleActivity } from './chronicle.js';
 import {recordEventProgress,eventStatus} from './eventBoard.js';
 import {createThunderBoss,thunderCast,drawThunderBoss,drawThunderThreat,drawThunderImpact,preloadThunderBoss,THUNDER_BOSS_SIZE} from './thunderBoss.js';
@@ -48,6 +50,7 @@ import { isSettlement,buildSettlementBackground,settlementObstacles,drawSettleme
 import { isTiledBiomeZone, drawTiledBiomeGround, pushTiledBiomeProps, drawTiledBiomeOverlay, tiledBiomeObstacles, drawTiledBiomeMinimap, preloadTiledBiome } from './tiledBiome.js';
 import { ZONES, WEAPONS, REALMS, BALANCE, skillUnlocked, skillRequirement, WEATHER_CYCLE, rollGear } from './data.js';
 import { drawCharacterSprite, getMonsterSprite, drawProp, shouldStowWeapon } from './sprites.js';
+import { DASH_DURATION_SECONDS } from './playerActions.js';
 import { ARCHETYPE_COLORS } from './archetypeSprites.js';
 import { gameAssets } from './assets.js';
 import { getUiIconUrl,getGearIconUrl } from './itemArt.js';
@@ -59,10 +62,13 @@ import {resolveLegacySkill,castHits} from './studioCombatModel.js';
 import { DUNGEON, drawThreat, drawImpact, drawMonsterAnimated } from './expansion.js';
 import { editedCastGeometry } from './studioVfxModel.js';
 import { castEditedVfxTimeline,tickEditedVfxHits,emitEditedVfx } from './studioVfxRuntime.js';
-import { castAdvanced, tickLegendHits } from './advancedSkills.js';
+import { castAdvanced, tickLegendHits } from './advancedSkills.js?v=20261230-clear-matte';
+import {hasSteelSkillArtwork} from './steelSkillVfx.js?v=20261230-steel-art';
+import {startFlowerFanCast,tickFlowerFanCast,drawFlowerFanCast,drawFanDamageText} from './flowerFanCast.js?v=20261230-fan-petals';
+import {hasFlowerFanVisual} from './flowerFanVfx.js?v=20261230-fan-petals';
 import { aimSpec,planAim,drawSkillAim } from './skillAim.js';
 import { launchWeaponFlight,tickWeaponFlight,drawWeaponFlight } from './weaponFlight.js';
-import { enqueueSkillVfx, skillVfxForCast, drawSkillVfx, drawStyledProjectile } from './skillVfx.js';
+import { enqueueSkillVfx, skillVfxForCast, drawSkillVfx, drawStyledProjectile, emitSteelProjectileImpact, drawSkillProjectileTrace, drawSkillBehindActors } from './skillVfx.js?v=20261230-clear-matte';
 import {
   BOW_BASIC_DRAW_SEC,
   BOW_BASIC_HOLD_SEC,
@@ -97,7 +103,7 @@ import { applyFrontierTargetHit, drawFrontierSkill, drawFrontierTell, emitFronti
 import { getLinhLoCocFrame } from './linhLoCocSheets.js';
 import { getPineMonsterFrame, getPineMonsterSize, getPineChibiFrame, preloadPineChibi } from './pineMonsterSheets.js';
 import { getDawnSealFrame } from './dawnSealSheets.js';
-import { JadeDragonEntity, jadeEnemy, jadePortraitRun } from './jadeDragon.js';
+import { JadeDragonEntity, jadeEnemy, jadePortraitRun, preloadJadeDragonArt } from './jadeDragon.js';
 import { getGlassTideFrame, drawGlassDragon, drawTidalSplash } from './glassTideSheets.js';
 import { getEmberBellFrame } from './emberBellSheets.js';
 import { syncEnemyState, publishBossDrop } from './rtdbMobs.js';
@@ -119,11 +125,13 @@ import {resolveVisualWeather,drawWeatherField} from './mapWeather.js';
 import {authoredSceneSpec,visibleAuthoredScene,drawAuthoredRepairs,pushAuthoredScene} from './authoredSceneMotion.js';
 import { runtimeColliders, rollStudioLoot, terrainBase } from './studioWorldModel.js';
 import { drawStudioBackground, drawStudioDecoration, drawStudioLayer, studioImage } from './studioWorldRender.js';
+import { collectSceneImages, waitForSceneImages } from './sceneArtLoading.js';
 import {tickGuildContest,blockGuildContestHit,recordGuildContestHit,defeatGuildContestEnemy,drawGuildContest} from './guildContest.js';
 import {tickGuildDefense,countGuildInvader,marchGuildInvader,drawGuildDefense} from './guildDefense.js';
 import {drawGuildHQLive} from './guildHeadquartersArt.js';
 import {baoSkin} from './baoCac.js';
-import { drawFlightTrail, makeFlightTrail, enqueueFlightTrail } from './flightSwords.js';
+import { drawFlightTrail, makeFlightTrail, enqueueFlightTrail, drawFlightWake, sampleFlightWake, flyMetrics,
+  makeMountedCastWave, drawMountedCastWave } from './flightSwords.js';
 import { drawWingPulse, makeWingPulse, enqueueWingPulse } from './wingVfx.js';
 import { layoutFieldLabels, drawFieldLabels } from './fieldLabels.js';
 import { normalizeSkillLoadouts, normalizeDualSkillConfig, skillAtSlot, skillControlBlocked, SLOT_COUNT } from './skillLoadout.js';
@@ -135,7 +143,7 @@ import { ARENA_ENTRY, ARENA_MATCH_SECONDS, getVillageMapImage, drawVillageNpc, d
 import { getNpcBadge } from './npcSideQuests.js';
 import {cityNpcIdentity,preloadCityNpcs} from './cityNpcArt.js';
 import {isCityOrderHub,recordCityOrder} from './cityOrders.js';
-import { triggerDualSwitchCombo, castDualSynergySkill, castMountActiveSkill, castWingActiveSkill, tickSectCompanions, drawSectCompanions } from './gameplayDepth.js';
+import { triggerDualSwitchCombo, castDualSynergySkill, castMountActiveSkill, castWingActiveSkill } from './gameplayDepth.js?v=20261230-field-clean';
 import {ELEMENTS,rulesFor,weaponElement,skillElement,monsterElement,rootDefenseMultiplier,rootType,advancedRules,elementMultiplier,armResonance,consumeResonance} from './elementSystem.js';
 import {emitAffinityFx,drawAffinityFx} from './elementAffinityVfx.js';
 import {basicFactor,balancedSkill,skillDamageFactor,pvpRules,duelAffinity,arenaRivalElement,hitDamage} from './weaponBalance.js';
@@ -149,7 +157,7 @@ function angleToDirMode(angle) {
 }
 
 export class GameWorld {
-  constructor({ canvas, miniCanvas, profile, onHudSync, onLootLog, onOpenModal, onAlert, onPowerGain }) {
+  constructor({ canvas, miniCanvas, profile, onHudSync, onLootLog, onOpenModal, onAlert, onPowerGain, onSceneLoading, pauseForSceneArt=false }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.miniCanvas = miniCanvas;
@@ -159,6 +167,8 @@ export class GameWorld {
     this.onLootLog = onLootLog;
     this.onOpenModal = onOpenModal;
     this.onAlert = onAlert;
+    this.onSceneLoading = onSceneLoading;
+    this.pauseForSceneArt = pauseForSceneArt;
     this.onPowerGain = onPowerGain;
     normalizeSkillLoadouts(profile);
     this.skillCooldowns=Object.create(null);
@@ -283,6 +293,16 @@ export class GameWorld {
   }
 
   loadZone(zoneId, keepSpawn = false, customPos = null) {
+    this._landingMark = null;
+    this._landingProbe = null;
+    this._landingGuide = null;
+    this._landingGuideTap = null;
+    this._guidedLandingArrival = null;
+    this.landingReady = false;
+    this._flightWake = [];
+    this._flightWakeStart = true;
+    this._flightWakeCastUntil = 0;
+    this._playerPoseMotion = null;
     this._tombTheme=null;this._dungeonDirector?.reset();
     this._elementPending=null;this._elementGuardUntil=0;this._elementGuard=0;
     if(this.tribulation)this.cancelTribulation();
@@ -311,7 +331,8 @@ export class GameWorld {
     if(pendingForge.length)saveProfile(this.profile);
     this.drops = [];
     this.zone = zone;
-    preloadCityNpcs(zone.id);
+    this.guildNpcTalk=null;
+    preloadCityNpcs(zone.id,zone.npcs);
     if(zone.id==='pine')preloadPineChibi();
     if (zone.garden) {
       this.autoHunt = false;
@@ -502,10 +523,47 @@ export class GameWorld {
     this.onLootLog(`Tiến vào ${zone.name}${zone.spirit?' · Điểm vào an toàn':''}`);
     this._musicCombatAt=-Infinity;this._musicBossAt=-Infinity;this._musicBoss=null;this._musicResultUntil=0;this._musicNext=0;
     sound.setZone(zone);
+    if(this.onSceneLoading)this.prepareSceneArt(zone);
     this.onHudSync();
     if (preserveTravel && this.autoTravel && !this.questFlight) {
       this.advanceAutoTravelLeg();
     }
+  }
+
+  prepareSceneArt(zone){
+    const terrain=terrainBase(zone);
+    const images=collectSceneImages(()=>{
+      if(zone.studio?.background)studioImage(zone.studio.background);
+      else if(!zone.studio?.blank){
+        if(hasLandscape(zone))landscapeMaterialRevision();
+        else if(isTiledBiomeZone(terrain))preloadTiledBiome(terrain.tiledBiome);
+        else getRepaintArt(terrain.id);
+        mapSignatureRevision(zone);
+      }
+      for(const d of zone.studio?.decorations||[])studioImage(d.asset);
+      preloadCityNpcs(zone.id,zone.npcs);
+      if(zone.id==='pine')preloadPineChibi();
+      for(const enemy of this.enemies){
+        if(enemy.rig){preloadJadeDragonArt(enemy.rig.portrait);continue;}
+        const animation=enemy.studioMonster?.animation;
+        if(animation?.asset){studioImage(animation.asset);continue;}
+        const art=enemy.studioMonster?{...enemy,kind:enemy.studioMonster.spriteKind}:enemy;
+        if(getPineChibiFrame(art,0,zone.id))continue;
+        const sheet=getPineMonsterFrame(art,0,zone.id)||getLinhLoCocFrame(art,0)||getDawnSealFrame(art,0)||
+          getGlassTideFrame(art,0)||getEmberBellFrame(art,0)||getVoidInkFrame(art,0)||getOriginPrismFrame(art,0);
+        if(!sheet)tryGetCustomMonsterImage(monsterArtKey(art));
+      }
+    });
+    const load={pending:images.size>0,failed:0};
+    this.sceneArt=load;
+    if(!load.pending)return;
+    this.onSceneLoading(zone);
+    waitForSceneImages(images).then(failed=>{
+      if(this.sceneArt!==load)return;
+      load.failed=failed;
+      load.pending=false;
+      if(failed)this.onLootLog('Một số hình ảnh chưa tải được. Có thể tiếp tục chơi.');
+    });
   }
 
   buildZoneBackground(zone,worldZones=ZONES) {
@@ -690,6 +748,67 @@ export class GameWorld {
 
   isFlyingOnSword() {
     return !!(this.profile.mounts && this.profile.mounts.equipped && this.profile.mounts.mounted);
+  }
+
+  mountLandingPoint(preview=false) {
+    const field=this.terrainField(WALK);
+    const {x,y}=this.player;
+    const origin={x,y};
+    if(field.free(origin,PLAYER_RADIUS)){
+      this._landingProbe=null;
+      return origin;
+    }
+    // Dò mép nước/vật cản thưa hơn khi bay, nhưng chốt lại theo vị trí thật lúc thu kiếm.
+    const probe=this._landingProbe;
+    if(probe?.field===field &&
+      ((probe.x===x&&probe.y===y)||(preview&&this.time-probe.time<.08)))return probe.point;
+    const point=field.nearest(origin,PLAYER_RADIUS);
+    this._landingProbe={field,x,y,time:this.time,point};
+    return point;
+  }
+
+  mountLandingGuide(areas) {
+    const walk=this.terrainField(WALK),fly=this.terrainField(FLY);
+    const cached=this._landingGuide;
+    if(cached?.walk===walk&&cached.fly===fly&&this.time-cached.time<.08){
+      const point=cached.point;
+      if(!point||(!landingInThreat(point,areas)&&fly.clear(this.player,point)))return point;
+    }
+    const point=nearestLandingOutsideThreats(this.player,areas,walk,fly);
+    this._landingGuide={walk,fly,point,time:this.time};
+    return point;
+  }
+
+  landingGuideAreas(point) {
+    const r=LANDING_GUIDE_RADIUS;
+    const left=Math.min(this.player.x-r,point.x),top=Math.min(this.player.y-r,point.y);
+    const right=Math.max(this.player.x+r,point.x),bottom=Math.max(this.player.y+r,point.y);
+    return visibleThreatAreas(this.enemies,{x:left,y:top,w:right-left,h:bottom-top});
+  }
+
+  resolveGuidedLanding(target) {
+    const areas=this.landingGuideAreas(target);
+    const walk=this.terrainField(WALK),fly=this.terrainField(FLY);
+    if(!landingInThreat(target,areas)&&walk.free(target)&&fly.clear(this.player,target))return target;
+    // Nếu điểm cũ vừa bị nhắm và hiện đã ở chỗ đáp được, giữ vị trí hiện tại.
+    if(!landingInThreat(this.player,areas)&&walk.free(this.player))return {x:this.player.x,y:this.player.y};
+    return nearestLandingOutsideThreats(this.player,areas,walk,fly);
+  }
+
+  tapLandingGuide(sx,sy) {
+    const cue=this._landingGuideTap;
+    if(!cue||cue.zone!==this.zone||!this.isFlyingOnSword()||this.player.defeatTimer>0||
+      Math.hypot(sx-cue.x,sy-cue.y)>22)return false;
+    if(this.player.dashActive>0||this.questFlight)return true;
+    const point=this.resolveGuidedLanding(cue.point);
+    if(!point){this.onLootLog('Chưa có điểm hạ cánh ngoài vùng báo đòn ở gần.');return true;}
+    this.stopAutoTravel();
+    if(this.autoHunt||this.autoQuestMode)this.toggleAutoHunt(false);
+    this.player.meditating=false;
+    this.targetEnemyId=null;
+    this.moveTarget={...point,landingGuide:true};
+    this._landingGuideTap=null;
+    return true;
   }
 
   resolveObstacleCollision(ent, entRadius = 15) {
@@ -1679,16 +1798,22 @@ export class GameWorld {
     }
     const wasFlying=this.isFlyingOnSword();
     if(wasFlying){
-      const landing=this.terrainField(WALK).nearest(this.player,PLAYER_RADIUS);
+      const landing=this.mountLandingPoint();
       if(!landing){this.onLootLog('Không có vị trí hạ cánh an toàn.');return;}
       this.player.x=landing.x;this.player.y=landing.y;
+      if(this.moveTarget?.landingGuide)this.moveTarget=null;
     }
     this.profile.mounts.mounted = !wasFlying;
+    this._guidedLandingArrival=null;
+    this.landingReady=false;
+    this._flightWakeStart = true;
+    this._flightWakeCastUntil = 0;
     this.syncMovementCollision();
+    this._landingMark = wasFlying ? {x:this.player.x,y:this.player.y,time:this.time} : null;
     // Drop any cached ground/air route and momentum; the next input replans in the new mode.
     this.player.vx=0;this.player.vy=0;
     sound.playSkill('Phong');
-    this.spawnRing(this.player.x, this.player.y, '#ffe18a', 36);
+    if (!wasFlying) this.spawnRing(this.player.x, this.player.y, '#ffe18a', 36);
     this.onLootLog(this.profile.mounts.mounted ? 'Đã ngự kiếm phi hành!' : 'Đã thu hồi phi kiếm');
     this.onHudSync();
   }
@@ -1788,6 +1913,7 @@ export class GameWorld {
 
   triggerDash() {
     if (this.player.dashCd > 0 || this.player.defeatTimer > 0) return;
+    if(this.moveTarget?.landingGuide)this.moveTarget=null;
     this.player.meditating = false;
 
     let dx = this.joyVec.x;
@@ -1807,7 +1933,7 @@ export class GameWorld {
     }
     this.player.dashVx = dx * 520;
     this.player.dashVy = dy * 520;
-    this.player.dashActive = 0.24;
+    this.player.dashActive = DASH_DURATION_SECONDS;
     this.player.dashGhostTimer = 0;
     this.player.dashCd = 2.2;
     this.player.invuln = 0.34;
@@ -1815,7 +1941,6 @@ export class GameWorld {
     sound.playSlash(1.45);
     this.spawnRing(this.player.x, this.player.y, '#7bf7eb', 34);
     this.spawnBurstShards(this.player.x, this.player.y, '#84fff2', 7, this.player.aimAngle + Math.PI, 1.1);
-    this.emitMountedFlightTrail(Math.atan2(dy,dx),520,true);
     this.emitWingPulse('dash',Math.atan2(dy,dx));
   }
 
@@ -2002,7 +2127,15 @@ export class GameWorld {
     this.player._lastSkillElem = st.weapon.elem || '';
     this.player._lastSkillId = skill.id || '';
     this.player._lastSkillSlot = slotIdx >= 0 ? slotIdx : 0;
-    this.emitMountedFlightTrail(ang,380,true,true);
+    if (this.isFlyingOnSword()) {
+      this._flightWakeCastUntil = this.time+.42;
+      if ((aimed?.form ?? aimSpec(skill,slotIdx).form)!=='self') {
+        const sword = this.profile.mounts.equipped;
+        const lift = this._playerPoseMotion?.rideY ?? flyMetrics(sword,this.player.walkPhase).saddleY;
+        const reach = position ? Math.hypot(position.x-this.player.x,position.y-this.player.y) : skill.radius;
+        this.effects.push(makeMountedCastWave(sword,this.player.x,this.player.y+lift-8,ang,reach || 90));
+      }
+    }
     this.emitWingPulse('ultimate',ang);
 
     if (hasReleaseCombat(this.profile) && skill.isStudioReplacement && skill.studioSkill) {
@@ -2021,6 +2154,14 @@ export class GameWorld {
 
     const vfxWeapon = (skill.replacedFrom && skill.schoolId && WEAPONS[skill.schoolId]) || st.weapon;
     const hasCustomLegacyVfx = hasReleaseCombat(this.profile) && (skill.vfxAsset || skill.vfxAnimationId || (Number.isFinite(skill.vfxScale) && skill.vfxScale !== 1) || skill.vfxEditor&&skill.vfxDuration!==undefined);
+    if(skill.id==='fa4'&&vfxWeapon?.id==='fan'&&!hasCustomLegacyVfx&&!skill.timeline?.length){
+      const point=position||{x:this.player.x+Math.cos(ang)*70,y:this.player.y+Math.sin(ang)*70};
+      startFlowerFanCast(this,skill,st,point.x,point.y,ang);
+      this.spawnText(this.player.x,this.player.y-58,skill.name,skill.color,true);
+      if(!progressionFor(this.profile))addWeaponHit(this.profile,this.profile.weaponId);
+      this.onHudSync();
+      return;
+    }
     if (!hasCustomLegacyVfx) {
       if (vfxWeapon?.id === 'fist') {
         const isPoint = slotIdx === 3 || (aimed && aimed.form === 'point') || skill.id === 'fi2';
@@ -2058,7 +2199,7 @@ export class GameWorld {
         if (legFx) legFx.suppressedByCustom = true;
         enqueueSkillVfx(this, legFx);
       } else {
-        if (shouldSpawnWideSkillVfx(vfxWeapon?.id, skill, slotIdx)) {
+        if (!(vfxWeapon?.id==='fan'&&hasFlowerFanVisual(skill.id))&&!hasSteelSkillArtwork(vfxWeapon?.id,skill.id)&&shouldSpawnWideSkillVfx(vfxWeapon?.id, skill, slotIdx)) {
           const isPoint = slotIdx === 3 || (aimed && aimed.form === 'point');
           const fxX = isPoint ? (position ? position.x : this.player.x + Math.cos(ang) * 70) : this.player.x;
           const fxY = isPoint ? (position ? position.y : this.player.y + Math.sin(ang) * 70) : this.player.y;
@@ -2232,6 +2373,8 @@ export class GameWorld {
     const wx = sx / (this.zoom||1) + this.camera.x;
     const wy = sy / (this.zoom||1) + this.camera.y;
 
+    if(this.tapLandingGuide(sx,sy))return;
+    if(this.moveTarget?.landingGuide)this.moveTarget=null;
     this.player.meditating = false;
 
     if (this.zone.garden && handleGardenClick(this, wx, wy)) {
@@ -2332,7 +2475,7 @@ export class GameWorld {
     return best;
   }
 
-  damageEnemy(e, rawDmg, st, isSkill = false, source = 'player') {
+  damageEnemy(e, rawDmg, st, isSkill = false, source = 'player', onDamageText = null) {
     if (e.dead||blockGuildContestHit(this,e)) return;
     if(e.rig)e.rig.segments[e.rig.focus??0].flash=.15;
     const petHit=source==='pet'||source.startsWith('encounterAlly');
@@ -2369,7 +2512,8 @@ export class GameWorld {
       this.player.hp = Math.min(st.maxHp, this.player.hp + leach);
     }
     sound.playHit(isCrit);
-    this.spawnText(
+    if(onDamageText)onDamageText(dmg,isCrit);
+    else this.spawnText(
       e.x + (Math.random() * 18 - 9),
       e.y - 26,
       isCrit ? `${formatNumber(dmg)}!` : `${formatNumber(dmg)}`,
@@ -2679,7 +2823,9 @@ export class GameWorld {
   }
 
   spawnText(x, y, text, color = '#fff', big = false, kind = 'combat') {
-    this.texts.push({ x, y, text, color, big, kind, life: 0.85, vy: -34 });
+    const entry={ x, y, text, color, big, kind, life: 0.85, vy: -34 };
+    this.texts.push(entry);
+    return entry;
   }
 
   feedbackPowerGain(ev){
@@ -2715,7 +2861,7 @@ export class GameWorld {
   updateMusicState(){if(this.time<(this._musicNext||0))return;this._musicNext=this.time+.35;const b=this._musicBoss;const near=b&&!b.dead&&Math.hypot(b.x-this.player.x,b.y-this.player.y)<660;
     const atmosphere=this.dungeonAtmosphereFrame();sound.updateMusic?.(atmosphere?.musicZone||this.zone,{trialMode:atmosphere?.musicMode,now:this.time,combatAt:this._musicCombatAt,bossAt:this._musicBossAt,bossAlive:!!near,rage:b?.phase===2,tribulation:!!this.tribulation,resultUntil:this._musicResultUntil,result:this._musicResult,realm:this.profile.realmIdx+(this.tribulation?1:0),defeated:this.player.defeatTimer>0,arena:!!this.arenaMatch});}
   update(dt) {
-    if(!Number.isFinite(dt)||dt<=0)return;
+    if(!Number.isFinite(dt)||dt<=0||(this.pauseForSceneArt&&this.sceneArt?.pending))return;
     this._frameDt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));
     this.time += dt;
     tickGuildDefense(this,dt);tickGuildContest(this,dt);
@@ -2752,7 +2898,6 @@ export class GameWorld {
     st.crit = Math.min(80, st.crit + wNow.critAdd);
     this._guardTalisman=Math.max(0,(this._guardTalisman||0)-dt);
     this._strikeTalisman=Math.max(0,(this._strikeTalisman||0)-dt);
-    tickSectCompanions(this, st, dt);
 
     if(this.profile._studioSandbox){tickStudioPlayer(this,dt,st);tickStudioPlayerAnimation(this,dt);}
     // Cooldowns
@@ -2781,6 +2926,7 @@ export class GameWorld {
     if (!this.comboTimer) this.combo=0;
 
     if (this.player.defeatTimer > 0) {
+      if(this.moveTarget?.landingGuide)this.moveTarget=null;
       if(this.tribulation)this.cancelTribulation();
       this.player.defeatTimer = Math.max(0, this.player.defeatTimer - dt);
       this.player.vx = 0;
@@ -2951,6 +3097,7 @@ export class GameWorld {
     if (Math.hypot(ix, iy) > 0.1) {
       if (this.autoTravel) this.stopAutoTravel('Đã dừng tự di chuyển.');
       this.moveTarget = null;
+      this._guidedLandingArrival=null;
       this.player.meditating = false;
     }
 
@@ -2970,13 +3117,29 @@ export class GameWorld {
         this.effects.push({
           type: 'afterimage',
           x: this.player.x,
-          y: this.player.y,
+          y: this.player.y + (this._playerPoseMotion?.rideY || 0),
+          dashSeconds: this.player.dashActive,
+          dashAngle: Math.atan2(this.player.dashVy,this.player.dashVx),
           dirMode: this.player.dirMode,
           facing: this.player.facing,
           aimAngle: this.player.aimAngle,
           life: 0.24,
           maxLife: 0.24
         });
+      }
+    } else if (this.moveTarget?.landingGuide) {
+      const point=this.isFlyingOnSword()?this.resolveGuidedLanding(this.moveTarget):null;
+      if(!point){
+        this.moveTarget=null;
+        this.player.vx=0;this.player.vy=0;
+        this.onLootLog('Đã dừng bay. Chưa có điểm hạ cánh ngoài vùng báo đòn ở gần.');
+      }else{
+        if(point!==this.moveTarget)this.moveTarget={...point,landingGuide:true};
+        const dx=point.x-this.player.x,dy=point.y-this.player.y;
+        const distance=Math.hypot(dx,dy);
+        const speed=Math.min(st.moveSpd,Math.hypot(this.player.vx,this.player.vy)+dt*16*st.moveSpd,distance/dt);
+        this.player.vx=distance>0?dx/distance*speed:0;
+        this.player.vy=distance>0?dy/distance*speed:0;
       }
     } else {
       if (Math.hypot(ix, iy) > 0.08) {
@@ -3012,6 +3175,12 @@ export class GameWorld {
     const currentField=this.terrainField();
     const nextPosition=currentField.move(this.player,this.player.vx*dt,this.player.vy*dt);
     this.player.x=nextPosition.x;this.player.y=nextPosition.y;
+    if(this.moveTarget?.landingGuide&&Math.hypot(this.moveTarget.x-this.player.x,this.moveTarget.y-this.player.y)<.01){
+      this.moveTarget=null;
+      this.player.vx=0;this.player.vy=0;
+      this._guidedLandingArrival={x:this.player.x,y:this.player.y};
+      this.onLootLog('Đã tới điểm hạ cánh. Bấm Thu Kiếm khi sẵn sàng.');
+    }
 
     const movedRate = dt > 0 ? Math.hypot(this.player.x - prevX, this.player.y - prevY) / dt : 0;
     // Detect no meaningful progress over time, including circling at an obstacle.
@@ -3040,6 +3209,8 @@ export class GameWorld {
 
     const speedNow = Math.hypot(this.player.vx, this.player.vy);
     this.player.isMoving = speedNow > 22 && movedRate > 12;
+    const sword = this.isFlyingOnSword() ? this.profile.mounts.equipped : null;
+    const flyingForward = sword && this.player.isMoving;
     if (this.player.isMoving) {
       if(this.profile.wings?.equipped){
         this.player.wingTrailTimer=(this.player.wingTrailTimer||0)-dt;
@@ -3048,11 +3219,6 @@ export class GameWorld {
       if (!(this.autoHunt && this.autoFighting && !manual)) this.setPlayerOrientation(Math.atan2(this.player.vy, this.player.vx));
       this.player.walkPhase += dt * (speedNow / 14);
       this.player.stepTimer -= dt;
-      const sword=this.profile.mounts?.mounted && this.profile.mounts.equipped;
-      if(sword){
-        this.player.flightTrailTimer=(this.player.flightTrailTimer||0)-dt;
-        if(this.player.flightTrailTimer<=0){this.player.flightTrailTimer=.08;this.emitMountedFlightTrail(Math.atan2(this.player.vy,this.player.vx),speedNow,this.player.dashActive>0);}
-      }
       if (!sword && this.player.stepTimer <= 0 && this.player.dashActive <= 0) {
         this.player.stepTimer = 0.19;
         if(!this.isFlyingOnSword()&&!this.player.meditating&&this.player.defeatTimer<=0&&this.time>=(this._footstepAt||0)){
@@ -3073,6 +3239,13 @@ export class GameWorld {
     } else {
       this.player.walkPhase += dt * 3;
     }
+    if (!sword) this._flightWakeStart = true;
+    sampleFlightWake(this._flightWake, flyingForward ? {
+      sword, x:this.player.x, y:this.player.y-8-flyMetrics(sword,this.player.walkPhase).bob,
+      speed:movedRate, dash:this.player.dashActive>0, start:this._flightWakeStart,
+      castGlow:Math.max(0,(this._flightWakeCastUntil-this.time)/.42)
+    } : null,this.time);
+    if (flyingForward) this._flightWakeStart = false;
     tickPet(this,st,dt);
     updatePetMotion(this,dt);
     this.player.wingUltimateTimer=Math.max(0,(this.player.wingUltimateTimer||0)-dt);
@@ -3210,7 +3383,7 @@ export class GameWorld {
           emitBowProjectileImpact(this, pr.lastTx, pr.lastTy, Math.atan2(dy, dx), pr);
         } else if (pr.weaponId === 'brush') {
           emitBrushProjectileImpact(this, pr.lastTx, pr.lastTy, Math.atan2(dy, dx), pr);
-        } else {
+        } else if (!emitSteelProjectileImpact(this,pr,pr.lastTx,pr.lastTy,Math.atan2(dy,dx))) {
           this.spawnRing(pr.lastTx, pr.lastTy, pr.color, 20);
           this.spawnBurstShards(pr.lastTx, pr.lastTy, pr.color, 5, Math.atan2(dy, dx), 2.4);
         }
@@ -3586,6 +3759,7 @@ export class GameWorld {
     tickWeaponFlight(this,dt);
     if(this.skillAim&&(this.player.defeatTimer>0||this.skillAim.zone!==this.zone||this.skillAim.weapon!==this.profile.weaponId))this.skillAim=null;
     // Update FX & floating text
+    for(const fx of this.effects.filter(effect=>effect.type==='flowerFanCast'))tickFlowerFanCast(this,fx,dt);
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const fx = this.effects[i];
       if (fx.delay && fx.delay > 0) {
@@ -3630,11 +3804,13 @@ export class GameWorld {
   }
 
   render() {
+    if(this.sceneArt?.pending)return;
     const ctx = this.ctx;
     const vw = this.viewW || 400;
     const vh = this.viewH || 760;
     const sx = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
     const sy = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
+    this._landingGuideTap=null;
 
     ctx.clearRect(0, 0, vw, vh);
     ctx.fillStyle=this.zone.ground;ctx.fillRect(0,0,vw,vh);
@@ -3713,6 +3889,26 @@ export class GameWorld {
     }
 
     const studioView={x:this.camera.x,y:this.camera.y,w:vw,h:vh};
+    const activeMount = this.profile.mounts?.mounted ? this.profile.mounts.equipped : null;
+    const landingPreview = activeMount && !this.player.defeatTimer ? this.mountLandingPoint(true) : null;
+    const landingMark = this._landingMark;
+    const landingVisible = landingMark && this.time-landingMark.time<LANDING_MARK_SECONDS && !this.player.defeatTimer;
+    const tideSplash = this.zone.id==='glassTideBasin' && this.effects.some(f=>f.type==='tidalSplash'&&f.life>0);
+    const sharedThreats = activeMount || tideSplash || (this.zone.id==='glassTideBasin' &&
+      this.enemies.some(e=>!e.dead&&e.rig));
+    const threatCues = sharedThreats || this.skillAim?.plan || landingVisible
+      ? visibleThreatAreas(this.enemies,studioView) : [];
+    let landingDanger=false,landingGuide=null;
+    if(landingPreview){
+      const nearby=this.landingGuideAreas(landingPreview);
+      landingDanger=landingInThreat(landingPreview,nearby);
+      if(landingDanger&&!this.moveTarget?.landingGuide)landingGuide=this.mountLandingGuide(nearby);
+    }
+    if(!landingDanger)this._landingGuide=null;
+    const arrival=this._guidedLandingArrival;
+    if(arrival&&(!landingPreview||this.moveTarget||this.player.dashActive>0||
+      Math.hypot(arrival.x-this.player.x,arrival.y-this.player.y)>.5))this._guidedLandingArrival=null;
+    this.landingReady=Boolean(this._guidedLandingArrival&&!landingDanger);
     const authoredSpec=authoredSceneSpec(this.zone);
     const authoredReady=Boolean(authoredSpec&&!customGround&&!seamless&&(this.zone.id==='village'?getVillageMapImage():this.zone.garden?getGardenMapImage():isSettlement(this.zone)?this.zoneBgCanvas&&gameAssets.ready&&gameAssets.maps[terrain.id]:this.zoneBgCanvas&&this.zoneBgArt===(terrain.id==='pine'?gameAssets.maps.pine:repaintReady)&&this.zoneBgArt));
     const authoredScene=visibleAuthoredScene(this.zone,this.zoneBgCanvas,studioView,{ready:authoredReady});
@@ -3745,12 +3941,13 @@ export class GameWorld {
     // Ground AoE Array Rings (under entities like Vạn Binh Vấn Đạo)
     drawBowFlightShadow(ctx, this.weaponFlight);
     this.effects.forEach((fx) => {
+      if(fx.type==='flowerFanCast'){drawFlowerFanCast(ctx,fx,true);return;}
       if(fx.type==='petSkill'||fx.type==='petSoul'){drawPetCombatVfx(ctx,fx,'ground');return;}
       if (fx.type === 'fistSkillVfx') { drawFistSkillVfx(ctx, fx, 'ground', this.player); return; }
       if (fx.type === 'bowSkillVfx' || fx.type === 'bowImpactVfx') { drawBowSkillVfx(ctx, fx, 'ground'); return; }
       if (fx.type === 'brushSkillVfx' || fx.type === 'brushImpactVfx') { drawBrushSkillVfx(ctx, fx, 'ground', this.player); return; }
       if (fx.type === 'wideSkillVfx') { drawWideSkillVfx(ctx, fx, 'ground', this.player); return; }
-      if ((fx.type==='advancedSkill'||fx.type==='signatureSkill') && fx.style){if(!fx.suppressedByCustom)drawSkillVfx(ctx,fx,'ground');return;}
+      if ((fx.type==='advancedSkill'||fx.type==='signatureSkill') && fx.style){drawSkillVfx(ctx,fx,'ground');return;}
       if (fx.type !== 'arrayRing') return;
       const p = fx.life / fx.maxLife;
       ctx.save();
@@ -3811,7 +4008,8 @@ export class GameWorld {
       const size = e.studioMonster?.size || frontierBody('mirrorSeaLeviathan')?.size || 156;
       if (drawGlassDragon(ctx, e, this.time, size, this.camera, vw, vh, this.player)) flyingDragons.add(e);
     }
-    for(const e of this.enemies){
+    if(sharedThreats) drawThreatGround(ctx,threatCues);
+    else for(const e of this.enemies){
       if(e.dead||!e.cast)continue;
       if(e.cast.studio)drawStudioCast(ctx,e.cast);
       else if(!drawThunderThreat(ctx,e,this.time)&&!drawTombThreat(ctx,e,this.time))drawThreat(ctx,e,this.time);
@@ -3899,10 +4097,13 @@ export class GameWorld {
     }
 
     // Dash Afterimages & Step Dust (under entities)
+    drawFlightWake(ctx,this._flightWake,this.time);
     this.effects.forEach((fx) => {
       const p = fx.life / fx.maxLife;
       if (fx.type === 'flightTrail') {
         drawFlightTrail(ctx,fx);
+      } else if (fx.type === 'mountedCastWave') {
+        drawMountedCastWave(ctx,fx);
       } else if (fx.type === 'wingPulse') {
         drawWingPulse(ctx,fx);
       } else if (fx.type === 'dust') {
@@ -3921,7 +4122,10 @@ export class GameWorld {
           aimAngle: fx.aimAngle,
           alpha: p * 0.48,
           tintOnly: 'brightness(1.8) hue-rotate(15deg) saturate(1.4)',
-          scale: 2.0
+          scale: 2.0,
+          heightScale: 1.15,
+          dashSeconds: fx.dashSeconds,
+          dashAngle: fx.dashAngle
         });
       }
     });
@@ -4134,26 +4338,10 @@ export class GameWorld {
       drawList.push({
         y: npc.y,
         fn: () => {
-          if(cityNpcIdentity(this.zone.id,npc.id)){
-            drawVillageNpc(ctx,npc,this.time,getNpcBadge(this.profile,npc.id,this.zone.id),npc.title||'',this.zone.id);
-          } else if (this.zone.id === 'demonCity') {
-            drawDemonNpc(ctx, npc, this.time, getNpcBadge(this.profile, npc.id, this.zone.id), npc.title || '');
-          } else if (this.zone.id === 'village' || isSettlement(this.zone)) {
-            drawVillageNpc(ctx, npc, this.time, getNpcBadge(this.profile, npc.id, this.zone.id), npc.title || '');
-          } else {
-            drawCharacterSprite(ctx, npc.x, npc.y, {
-              hat: npc.id === 'smith' ? 'topknot' : 'bamboo',
-              robe: npc.id === 'alchemist' ? 'crimson' : 'jade',
-              weapon: npc.id === 'elder' ? 'staff' : 'brush',
-              showWeapon: false,
-              dirMode: 'down',
-              aimAngle: Math.PI / 2,
-              walkPhase: this.time * 2,
-              facing: 1,
-              scale: 1.9
-            });
-            fieldLabels.push({kind:'npc',text:npc.name,x:npc.x,y:npc.y-36,color:'#ffe3a0',priority:45});
-          }
+          const zoneId=this.zone.id,badge=getNpcBadge(this.profile,npc.id,zoneId);
+          const talkSince=this.guildNpcTalk?.id===npc.id?this.guildNpcTalk.since:null;
+          if(zoneId==='demonCity'&&!cityNpcIdentity(zoneId,npc.id,npc.name))drawDemonNpc(ctx,npc,this.time,badge,npc.title||'');
+          else drawVillageNpc(ctx,npc,this.time,badge,npc.title||'',zoneId,talkSince);
         }
       });
     });
@@ -4165,7 +4353,7 @@ export class GameWorld {
         drawList.push({y:head.y,fn:()=>{
           ctx.save();
           if(e.dead)ctx.globalAlpha*=Math.min(1,e.deathAnim/.7);
-          e.rig.draw(ctx);ctx.restore();
+          e.rig.draw(ctx,{showThreat:!sharedThreats});ctx.restore();
           if(!e.dead)fieldLabels.push({kind:'enemy',text:e.name+' Lv.'+e.lv,x:head.x,y:head.y-head.z-e.rig.labelOffset(),
             color:'#a6ffe6',priority:80,bar:{fraction:e.hp/e.maxHp,color:'#40cdaa'}});
         }});
@@ -4348,7 +4536,6 @@ export class GameWorld {
       });
     });
 
-    const activeMount = this.profile.mounts && this.profile.mounts.mounted ? this.profile.mounts.equipped : null;
     const activeWing = this.profile.wings ? this.profile.wings.equipped : null;
     const activeWingLv = activeWing ? ((this.profile.wings.levels && this.profile.wings.levels[activeWing]) || 1) : 1;
     // Linh sủng tự đi quanh: xếp lớp theo tọa độ thực của sprite.
@@ -4363,7 +4550,6 @@ export class GameWorld {
           : 0;
         if(!defeatProg)drawGearSetAura(ctx,this.player.x,this.player.y+12,setAuraFromProfile(this.profile),this.time,{quiet:!!activeMount});
         if(!defeatProg)drawBloodlineAura(ctx,this.profile,this.player,this.time,{safe:this.zone.safe,pulse:this._bloodlinePulse});
-        drawSectCompanions(ctx, this);
         if(!drawStudioPlayer(this,ctx))drawCharacterSprite(ctx, this.player.x, this.player.y, {
           hat: this.profile.hat,
           robe: this.profile.robe,
@@ -4394,7 +4580,13 @@ export class GameWorld {
           wingLv: activeWingLv,
           wingSkin: baoSkin(this.profile,'wing',activeWing),
           wingAction: {dash:this.player.dashActive>0,ultimate:this.player.wingUltimateTimer>0},
-          scale: 2.0
+          scale: 2.0,
+          heightScale: 1.15,
+          poseMotion: this._playerPoseMotion ||= {},
+          poseTime: this.time,
+          dashSeconds: this.player.dashActive,
+          dashAngle: Math.atan2(this.player.dashVy,this.player.dashVx),
+          flightCastDirection: Number.isFinite(this.player._lastAtkAngle) ? angleToDirMode(this.player._lastAtkAngle) : null
         });
         fieldLabels.push({kind:'player',text:this.profile.name,x:this.player.x,
           y:this.player.y+29+21/(this.zoom||1),fontPx:11,color:'#c2eed9',priority:100});
@@ -4404,6 +4596,16 @@ export class GameWorld {
     // Y-sorting: merge tall modular props (tea bushes, Camellia trees, pavilion, pines, rocks) right into drawList!
     if (isTiledBiomeZone(this.zone)) {
       pushTiledBiomeProps(ctx, this.zone, drawList, this.camera, vw, vh,this.time);
+    }
+    // Quầng và hình triệu hồi lớn nằm sau hàng sprite. Nét pixel và đầu đạn vẫn ở lớp trước.
+    for(const fx of this.effects){
+      if(fx.delay>0)continue;
+      ctx.save();
+      if((fx.type==='signatureSkill'||fx.type==='advancedSkill')&&drawSkillBehindActors(fx))drawSkillVfx(ctx,fx,'behind');
+      else if(fx.type==='wideSkillVfx'&&drawSkillBehindActors(fx))drawWideSkillVfx(ctx,fx,'front',this.player);
+      else if(fx.type==='fistSkillVfx')drawFistSkillVfx(ctx,fx,'front',this.player);
+      else if(fx.type==='bowSkillVfx'||fx.type==='bowImpactVfx')drawBowSkillVfx(ctx,fx,'front');
+      ctx.restore();
     }
     drawList.sort((a, b) => a.y - b.y);
     drawList.forEach((item) => item.fn());
@@ -4418,21 +4620,23 @@ export class GameWorld {
 
     // Projectiles (with directional glow)
     this.projectiles.forEach((pr) => {
+      drawSkillProjectileTrace(ctx,pr);
       if (pr.weaponId === 'bow') drawBowProjectileOverride(ctx, pr);
       else if (pr.weaponId === 'brush') drawBrushProjectileOverride(ctx, pr);
       else drawStyledProjectile(ctx, pr);
     });
     drawWeaponFlight(ctx,this.weaponFlight);
-    if(this.skillAim?.plan)drawSkillAim(ctx,this.skillAim.plan,this.zoom||1);
-
     // Foreground Combat VFX (Crescents, Rain Shards, Diamond Sparks, Lightning)
     this.effects.forEach((fx) => {
       if (fx.delay && fx.delay > 0) return;
+      if(fx.type==='fistSkillVfx'||fx.type==='bowSkillVfx'||fx.type==='bowImpactVfx')return;
+      if(fx.type==='wideSkillVfx'&&drawSkillBehindActors(fx))return;
       const p = fx.life / fx.maxLife;
       ctx.save();
       ctx.globalAlpha = Math.min(1, p * 1.15);
 
-      if(fx.type==='frontierSkill'){drawFrontierSkill(ctx,fx);}
+      if(fx.type==='flowerFanCast'){drawFlowerFanCast(ctx,fx,false);}
+      else if(fx.type==='frontierSkill'){drawFrontierSkill(ctx,fx);}
       else if(fx.type==='tidalSplash'){drawTidalSplash(ctx,fx);}
       else if(fx.type==='thunderBossImpact'){drawThunderImpact(ctx,fx);}
       else if(fx.type==='tombImpact'){drawTombImpact(ctx,fx);}
@@ -4444,13 +4648,7 @@ export class GameWorld {
         ctx.strokeStyle=fx.color;ctx.lineWidth=5*p+1;ctx.beginPath();ctx.moveTo(fx.x,fx.y);ctx.lineTo(fx.tx,fx.ty);ctx.stroke();
         ctx.strokeStyle='#fff1bf';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(fx.x,fx.y);ctx.lineTo(fx.tx,fx.ty);ctx.stroke();
       } else if (fx.type === 'advancedSkill'||fx.type==='signatureSkill') {
-        if (!fx.suppressedByCustom) drawSkillVfx(ctx,fx,'front');
-      } else if (fx.type === 'fistSkillVfx') {
-        ctx.globalAlpha = 1;
-        drawFistSkillVfx(ctx, fx, 'front', this.player);
-      } else if (fx.type === 'bowSkillVfx' || fx.type === 'bowImpactVfx') {
-        ctx.globalAlpha = 1;
-        drawBowSkillVfx(ctx, fx, 'front');
+        drawSkillVfx(ctx,fx,drawSkillBehindActors(fx)?'accent':'front');
       } else if (fx.type === 'brushSkillVfx' || fx.type === 'brushImpactVfx') {
         ctx.globalAlpha = 1;
         drawBrushSkillVfx(ctx, fx, 'front', this.player);
@@ -4603,6 +4801,13 @@ export class GameWorld {
       ctx.restore();
     });
 
+    // Vẽ viền báo đòn và tâm ngắm sau các hiệu ứng để người chơi còn thấy lối né.
+    const cueZoom = this.zoom || 1;
+    drawThreatRims(ctx,threatCues,cueZoom,tideSplash);
+    if (landingPreview) drawLandingMark(ctx,landingPreview,this.time,cueZoom,landingDanger,true);
+    else if (landingVisible) drawLandingMark(ctx,landingMark,this.time,cueZoom,landingInThreat(landingMark,threatCues));
+    if (this.skillAim?.plan) drawSkillAim(ctx,this.skillAim.plan,cueZoom);
+
     // Reserve the character/wing silhouette and stack visible field labels in Y.
     // Ground gear labels and collected loot share a single four-label budget.
     this.texts.forEach((tx,i)=>{
@@ -4616,6 +4821,10 @@ export class GameWorld {
     // Combat feedback remains uncapped and separate from the loot display budget.
     this.texts.forEach((tx) => {
       if(tx.kind==='loot')return;
+      if(tx.kind==='fanDamage'){
+        drawFanDamageText(ctx,tx,this.camera,vw,vh,this.zoom||1,this.fieldLabelInsets);
+        return;
+      }
       ctx.save();
       ctx.globalAlpha = Math.min(1, tx.life * 1.4);
       ctx.font = 'bold '+((tx.big?17:12)/(this.zoom||1))+'px sans-serif';
@@ -4629,6 +4838,11 @@ export class GameWorld {
       ctx.fillText(tx.text, tx.x, tx.y);
       ctx.restore();
     });
+    if (landingGuide){
+      const hit=drawLandingGuide(ctx,this.player,landingGuide,cueZoom);
+      this._landingGuideTap={x:(hit.x-Math.round(this.camera.x+sx))*cueZoom,
+        y:(hit.y-Math.round(this.camera.y+sy))*cueZoom,point:landingGuide,zone:this.zone};
+    }
 
     ctx.restore();
 

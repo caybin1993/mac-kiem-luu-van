@@ -5,7 +5,7 @@
   --radar-size:clamp(72px,19cqw,94px);
   --hud-slot:clamp(38px,10.5cqw,52px);
   --skill-gap:clamp(5px,1.65cqw,8px);
-  --hud-utility-h:clamp(32px,8.4cqw,44px);
+  --hud-utility-h:clamp(38px,9.5cqw,44px);
   --hud-weapon-h:clamp(26px,6.4cqw,34px);
   --weapon-diameter:clamp(38px,10.5cqw,48px);
   --weapon-switch-h:calc(var(--weapon-diameter) + 16px);
@@ -61,13 +61,26 @@
 /* Quest line stays on one row, separate from the lightweight feature ribbon. */
 #phone-shell:not([data-display="landscape"]) #game-screen .quest-banner-row {margin-top:4px;gap:3px;}
 #phone-shell:not([data-display="landscape"]) #game-screen .quest-banner-row :is(.quest-pill,.quest-collapse-btn,.hud-action-group>button) {
-  min-height:29px;height:29px;border:1px solid #8e7650!important;border-image:none!important;
+  min-height:36px;height:36px;border:1px solid #8e7650!important;border-image:none!important;
   border-radius:2px!important;background:#132724e8!important;box-shadow:none!important;padding:2px 5px!important;font-size:clamp(9px,2.4cqw,12px);
 }
 #phone-shell:not([data-display="landscape"]) #game-screen .quest-collapse-btn {flex-basis:22px;}
 #phone-shell:not([data-display="landscape"]) #game-screen .quest-wrap {gap:2px;}
 #phone-shell:not([data-display="landscape"]) #game-screen .quest-text {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #phone-shell:not([data-display="landscape"]) #game-screen .hud-action-group {gap:3px;}
+#game-screen .quest-pill .quest-progress {
+  flex: 0 0 auto;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: #0c201dbd;
+  color: #f7dda1;
+  font-size: .95em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+#game-screen .quest-banner-row.is-collapsed .quest-progress,
+#game-screen .quest-progress[hidden] { display: none; }
+#game-screen .quest-pill .quest-text { flex: 1 1 auto; text-align: left; }
 #phone-shell:not([data-display="landscape"]) #game-screen .hud-action-group .auto-hunt-btn.active {background:#2c624b!important;border-color:#9bddb2!important;}
 #phone-shell:not([data-display="landscape"]) #game-screen #btn-breakthrough-ready {color:#ffe4a4;background:#704d28!important;}
 #phone-shell:not([data-display="landscape"]) #game-screen #field-nav-anchor {margin-top:4px;}
@@ -163,6 +176,16 @@
 }
 #phone-shell #game-screen #hud-bottom .left-mini-row :is(#btn-meditate,#btn-toggle-mount).active .action-icon {
   filter: drop-shadow(0 0 3px #8edcaa) brightness(1.12);
+}
+#phone-shell #game-screen #hud-bottom .left-mini-row #btn-toggle-mount.active .action-icon {
+  filter: drop-shadow(0 1px 2px #101917);
+}
+#phone-shell #game-screen #hud-bottom .left-mini-row #btn-toggle-mount.active.is-landing-ready {
+  color: #d4ffec !important;
+  text-shadow: 0 0 5px #31ecb7, 0 1px 2px #071a17 !important;
+}
+#phone-shell #game-screen #hud-bottom .left-mini-row #btn-toggle-mount.active.is-landing-ready .action-icon {
+  filter: brightness(1.45) drop-shadow(0 0 3px #aaffdc) drop-shadow(0 0 7px #4cf2ba);
 }
 
 /* Thanh chức năng nổi: một DOM duy nhất được chuyển giữa HUD trên/dưới.

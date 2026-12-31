@@ -55,3 +55,9 @@ Trong phiên Studio local dùng bản game gốc, Bích Vân Ngọc Long chính 
 
 ### Trấn giữ đài tròn Hải Kính Lưu Ly
 Tâm đài và vị trí boss là (2546, 1455). Mẫu chính diện rộng 224 đơn vị thay cho 196. Boss cố định tại tâm đài, có độ nhún và chuyển vị hình ảnh khi vồ, hòa khung trong 85 mili giây. Tia nước nối từ miệng đến vùng báo đã khóa. Chỉ sinh ba vòng sóng khi playerDamage xác nhận trúng đòn. Đã kiểm tra 390 × 844 và 844 × 390, tọa độ cố định, một hiệu ứng sóng khi trúng và không có khi rời vùng. Kiểm thử chuỗi đốt, boss và smoke-test đều đạt. Ở góc ngang thấp, thanh boss có thể che phần chót sừng.
+
+### Giữ rõ vùng báo đòn giữa sóng nước
+
+- Dùng chung lớp cảnh báo của Ngọc Long và các quái trên Hải Kính Lưu Ly, cả khi ngự kiếm và đi bộ. Viền boss liền màu vàng, viền quái đứt màu đỏ san hô. Vùng giao nhau được tô một lần. Viền được vẽ sau tia phun và sóng, có thêm độ tương phản khi sóng đang lan.
+- Cảnh báo lấy tâm đã khóa, bán kính và thời gian còn lại của đòn. Mẫu chính diện dùng hình tròn và bản quét ngang dùng elip theo vùng nhận sát thương. Cảnh báo hết khi đòn kết thúc. Sóng vẫn chỉ xuất hiện sau khi đòn thật sự trúng.
+- Kiểm thử bằng hồ sơ Studio trong bộ nhớ tại 390 × 844 và 844 × 390. Bố trí bốn loài quái của bản đồ quanh đài, xác nhận năm vùng báo cùng lúc trước khi boss đánh và bốn vùng báo của quái trong lúc sóng lan. Đạp Vân ra khỏi vùng thì boss đánh hụt và không sinh sóng. Kiểm tra cú pháp, jade-dragon-test, boss-runtime-test và smoke-test đều đạt.

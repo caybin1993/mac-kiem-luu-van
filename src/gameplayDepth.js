@@ -4,8 +4,7 @@ import {equipmentRules,SET_SLOTS,STANDARD_ELEMENT_SETS} from './equipmentSystem.
 // 1. Song Binh Switch-Combo & Hợp Kích (Dual Synergy Skill)
 // 2. Gear Set Bonuses (Hiệu ứng Bộ Trang Bị)
 // 3. Full-screen Enhancement Milestone VFX (+10/+20/+30/+40/+50)
-// 4. Sect Disciple Companions (Đệ tử Pháp Trận đi theo đánh quái)
-// 5. Active Flight Sword & Wing Skills
+// 4. Active Flight Sword & Wing Skills
 
 import { RARITIES, WEAPONS } from './data.js';
 import { sound } from './audio.js';
@@ -220,101 +219,4 @@ export function castWingActiveSkill(world, st) {
   sound.playPotion?.();
   world.spawnText?.(world.player.x, world.player.y - 44, `Lưu Quang Dực! +${heal} HP`, '#f5b8ff', true);
   return true;
-}
-
-// ===== 5. Sect Disciple Companions on Map =====
-const SECT_COLORS = {
-  thanh_van: '#67e8f9',
-  kiem_tong: '#fbbf24',
-  huyet_sat: '#fb7185',
-  dan_cac: '#6ee7b7',
-  tinh_nguyet: '#c4b5fd',
-  van_phap: '#93c5fd'
-};
-
-export function tickSectCompanions(world, st, dt) {
-  const sectId = world.profile?.sect?.id || world.profile?.sect?.sectId;
-  if (!sectId) {
-    world._companions = [];
-    return;
-  }
-  const formationLv = world.profile.sect.formationId ? 2 : 1;
-  const count = Math.min(2, formationLv);
-  if (!Array.isArray(world._companions) || world._companions.length !== count) {
-    world._companions = Array.from({ length: count }, (_, i) => ({
-      x: world.player.x - 38 * (i + 1),
-      y: world.player.y + (i === 0 ? -18 : 22),
-      cd: 1.0 + i * 0.6,
-      color: SECT_COLORS[sectId] || '#7ef0be',
-      label: i === 0 ? 'Đệ Tử Hộ Pháp' : 'Đồng Môn Trợ Trận'
-    }));
-  }
-  world._companions.forEach((c, i) => {
-    const offAngle = world.time * 1.15 + i * Math.PI;
-    const tx = world.player.x + Math.cos(offAngle) * 44;
-    const ty = world.player.y + Math.sin(offAngle) * 28 - 10;
-    c.x += (tx - c.x) * Math.min(1, dt * 5.2);
-    c.y += (ty - c.y) * Math.min(1, dt * 5.2);
-    c.cd = Math.max(0, c.cd - dt);
-    if (world.zone?.safe && !world.zone?.arena) return;
-    if (c.cd <= 0) {
-      let target = null, bd = 210;
-      for (const e of world.enemies) {
-        if (e.dead) continue;
-        const d = Math.hypot(e.x - c.x, e.y - c.y);
-        if (d < bd) { bd = d; target = e; }
-      }
-      if (target) {
-        c.cd = 1.9;
-        const dmg = Math.max(6, Math.round(st.atk * 0.25));
-        if (typeof world.damageEnemy === 'function') world.damageEnemy(target, dmg, st, false);
-        else { target.hp = Math.max(0, target.hp - dmg); target.hitFlash = 0.12; }
-        world.effects.push({
-          type: 'proj',
-          x: c.x, y: c.y,
-          tx: target.x, ty: target.y,
-          vx: (target.x - c.x) * 4, vy: (target.y - c.y) * 4,
-          color: c.color, life: 0.22, maxLife: 0.22
-        });
-      }
-    }
-  });
-}
-
-export function drawSectCompanions(ctx, world) {
-  const list = world._companions;
-  if (!Array.isArray(list) || !list.length) return;
-  list.forEach((c, i) => {
-    const hover = Math.sin(world.time * 4 + i * 2) * 3;
-    const x = Math.round(c.x);
-    const y = Math.round(c.y + hover);
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath();
-    ctx.ellipse(x, Math.round(c.y) + 14, 9, 3.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Glowing spirit disciple orb & miniature silhouette
-    ctx.fillStyle = c.color;
-    ctx.globalAlpha = 0.24;
-    ctx.beginPath();
-    ctx.arc(x, y - 4, 15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#0f1f2b';
-    ctx.strokeStyle = c.color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(x, y - 15);
-    ctx.lineTo(x + 8, y + 6);
-    ctx.lineTo(x - 8, y + 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#fff5d6';
-    ctx.beginPath();
-    ctx.arc(x, y - 13, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  });
 }

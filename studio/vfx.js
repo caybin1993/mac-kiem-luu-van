@@ -1,8 +1,8 @@
 import { WEAPONS } from '/src/data.js';
-import { makeSkillVfx,drawSkillVfx } from '/src/skillVfx.js';
+import { makeSkillVfx,drawSkillVfx } from '/src/skillVfx.js?v=20261230-clear-matte';
 import { grandVfxPlan } from '/src/grandSkillVfx.js';
-import { CELESTIAL_SPRITES,CELESTIAL_ANIMATIONS,celestialPlan,celestialPose,celestialFrame,celestialMobileMode,celestialAnimationStatus,isCelestialCreature } from '/src/celestialVfx.js';
-import { spiritSpec } from '/src/mythicVfx.js';
+import { CELESTIAL_SPRITES,CELESTIAL_ANIMATIONS,celestialAnimationUrl,celestialPlan,celestialPose,celestialFrame,celestialMobileMode,celestialAnimationStatus,isCelestialCreature } from '/src/celestialVfx.js?v=20261230-clear-matte';
+import { spiritSpec } from '/src/mythicVfx.js?v=20261230-clear-matte';
 import { defaultSkillProgression,studySkills,studyVfxSlot } from '/src/skillProgression.js';
 import { getMonsterSprite,drawCharacterSprite } from '/src/sprites.js';
 
@@ -29,7 +29,7 @@ function reset(){
  if(form==='proj')[fx.x,fx.y]=monsters[0];
  const p=grandVfxPlan(fx);
  const celestial=celestialPlan(fx);$('celestial-name').textContent=CELESTIAL_SPRITES[celestial.main].name+(celestial.ground&&celestial.main!=='formation'?' + Cổ Pháp Trận':'');
- $('celestial-sheet').src='/assets/vfx/celestial-v5/'+CELESTIAL_ANIMATIONS[celestial.main].file;
+ $('celestial-sheet').src='/'+celestialAnimationUrl(CELESTIAL_ANIMATIONS[celestial.main].file);
  scale=Math.min(1.45, (canvas.width-60)/(2*r+Math.abs(sx)+Math.abs(cx)+44),(canvas.height-90)/(2*r+65));
  $('name').textContent=s.name;$('name').style.color=fx.style.edge;
  $('meta').textContent=(s.rank||'')+' · '+formName[p.shape]+' · Tầm '+r+' · Hồi '+s.cd+'s · '+s.mp+' linh lực';

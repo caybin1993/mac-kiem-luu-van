@@ -8,7 +8,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo Khoi dong tai http://127.0.0.1:5280/?admin=1
-start "" "http://127.0.0.1:5280/?admin=1"
-node server.mjs
-pause
+node scripts/start-local.mjs game
+if errorlevel 1 pause

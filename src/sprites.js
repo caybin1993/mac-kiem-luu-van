@@ -1,5 +1,8 @@
 import {costumeFrame,COSTUME_MATERIALS} from './gearCostume.js';
-import { selectPlayerAction } from './playerActions.js';
+import { dashPoseAmount, selectFlightFrame, selectFlightTransferFrame, selectPlayerAction,
+  stepBodyBlend, stepFlightLift } from './playerActions.js';
+import { drawFlightTransferVfx } from './flightTransferVfx.js';
+import { resolveStarterCharacter } from './starterCharacters.js';
 // Procedural + Gemini Pixel-Art Sprite & Scene Renderer
 import { gameAssets } from './assets.js';
 import { getArchetypeSprite, tryGetCustomMonsterImage } from './archetypeSprites.js';
@@ -197,6 +200,85 @@ export function drawHudPortrait(ctx,opts={},size=44) {
   ctx.restore();
 }
 
+const characterVerticalBounds = new WeakMap();
+const tailoredCharacterFrames = new WeakMap();
+
+function getCharacterVerticalBounds(frame) {
+  const cached = characterVerticalBounds.get(frame);
+  if (cached) return cached;
+  const {width, height} = frame;
+  const pixels = frame.getContext('2d').getImageData(0, 0, width, height).data;
+  let top = 0;
+  let bottom = height;
+  for (let i = 3; i < pixels.length; i += 4) {
+    if (pixels[i] < 128) continue;
+    top = Math.floor((i - 3) / (4 * width));
+    break;
+  }
+  for (let i = pixels.length - 1; i >= 3; i -= 4) {
+    if (pixels[i] < 128) continue;
+    bottom = Math.floor((i - 3) / (4 * width)) + 1;
+    break;
+  }
+  const bounds = {top, bottom};
+  characterVerticalBounds.set(frame, bounds);
+  return bounds;
+}
+
+function tailorCharacterFrame(frame, source, robeWidth) {
+  let variants = tailoredCharacterFrames.get(frame);
+  if (!variants) tailoredCharacterFrames.set(frame, variants = new Map());
+  if (variants.has(robeWidth)) return variants.get(robeWidth);
+
+  const {width, height} = source;
+  const {top, bottom} = getCharacterVerticalBounds(source);
+  const shoulder = top + (bottom - top) * 0.42;
+  const waist = top + (bottom - top) * 0.66;
+  const firstRow = Math.ceil(shoulder);
+  const tailored = document.createElement('canvas');
+  tailored.width = width;
+  tailored.height = height;
+  const g = tailored.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(frame, 0, 0, width, firstRow, 0, 0, width, firstRow);
+  // Taper below the shoulders while retaining the face and the vertical animation.
+  for (let y = firstRow; y < bottom; y++) {
+    const t = Math.min(1, (y - shoulder) / (waist - shoulder));
+    const rowWidth = Math.round(width * (1 - (1 - robeWidth) * t * t * (3 - 2 * t)));
+    const left = Math.round((width - rowWidth) / 2);
+    g.drawImage(frame, 0, y, width, 1, left, y, rowWidth, 1);
+  }
+  if (bottom < height) {
+    g.drawImage(frame, 0, bottom, width, height-bottom, 0, bottom, width, height-bottom);
+  }
+  variants.set(robeWidth, tailored);
+  return tailored;
+}
+
+function drawBlendedBody(ctx, motion, blend, body, baseline) {
+  const {from,mix} = blend;
+  const canvas = motion.bodyCanvas ||= document.createElement('canvas');
+  const width = Math.ceil(Math.max(from.width,body.width)) + 2;
+  const ground = Math.ceil(Math.max(from.foot,body.foot)) + 1;
+  const height = ground + Math.ceil(Math.max(from.height-from.foot,body.height-body.foot)) + 1;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const layer = canvas.getContext('2d');
+  layer.clearRect(0,0,width,height);
+  layer.imageSmoothingEnabled = false;
+  // Add premultiplied layers so pixels shared by both poses stay opaque.
+  layer.globalCompositeOperation = 'lighter';
+  for (const [frame,opacity] of [[from,1-mix],[body,mix]]) {
+    layer.save();
+    layer.globalAlpha = opacity;
+    layer.translate(width/2,ground);
+    layer.scale(frame.flip,1);
+    layer.drawImage(frame.image,-frame.width/2,-frame.foot,frame.width,frame.height);
+    layer.restore();
+  }
+  ctx.drawImage(canvas,-width/2,baseline-ground);
+}
+
 export function drawCharacterSprite(ctx, x, y, opts = {}) {
   const {
     hat = 'bamboo',
@@ -223,6 +305,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     wingSkin = null,
     wingAction = {},
     scale = 2,
+    heightScale = 1,
     showWeapon = true,
     weaponStowed = false,
     weaponSide = null,
@@ -231,6 +314,11 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     enhanceLv = 0,
     bowBasic = null,
     costumeLook = null,
+    poseMotion = null,
+    poseTime = 0,
+    dashSeconds = 0,
+    dashAngle = aimAngle,
+    flightCastDirection = null,
     spritePack = null
   } = opts;
 
@@ -266,11 +354,34 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     const isUp = !isDefeated && dirMode === 'up';
     const useDownSprite = isDown && Boolean(sidePack.idleDown);
     const useUpSprite = isUp && Boolean(sidePack.idleUp);
-    const action=selectPlayerAction(sidePack.actions,{defeatProgress,hitFlash,attacking,meditating,walkPhase,facing});
-    const flipX = action?.flip ?? ((useDownSprite || useUpSprite) ? 1 : (facing < 0 ? -1 : 1));
+    const action=selectPlayerAction(sidePack.actions,{defeatProgress,hitFlash,attacking,meditating,walkPhase,facing,
+      transitions:sidePack.transitions,motion:poseMotion,now:poseTime});
     const activeMount = isDefeated ? null : mountId;
     const activeWing = isDefeated ? null : wingId;
-
+    let flightLift = activeMount ? 1 : 0;
+    let visibleMount = activeMount ? {id:activeMount, level:mountLv, skin:mountSkin} : null;
+    if (poseMotion) {
+      if (isDefeated) {
+        poseMotion.flightTime = undefined;
+        poseMotion.flightContactTime = undefined;
+        poseMotion.flightMount = null;
+        poseMotion.landingDust = null;
+      } else {
+        flightLift = stepFlightLift(poseMotion,Boolean(activeMount),poseTime);
+        if (activeMount || flightLift === 0) poseMotion.flightMount = visibleMount;
+        visibleMount = poseMotion.flightMount;
+      }
+    }
+    const airPose = flightLift >= .5;
+    const airCasting = airPose && attacking > .2;
+    const airDirection = airCasting && flightCastDirection ? flightCastDirection : dirMode;
+    const transferFrame = !action && attacking<=0
+      ? selectFlightTransferFrame(sidePack.flightTransfer,airDirection,poseMotion,poseTime)
+      : null;
+    const flightFrame = transferFrame || (airPose && !action ? selectFlightFrame(sidePack.flight,airDirection,walkPhase,airCasting) : null);
+    const flipX = action?.flip ?? (flightFrame ? (airDirection === 'left' ? -1 : 1) :
+      (useDownSprite || useUpSprite) ? 1 : (facing < 0 ? -1 : 1));
+    const showWingInFront = flightFrame ? airDirection === 'up' : isUp;
 
     let spriteImg = useUpSprite ? sidePack.idleUp[0] : (useDownSprite ? sidePack.idleDown[0] : sidePack.idle[0]);
     let soulLiftY = 0;
@@ -279,6 +390,8 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     if (action) {
       spriteImg=action.frame;
       frameAlpha=alpha*action.opacity;
+    } else if (flightFrame) {
+      spriteImg = flightFrame;
     } else if (isDefeated) {
       if (defeatProgress >= 0.56) {
         spriteImg = sidePack.defeat[5];
@@ -294,7 +407,7 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     } else if (attacking > 0) {
       const idx = Math.min(2, Math.floor((1 - attacking) * 3));
       spriteImg = useUpSprite && sidePack.attackUp ? sidePack.attackUp[idx] : (useDownSprite && sidePack.attackDown ? sidePack.attackDown[idx] : sidePack.attack[idx]);
-    } else if (isMoving && !activeMount) {
+    } else if (isMoving && !airPose) {
       const seq = useUpSprite && sidePack.moveUp ? sidePack.moveUp : (useDownSprite && sidePack.moveDown ? sidePack.moveDown : sidePack.move);
       const idx = Math.floor(Math.abs(walkPhase) * ((useDownSprite || useUpSprite) ? 1.25 : 1.45)) % seq.length;
       spriteImg = seq[idx];
@@ -307,51 +420,68 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
     const hTarget = (action?.size || (isDefeated ? 39 : 33)) * scale;
     const wTarget = hTarget * (spriteImg.width / spriteImg.height);
     const mountDir = useUpSprite ? 'up' : (useDownSprite ? 'down' : (flipX < 0 ? 'left' : 'right'));
-    const mountMetrics = activeMount ? getMountMetrics(activeMount, mountDir, walkPhase, isMoving) : null;
+    const mountMetrics = visibleMount ? getMountMetrics(visibleMount.id, mountDir, walkPhase, isMoving) : null;
     const bob = isDefeated
       ? 0
+      : action?.pose==='meditate-transition' || transferFrame
+        ? 0
       : meditating
-        ? Math.sin(walkPhase * 0.5) * (action?.pose==='meditate'?0.65:2.5)
-        : mountMetrics
-          ? mountMetrics.bob
-          : isMoving
-            ? Math.abs(Math.sin(walkPhase)) * 1.6
-            : 0;
-    const rideX = mountMetrics ? mountMetrics.saddleX : 0;
-    const rideY = mountMetrics ? mountMetrics.saddleY : 0;
-    const lungeX = !isDefeated && attacking > 0 ? Math.cos(aimAngle) * Math.sin(attacking*Math.PI) * 12 : 0;
-    const lungeY = !isDefeated && attacking > 0 ? Math.sin(aimAngle) * Math.sin(attacking*Math.PI) * 10 : 0;
+        ? Math.sin(walkPhase * 0.5) * (sidePack.actions?0.65:2.5)
+        : isMoving
+          ? Math.abs(Math.sin(walkPhase)) * 1.6
+          : 0;
+    const rideX = (mountMetrics?.saddleX || 0) * flightLift;
+    const rideY = (mountMetrics?.saddleY || 0) * flightLift;
+    const footBob = bob * (1-flightLift);
+    if (poseMotion) poseMotion.rideY = rideY;
+    const lunge = !isDefeated && attacking > 0 ? Math.sin(attacking*Math.PI) * (1-flightLift) : 0;
+    const lungeX = Math.cos(aimAngle) * lunge * 12;
+    const lungeY = Math.sin(aimAngle) * lunge * 10;
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = frameAlpha;
+    const front = sidePack.idleDown?.[0];
+    const groundY = front ? 17-(1-getCharacterVerticalBounds(front).bottom/front.height)*33*scale : 13;
+    if (!tintOnly && !isDefeated && poseMotion) {
+      drawFlightTransferVfx(ctx,poseMotion,poseTime,Math.round(x),Math.round(y)+groundY,aimAngle,scale/2);
+    }
     ctx.translate(Math.round(x + lungeX), Math.round(y + lungeY));
 
     if (!tintOnly) {
-      if (activeMount) {
-        drawMountInWorld(ctx, activeMount, walkPhase, isMoving, mountDir, aimAngle, mountLv, mountSkin);
-      } else {
+      if (flightLift < 1) {
+        ctx.save();
+        ctx.globalAlpha *= 1-flightLift;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
         ctx.beginPath();
         ctx.ellipse(0, 13, 17, 5.5, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+      }
+      if (visibleMount && flightLift > 0) {
+        ctx.save();
+        const swordScale = .22+.78*flightLift;
+        ctx.translate(0,8*(1-flightLift));
+        ctx.scale(swordScale,swordScale);
+        drawMountInWorld(ctx,visibleMount.id,walkPhase,isMoving,mountDir,aimAngle,visibleMount.level,visibleMount.skin);
+        ctx.restore();
       }
 
       if (!isDefeated && !meditating) {
         const wColor = (WEAPONS[weapon] && WEAPONS[weapon].color) || '#7ef9ff';
         ctx.save();
-        ctx.translate(0, activeMount ? 20 : 13);
+        ctx.translate(0,13+7*flightLift);
         ctx.rotate(aimAngle);
         ctx.strokeStyle = isMoving ? wColor : 'rgba(126, 249, 255, 0.42)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, activeMount ? 25 : 16, -0.45, 0.45);
+        ctx.arc(0,0,16+9*flightLift,-0.45,0.45);
         ctx.stroke();
         ctx.fillStyle = wColor;
         ctx.beginPath();
-        ctx.moveTo(activeMount ? 29 : 20, 0);
-        ctx.lineTo(activeMount ? 23 : 14, -3.2);
-        ctx.lineTo(activeMount ? 23 : 14, 3.2);
+        ctx.moveTo(20+9*flightLift,0);
+        ctx.lineTo(14+9*flightLift,-3.2);
+        ctx.lineTo(14+9*flightLift,3.2);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
@@ -371,18 +501,17 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
         }
       }
 
-      if (activeWing && !isUp) {
+      if (activeWing && !showWingInFront) {
         ctx.save();
-        ctx.translate(rideX, rideY - (activeMount ? 2 : bob) - 4);
+        ctx.translate(rideX, rideY - 2*flightLift - footBob - 4);
         drawWingsInWorld(ctx, activeWing, walkPhase, isMoving, mountDir, wingLv, {...wingAction,attacking},wingSkin);
         ctx.restore();
       }
     }
 
-    follower(rideX, rideY, activeMount ? 0 : bob);
+    follower(rideX, rideY, footBob);
     ctx.save();
     ctx.translate(rideX, rideY - soulLiftY);
-    ctx.scale(flipX, 1);
 
     let sideFilter = '';
     if (tintOnly) {
@@ -395,20 +524,63 @@ export function drawCharacterSprite(ctx, x, y, opts = {}) {
       sideFilter = 'saturate(0.3) brightness(0.75)';
     }
 
-    const footBaselineOffset = isDefeated ? 19 : 17;
-    const pose = isDefeated && defeatProgress>=.45?'prone':action?.pose||'idle';
-    const dressed=costumeFrame(spriteImg,costumeLook,characterId||gender,pose,dirMode==='left'?'right':dirMode);
-    const drawImg = sideFilter ? getFilteredSprite(dressed, sideFilter) : dressed;
-    ctx.drawImage(drawImg,-wTarget/2,-hTarget+footBaselineOffset-(activeMount?0:bob),wTarget,hTarget);
+    const starter = resolveStarterCharacter(characterId, gender);
+    // Every starter pack uses its own front idle frame as the size and ground reference.
+    const alignPose = front && (!isDefeated || action);
+    const footBaselineOffset = isDefeated && !alignPose ? 19 : 17;
+    const prone = isDefeated && (action ? spriteImg===sidePack.actions.prone : defeatProgress>=.45);
+    const pose = prone ? 'prone' : action?.pose || 'idle';
+    const bodyDirection = flightFrame ? airDirection : dirMode;
+    const dressed=costumeFrame(spriteImg,costumeLook,characterId||gender,pose,bodyDirection==='left'?'right':bodyDirection);
+    const robeWidth = isDefeated ? 1 : starter.robeWidth;
+    const tailored = robeWidth === 1 ? dressed : tailorCharacterFrame(dressed, spriteImg, robeWidth);
+    const drawImg = sideFilter ? getFilteredSprite(tailored, sideFilter) : tailored;
+    const footY = footBaselineOffset - footBob;
+    if (alignPose) {
+      const frame = action || flightFrame ? front : useUpSprite ? sidePack.idleUp[0] : useDownSprite ? front : sidePack.idle[0];
+      const frontBounds = getCharacterVerticalBounds(front);
+      const bounds = getCharacterVerticalBounds(frame);
+      const frontVisible = (frontBounds.bottom - frontBounds.top) / front.height;
+      const visible = (bounds.bottom - bounds.top) / frame.height;
+      const directionScale = frontVisible / visible;
+      const baseHeight = 33 * scale;
+      const drawHeight = baseHeight * heightScale * directionScale;
+      const drawWidth = baseHeight * directionScale * spriteImg.width / spriteImg.height;
+      const baseline = groundY - footBob;
+      const foot = drawHeight * getCharacterVerticalBounds(spriteImg).bottom / spriteImg.height;
+      const dash = action ? 0 : dashPoseAmount(dashSeconds);
+      if (dash > 0) {
+        ctx.translate(0,baseline);
+        ctx.rotate(.19*dash*Math.cos(dashAngle));
+        ctx.scale(1+.05*dash,1-.09*dash);
+        ctx.translate(0,-baseline);
+      }
+      const body = {image:drawImg,width:drawWidth,height:drawHeight,foot,flip:flipX,
+        direction:bodyDirection,mode:action ? 'special' : transferFrame ? 'transfer' : (flightFrame ? airCasting : attacking>0) ?
+          'cast' : airPose ? 'flight' : 'locomotion'};
+      const blend = poseMotion && stepBodyBlend(poseMotion,body,poseTime);
+      if (blend) {
+        drawBlendedBody(ctx,poseMotion,blend,body,baseline);
+      } else {
+        ctx.scale(flipX,1);
+        ctx.drawImage(drawImg,-drawWidth/2,baseline-foot,drawWidth,drawHeight);
+      }
+    } else {
+      ctx.scale(flipX,1);
+      const drawHeight = isDefeated ? hTarget : hTarget * heightScale;
+      const heightOffset = drawHeight === hTarget ? 0 :
+        (drawHeight - hTarget) * getCharacterVerticalBounds(spriteImg).bottom / spriteImg.height;
+      ctx.drawImage(drawImg,-wTarget/2,-hTarget+footY-heightOffset,wTarget,drawHeight);
+    }
 
     ctx.restore();
-    if (!tintOnly && activeWing && isUp) {
+    if (!tintOnly && activeWing && showWingInFront) {
       ctx.save();
-      ctx.translate(rideX, rideY - (activeMount ? 2 : bob) + 7);
+      ctx.translate(rideX, rideY - 2*flightLift - footBob + 7);
       drawWingsInWorld(ctx, activeWing, walkPhase, isMoving, mountDir, wingLv, {...wingAction,attacking},wingSkin);
       ctx.restore();
     }
-    follower(rideX, rideY, activeMount ? 0 : bob, true);
+    follower(rideX, rideY, footBob, true);
     ctx.restore();
     return;
   }

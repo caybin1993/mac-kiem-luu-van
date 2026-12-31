@@ -1,3 +1,4 @@
+import {trackSceneImage} from './sceneArtLoading.js';
 // NPC dịch vụ giữ nguyên ID và vị trí, chỉ có nhân dạng hiển thị theo địa phương.
 const base='/assets/npcs-city/';
 const entry=(name,role,color)=>({name,role,roleColor:color});
@@ -30,12 +31,30 @@ const city={
  }
 };
 export const CITY_NPC_ART=Object.freeze(Object.fromEntries(Object.entries(city).map(([z,roles])=>[z,Object.freeze(Object.fromEntries(Object.entries(roles).map(([role,v])=>[role,Object.freeze({...v,src:base+z+'-'+role+'.png'})])))])));
+const travelingGuide=Object.freeze({
+ ...entry('Tuần Du Đạo Nhân','Dẫn đường địa vực','#ecc481'),
+ src:base+'tuan-du-dao-nhan.png',nameplateLift:14
+});
+const hqPortraits=Object.fromEntries([
+ ['hall','Đại điện','#e7c282'],['library','Tàng Kinh Các','#d4b7f1'],
+ ['alchemy','Luyện Đan Phòng','#ffc19b'],['garden','Linh Điền','#afe1a5'],
+ ['ward','Hộ Sơn Đại Trận','#a5dfd5'],['vault','Tàng Bảo Các','#f4ce91']
+].map(([id,role,roleColor])=>['guild_'+id,Object.freeze({
+ role,roleColor,src:'/assets/npcs-guild/'+id+'.png',nameplateLift:14,motion:id
+})]));
 export function cityNpcRole(npcId){return String(npcId||'').startsWith('region_guide_')?'guide':npcId;}
-export function cityNpcIdentity(zoneId,npcId){return CITY_NPC_ART[zoneId]?.[cityNpcRole(npcId)]||null;}
+export function cityNpcIdentity(zoneId,npcId,npcName){
+ if(zoneId==='studio_guild_hq'&&Object.hasOwn(hqPortraits,npcId))return hqPortraits[npcId];
+ if(npcName===travelingGuide.name&&cityNpcRole(npcId)==='guide')return travelingGuide;
+ return CITY_NPC_ART[zoneId]?.[cityNpcRole(npcId)]||null;
+}
 const images=new Map();
-export function cityNpcImage(zoneId,npcId){
- const art=cityNpcIdentity(zoneId,npcId);if(!art||typeof Image==='undefined')return null;
+export function cityNpcImage(zoneId,npcId,npcName){
+ const art=cityNpcIdentity(zoneId,npcId,npcName);if(!art||typeof Image==='undefined')return null;
  let img=images.get(art.src);if(!img){img=new Image();images.set(art.src,img);img.src=art.src;}
+ trackSceneImage(img);
  return img.complete&&img.naturalWidth>0?img:null;
 }
-export function preloadCityNpcs(zoneId){for(const id of Object.keys(CITY_NPC_ART[zoneId]||{}))cityNpcImage(zoneId,id);}
+export function preloadCityNpcs(zoneId,npcs=[]){
+ for(const npc of npcs)cityNpcImage(zoneId,npc.id,npc.name);
+}

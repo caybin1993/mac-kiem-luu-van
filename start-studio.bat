@@ -8,7 +8,6 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-start "" "http://127.0.0.1:5280/studio/"
-node server.mjs
-pause
+node scripts/start-local.mjs studio
+if errorlevel 1 pause
 

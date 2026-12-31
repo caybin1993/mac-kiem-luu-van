@@ -94,7 +94,7 @@ function skinSlot(profile) {
  </div>`;
 }
 
-export function bindWardrobeSkins(root, profile, persist, openShop, initiallyOpen=false) {
+export function bindWardrobeSkins(root, profile, persist, openShop, initiallyOpen=false, focusSkin=null) {
  const slot = root.querySelector('#skin-slot');
  if (!slot) return;
  const panel = root.querySelector('#skin-collection');
@@ -131,7 +131,18 @@ export function bindWardrobeSkins(root, profile, persist, openShop, initiallyOpe
    if(visible)render();
  };
  slot.onclick=()=>open(panel.hidden);
- if(initiallyOpen)open(true);
+ if(initiallyOpen){
+   open(true);
+   const item=Array.from(panel.querySelectorAll('[data-skin-item]'))
+     .find(button=>button.dataset.skinItem===focusSkin);
+   if(item){
+     requestAnimationFrame(()=>{
+       if(!item.isConnected||panel.hidden)return;
+       item.scrollIntoView({block:'nearest',inline:'nearest'});
+       (item.disabled?slot:item).focus({preventScroll:true});
+     });
+   }
+ }
 }
 
 export function drawWardrobeAvatar(canvas,p,previewSkin){
@@ -144,14 +155,18 @@ export function drawWardrobeAvatar(canvas,p,previewSkin){
  drawCharacterSprite(g,80,159,{characterId:p.characterId||'',gender:p.gender,hat:p.hat,robe:p.robe,costumeLook,weapon:p.weaponId,weaponLevel:getActiveWeaponLevel(p,p.weaponId),weaponAppearance:equippedWeaponAppearance(p),dirMode:'down',aimAngle:Math.PI/2,showWeapon:true,wingId:p.wings?.equipped||null,wingLv:p.wings?.levels?.[p.wings?.equipped]||1,meditating:false,scale:3.7});
 }
 
-export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter='*',filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded=false,pickupExpanded=false,inlineDetail=true}){
+export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter='*',filtered,cap,totalUsed,stackCount,emptyCellsCount,detailHtml,pf,statsExpanded=false,pickupExpanded=false,inlineDetail=true,view='inventory'}){
  return `<div class="wardrobe-status">
    <span class="curr-chip is-jade" title="Linh Ngọc: ${number(p.jade)}"><img class="curr-img-icon" src="assets/ui/linh-ngoc.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.jade)}</b> Ngọc</span>
    <span class="curr-chip is-gold" title="Nguyên Bảo: ${number(p.nguyenBao || 0)}"><img class="curr-img-icon" src="assets/ui/nguyen-bao.png?v=20261227a" alt="" /><b>${formatCompactNumber(p.nguyenBao || 0)}</b> Nguyên</span>
    <span><b>${GEAR_SLOTS.filter(s=>p.equipment[s.id]).length}/${GEAR_SLOTS.length}</b> mặc</span>
  </div>
+ <nav class="wardrobe-views" aria-label="Hành trang và trang bị">
+   <button type="button" data-bag-view="inventory" aria-pressed="${view==='inventory'}">Túi đồ</button>
+   <button type="button" data-bag-view="equipment" aria-pressed="${view==='equipment'}">Trang bị</button>
+ </nav>
  <div class="wardrobe-layout">
-   ${wardrobePanel(p,st,sel?.key,slotFilter,statsExpanded)}
+   ${view==='equipment'?wardrobePanel(p,st,sel?.key,slotFilter,statsExpanded):`
    <section class="wardrobe-inventory" aria-label="Túi đồ">
      <div class="wardrobe-inventory-head"><strong>Hành trang</strong><span>${totalUsed}/${cap} trang bị</span></div>
      <div class="bag-cat-tabs">
@@ -169,8 +184,8 @@ export function wardrobeMarkup({p,st,sel,slotFilter,cat,sortBy,elementFilter='*'
        ${Array.from({length:emptyCellsCount},()=>'<div class="bag-slot empty" aria-hidden="true"></div>').join('')}
      </div></div>
      <div class="wardrobe-bag-footer"><span>${stackCount} chồng vật phẩm</span><div><button id="b-expand-bag" class="ui-btn-sm" title="Mở rộng 10 ô với 2.000 Linh Ngọc" ${cap>=120?'disabled':''}>+10 ô · 2.000 ngọc</button><button id="m-salvage-low" class="ui-btn-sm">Rã nhanh</button></div></div>
-   </section>
+   </section>`}
  </div>
  ${inlineDetail&&sel?`<div class="wardrobe-detail ${sel?'has-selection':''}" id="wardrobe-detail">${sel?'<button id="b-close-detail" class="wardrobe-close-detail" aria-label="Đóng chi tiết">×</button>':''}${detailHtml}</div>`:''}
- <details class="wardrobe-pickup-more" ${pickupExpanded?'open':''}><summary>Thiết lập nhặt đồ</summary><div class="bag-pickup-bar"><span>Nhặt đồ:</span><div class="bag-pickup-pills">${[['all','Tất cả'],['fine','Tinh lương+'],['rare','Hiếm+'],['none','Không nhặt']].map(([id,label])=>`<button class="bag-pickup-btn ${pf===id?'active':''}" data-pf="${id}">${label}</button>`).join('')}</div></div></details>`;
+ ${view==='inventory'?`<details class="wardrobe-pickup-more" ${pickupExpanded?'open':''}><summary>Thiết lập nhặt đồ</summary><div class="bag-pickup-bar"><span>Nhặt đồ:</span><div class="bag-pickup-pills">${[['all','Tất cả'],['fine','Tinh lương+'],['rare','Hiếm+'],['none','Không nhặt']].map(([id,label])=>`<button class="bag-pickup-btn ${pf===id?'active':''}" data-pf="${id}">${label}</button>`).join('')}</div></div></details>`:''}`;
 }

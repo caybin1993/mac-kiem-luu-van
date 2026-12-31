@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/">
+<title>Thử VFX binh khí · Hải Kính Lưu Ly</title>
+<style>
+body{margin:12px;background:#101c23;color:#f2dbab;font:15px system-ui}
+h1{margin:0 0 6px;font-size:21px}
+p{margin:0 0 9px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:7px}
+article{border:1px solid #77674c;padding:4px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+small{display:block;color:#bacdcf}
+#viewport{position:fixed;left:-2000px;top:0}
+[hidden]{display:none}
+</style>
+<h1>Hải Kính Lưu Ly · thử kỹ năng trên hai khung hình</h1>
+<p id="result" role="status">Đang tải cảnh và tạo hồ sơ thử riêng…</p>
+<main></main>
+<div id="viewport"><canvas id="game"></canvas></div><canvas id="mini" hidden></canvas>
+<script type="module" src="/scripts/school-vfx-review.js?v=20261230-clear-matte"></script>
+</html>

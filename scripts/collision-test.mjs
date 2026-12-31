@@ -69,10 +69,28 @@ console.log('PASS: real diagonal wall slide, swept high-speed movement, map boun
 
 // Dismount at an actual water coordinate; no overlap, route reset, old save fields intact.
 mode(true);place(water.center);assert(w.terrainField('fly').free(w.player));assert(!w.terrainField('walk').free(w.player));
+const overWater={x:w.player.x,y:w.player.y};
+const landingPreview=w.mountLandingPoint(true);
+assert(w.terrainField('walk').free(landingPreview));
+assert.deepEqual({x:w.player.x,y:w.player.y},overWater,'preview must not move the flying player');
+assert(w.isFlyingOnSword());
 const savedMounts=JSON.stringify(profile.mounts),source=w.obstacles;w.toggleMount();
+assert.deepEqual([w.player.x,w.player.y],[landingPreview.x,landingPreview.y],'stationary preview agrees with actual landing');
 assert(!w.isFlyingOnSword());assert(w.terrainField('walk').free(w.player));assert(w.obstacles===source,'colliders must not be globally disabled');
 assert(Math.hypot(w.player.x-water.center.x,w.player.y-water.center.y)<155,'landing should stay near water');
 assert.deepEqual(JSON.parse(JSON.stringify(profile.mounts)),{...JSON.parse(savedMounts),mounted:false});
+mode(true);place(water.a);
+w._landingGuideTap={x:120,y:150,point:water.b,zone:w.zone};
+assert.equal(w.tapLandingGuide(160,150),false);
+assert.equal(w.tapLandingGuide(120,150),true);
+assert.ok(w.moveTarget?.landingGuide);
+for(let i=0;i<120&&w.moveTarget;i++)w.update(.05);
+assert.equal(w.moveTarget,null);
+assert.ok(Math.hypot(w.player.x-water.b.x,w.player.y-water.b.y)<.01);
+assert(w.isFlyingOnSword(),'guided flight must leave the sword mounted');
+w.toggleMount();
+assert(!w.isFlyingOnSword());
+console.log('PASS: điểm chạm mũi tên, tự bay qua nước đến đúng đích và thu kiếm bằng tay');
 const overlap=new CollisionField(z,[{x1:220,y1:180,x2:310,y2:350,flyPassable:true},{x:300,y:320,r:55,flyPassable:true}]);
 const landing=overlap.nearest({x:285,y:320});assert(landing&&overlap.free(landing));
 const cap=new Navigator(z,[{x1:280,y1:150,x2:320,y2:450,flyPassable:true}]);const capAir=new Navigator(z,cap.obstacles,'fly');

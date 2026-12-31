@@ -9,4 +9,7 @@
 .city-order-card .sq-claim-btn{white-space:normal;flex-shrink:0}
 .city-order-card .sq-top b{color:#e6d0a0}
 .city-order-card.is-ready{border-color:#87d7a5}
+.region-npc-intro{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.region-npc-intro img{width:64px;height:76px;object-fit:contain;image-rendering:pixelated;flex:none}
+.region-npc-intro p{margin:0;min-width:0;overflow-wrap:anywhere}
 @media(max-width:360px){.city-npc-head{grid-template-columns:48px minmax(0,1fr)}.city-npc-head .city-npc-portrait{width:48px;height:58px}}

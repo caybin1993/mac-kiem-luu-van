@@ -18,7 +18,7 @@
   font-weight:700;
   line-height:1.25;
   text-shadow:0 1px 1px #101916 !important;
-  min-height:29px !important;
+  min-height:var(--action-min-height, 29px) !important;
   max-width:100%;
   padding:2px 5px !important;
   white-space:normal;

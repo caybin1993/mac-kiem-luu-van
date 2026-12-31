@@ -31,6 +31,11 @@ assert.throws(()=>createLocalRunSession(state,{...cfg,source:'released',revision
 assert.throws(()=>createLocalRunSession(state,{...cfg,source:'base',revision:null}),/Bản đồ/);
 const base=createLocalRunSession(null,parseLocalRun(loc('?admin=1&studio=base&map=village&realm=0')));
 assert.equal(base.profile.zoneId,'village');assert.deepEqual(base.project.maps,{});assert.deepEqual(localRunMaps(base.project).map(m=>m.id).sort(),Object.values(BASE).filter(z=>z.id==='trang_vien'||(!z.instance&&!z.arena)).map(z=>z.id).sort());
+const starterConfig=parseLocalRun(loc('?admin=1&studio=base&map=tea&starter=bang_nu'));
+assert.equal(parseLocalRun(loc(localRunUrl(starterConfig).slice(1))).starter,'bang_nu');
+assert.equal(createLocalRunSession(null,starterConfig).profile.characterId,'bang_nu');
+assert.throws(()=>parseLocalRun(loc('?admin=1&studio=base&starter=invalid')));
+assert.throws(()=>parseLocalRun(loc('?admin=1&studio=base&starter=bang_nu&character=test')));
 const release=createLocalRunSession({...state,released:draft,releaseRevision:11},{...cfg,source:'released',revision:11,realm:5});
 assert.equal(release.profile.realmIdx,5);assert.equal(release.label,'Bản xuất bản 11');
 const bad=copy(draft);bad.maps.ngan_nguyet_do.w=1;

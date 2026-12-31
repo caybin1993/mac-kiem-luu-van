@@ -5,3 +5,12 @@ export function resolveDisplayLayout(preference, width, height) {
   const mobilePortrait = height >= width && width <= 600;
   return { preferred, mobileLandscape, effective: mobileLandscape ? 'landscape' : mobilePortrait && preferred === 'landscape' ? 'wide' : preferred };
 }
+
+// Thanh hệ thống có thể thu vùng nhìn thấy trước khi 100dvh cập nhật.
+export function mobileVisibleSize(width, height, viewport) {
+  const usable = viewport && Math.abs((viewport.scale ?? 1) - 1) < .02;
+  const fit = (layout, visible) => Math.floor(
+    usable && Number.isFinite(visible) && visible > 0 ? Math.min(layout, visible) : layout
+  );
+  return {width:fit(width,viewport?.width),height:fit(height,viewport?.height)};
+}

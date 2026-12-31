@@ -1,4 +1,5 @@
 import { drawJadeHead3d } from './jadeHead3d.js';
+import {trackSceneImage} from './sceneArtLoading.js';
 
 const query=typeof location==='object'&&typeof URLSearchParams==='function'
   ?new URLSearchParams(location.search):null;
@@ -124,6 +125,11 @@ function load(){
     sheets.push(img);
   }
 }
+export function preloadJadeDragonArt(portrait){
+  if(portrait){loadPortrait();trackSceneImage(portraitSheet);return;}
+  load();
+  sheets.forEach(trackSceneImage);
+}
 // Biên phần có hình trong mỗi ô 336 × 378, bỏ ô cuối.
 const boxes=[
   [[0,64,316,284],[19,69,300,279],[26,66,284,294],[12,94,302,243],
@@ -248,6 +254,11 @@ export class JadeDragonEntity {
     this.mode=mode;this.age=0;
     const h=this.segments[0];
     this.start={x:h.x,y:h.y};
+  }
+  threatArea(){
+    if(!this.mark||(this.mode!=='charge'&&this.mode!=='dive'))return null;
+    const left=this.mode==='charge'?JADE.charge-this.age+JADE.dive:JADE.dive-this.age;
+    return {...this.mark,radius:JADE.radius,radiusX:JADE.radius*(this.sweep?1.8:1),left};
   }
   updatePortrait(world,e,dt,stats,safe){
     this.time+=dt;
@@ -385,7 +396,7 @@ export class JadeDragonEntity {
       this.target(e,p.x,p.y);
     }
   }
-  draw(g){
+  draw(g,{showThreat=true}={}){
     const bones=this.segments,h=bones[0],t=this.time;
     const portrait=this.usesPortrait();
     g.save();
@@ -394,10 +405,11 @@ export class JadeDragonEntity {
       g.fillStyle='rgba(25,32,38,'+Math.max(.045,.26-b.z*.002)+')';
       g.beginPath();g.ellipse(b.x,b.y,portrait?49:r,portrait?24:r*.56,portrait?0:b.angle,0,tau);g.fill();
     }
-    if(this.mode==='charge'||this.mode==='dive'){
+    const threat=showThreat?this.threatArea():null;
+    if(threat){
       g.fillStyle='rgba(255,50,30,.22)';g.strokeStyle='#ff483c';g.lineWidth=3;
-      g.beginPath();g.ellipse(this.mark.x,this.mark.y,JADE.radius*(this.sweep?1.8:1),JADE.radius,0,0,tau);g.fill();g.stroke();
-      g.beginPath();g.moveTo(h.x,h.y);g.lineTo(this.mark.x,this.mark.y);g.stroke();
+      g.beginPath();g.ellipse(threat.x,threat.y,threat.radiusX,threat.radius,0,0,tau);g.fill();g.stroke();
+      g.beginPath();g.moveTo(h.x,h.y);g.lineTo(threat.x,threat.y);g.stroke();
     }
     if(portrait){
       drawPortrait(g,this);
